@@ -1,6 +1,6 @@
 {
   "name": "PaiseFlow",
-  "description": "Personal money management, spending and recipient tracker, pending dues ledger, and UPI deep-link payment workspace.",
+  "description": "Personal money management, spending and recipient tracker, and pending dues ledger.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

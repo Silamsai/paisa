@@ -5,7 +5,7 @@ export type TransactionStatus = 'completed' | 'pending';
 export type PaymentMethod = 'upi' | 'bank' | 'card' | 'cash';
 export type ContactType = 'person' | 'merchant' | 'bill' | 'family';
 
-export type NavTab = 'overview' | 'transactions' | 'pending' | 'upi' | 'contacts' | 'account' | 'settings';
+export type NavTab = 'overview' | 'transactions' | 'pending' | 'contacts' | 'account' | 'settings';
 
 export interface UserProfile {
   ownerId: string;
@@ -48,18 +48,6 @@ export interface Transaction {
   notes: string;
   createdAt?: Timestamp;
   updatedAt?: Timestamp;
-}
-
-export interface UpiDraft {
-  payeeName: string;
-  payeeUpiId: string;
-  amount: string;
-  note: string;
-  category: string;
-  contactId: string;
-  pendingTransactionId?: string;
-  mode?: 'pay' | 'scan';
-  rawQrPayload?: string;
 }
 
 export const CATEGORIES = [

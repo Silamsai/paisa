@@ -89,6 +89,8 @@ export function TransactionModal({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    // The description is optional, so fall back to what the money was for
+    const savedTitle = title.trim() || category;
     setError(null);
     setSaving(true);
     try {
@@ -103,7 +105,7 @@ export function TransactionModal({
         await onSaveEdit(
           initial.id,
           {
-            title,
+            title: savedTitle,
             payeeName,
             payeeUpiId,
             contactId,
@@ -120,7 +122,7 @@ export function TransactionModal({
         );
       } else {
         await onSaveCreate({
-          title,
+          title: savedTitle,
           payeeName,
           payeeUpiId,
           contactId,
@@ -145,10 +147,12 @@ export function TransactionModal({
 
   const heading =
     mode === 'settle'
-      ? 'Mark pending entry as settled'
+      ? initial?.direction === 'received'
+        ? 'Mark as received'
+        : 'Mark as paid'
       : mode === 'edit'
-        ? 'Edit money entry'
-        : 'Log money entry';
+        ? 'Edit entry'
+        : 'Add entry';
 
   return (
     <div
@@ -295,10 +299,9 @@ export function TransactionModal({
               )}
 
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">Description</label>
+                <label className="block text-xs font-medium text-slate-700 mb-1">Description (optional)</label>
                 <input
                   type="text"
-                  required
                   maxLength={120}
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}

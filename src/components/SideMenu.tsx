@@ -1,11 +1,10 @@
 import { useEffect, useRef } from 'react';
 import {
   ArrowLeftRight,
-  AtSign,
   Clock,
   Home,
   LogOut,
-  ScanLine,
+  Plus,
   Settings,
   UserCircle,
   Users,
@@ -20,7 +19,7 @@ interface SideMenuProps {
   activeTab: NavTab;
   pendingCount: number;
   onNavigate: (tab: NavTab) => void;
-  onPay: (mode: 'scan' | 'pay') => void;
+  onAdd: () => void;
   onSignOut: () => void;
   onClose: () => void;
 }
@@ -32,7 +31,7 @@ export function SideMenu({
   activeTab,
   pendingCount,
   onNavigate,
-  onPay,
+  onAdd,
   onSignOut,
   onClose,
 }: SideMenuProps) {
@@ -54,19 +53,13 @@ export function SideMenu({
 
   const groups = [
     {
-      title: 'Pay',
-      items: [
-        { label: 'Scan & Pay', icon: ScanLine, run: () => onPay('scan') },
-        { label: 'Pay to UPI ID', icon: AtSign, run: () => onPay('pay') },
-        { label: 'Contacts', icon: Users, tab: 'contacts' as NavTab },
-      ],
-    },
-    {
       title: 'Your money',
       items: [
+        { label: 'Add Entry', icon: Plus, run: onAdd },
         { label: 'Home', icon: Home, tab: 'overview' as NavTab },
         { label: 'History', icon: ArrowLeftRight, tab: 'transactions' as NavTab },
         { label: 'Pending Dues', icon: Clock, tab: 'pending' as NavTab },
+        { label: 'Contacts', icon: Users, tab: 'contacts' as NavTab },
       ],
     },
     {

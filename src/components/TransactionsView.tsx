@@ -5,7 +5,6 @@ import {
   Download,
   Pencil,
   Plus,
-  QrCode,
   Search,
   Trash2,
 } from 'lucide-react';
@@ -14,7 +13,6 @@ import {
   CATEGORIES,
   PAYMENT_METHOD_LABELS,
   type Transaction,
-  type UpiDraft,
 } from '../types/finance';
 
 interface TransactionsViewProps {
@@ -23,7 +21,6 @@ interface TransactionsViewProps {
   onEdit: (tx: Transaction) => void;
   onSettle: (tx: Transaction) => void;
   onDelete: (tx: Transaction) => Promise<void>;
-  onStartUpiPay: (draft: Partial<UpiDraft>) => void;
 }
 
 export function TransactionsView({
@@ -32,7 +29,6 @@ export function TransactionsView({
   onEdit,
   onSettle,
   onDelete,
-  onStartUpiPay,
 }: TransactionsViewProps) {
   const [search, setSearch] = useState('');
   const [directionFilter, setDirectionFilter] = useState<'all' | 'sent' | 'received'>('all');
@@ -249,25 +245,6 @@ export function TransactionsView({
                         {tx.notes ? ` · ${tx.notes}` : ''}
                       </p>
                       <div className="flex gap-2">
-                        {tx.status === 'pending' && tx.direction === 'sent' && (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              onStartUpiPay({
-                                payeeName: tx.payeeName,
-                                payeeUpiId: tx.payeeUpiId,
-                                amount: String(tx.amount),
-                                note: tx.title,
-                                category: tx.category,
-                                contactId: tx.contactId,
-                                pendingTransactionId: tx.id,
-                              })
-                            }
-                            className="flex-1 text-xs font-medium text-white bg-blue-700 rounded-lg"
-                          >
-                            Pay
-                          </button>
-                        )}
                         {tx.status === 'pending' && (
                           <button
                             type="button"
@@ -375,26 +352,6 @@ export function TransactionsView({
                     </td>
                     <td className="py-3 px-4 text-right whitespace-nowrap align-top">
                       <div className="inline-flex items-center gap-1">
-                        {tx.status === 'pending' && tx.direction === 'sent' && (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              onStartUpiPay({
-                                payeeName: tx.payeeName,
-                                payeeUpiId: tx.payeeUpiId,
-                                amount: String(tx.amount),
-                                note: tx.title,
-                                category: tx.category,
-                                contactId: tx.contactId,
-                                pendingTransactionId: tx.id,
-                              })
-                            }
-                            title="Pay via UPI"
-                            className="p-1.5 text-blue-700 hover:bg-blue-50 rounded-md transition-colors"
-                          >
-                            <QrCode className="w-4 h-4" />
-                          </button>
-                        )}
                         {tx.status === 'pending' && (
                           <button
                             type="button"

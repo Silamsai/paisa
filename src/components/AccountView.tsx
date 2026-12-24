@@ -3,7 +3,7 @@ import { QRCodeSVG } from 'qrcode.react';
 import { Check, Copy, Download, Printer, Save, Trash2 } from 'lucide-react';
 import type { User } from 'firebase/auth';
 import {
-  buildUpiLinks,
+  buildReceiveQr,
   currentMonthKey,
   exportTransactionsCsv,
   formatINR,
@@ -69,10 +69,7 @@ export function AccountView({
 
   const receiveQrLink = useMemo(() => {
     if (!cleanUpi || !UPI_ID_REGEX.test(cleanUpi)) return null;
-    return buildUpiLinks({
-      payeeUpiId: cleanUpi,
-      payeeName: displayName.trim() || user.displayName || 'Paisa User',
-    }).generic;
+    return buildReceiveQr(cleanUpi, displayName.trim() || user.displayName || 'Paisa User');
   }, [cleanUpi, displayName, user.displayName]);
 
   const periodKey = period === 'this_month' ? currentMonthKey() : period === 'last_month' ? previousMonthKey() : null;

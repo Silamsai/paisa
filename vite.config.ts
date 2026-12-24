@@ -17,7 +17,7 @@ export default defineConfig(() => {
           id: '/',
           name: 'Paisa',
           short_name: 'Paisa',
-          description: 'Track money sent, pending dues, saved contacts, and scan & pay via UPI.',
+          description: 'Track money sent, pending dues and saved contacts.',
           theme_color: '#1d4ed8',
           background_color: '#f4f6fa',
           display: 'standalone',

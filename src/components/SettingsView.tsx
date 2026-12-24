@@ -1,9 +1,7 @@
 import type { ReactNode } from 'react';
 import { ChevronRight, LogOut, Monitor, Moon, Sun, UserCircle } from 'lucide-react';
 import { PWAInstallButton } from './PWAInstallButton';
-import { UpiAppIcon } from './UpiAppIcon';
 import type { AppSettings } from '../lib/settings';
-import { UPI_APPS, type UpiAppId } from '../lib/upi';
 
 interface SettingsViewProps {
   settings: AppSettings;
@@ -32,13 +30,11 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 function SwitchRow({
   label,
   hint,
-  icon,
   checked,
   onToggle,
 }: {
   label: string;
   hint?: string;
-  icon?: ReactNode;
   checked: boolean;
   onToggle: () => void;
 }) {
@@ -51,7 +47,6 @@ function SwitchRow({
       onClick={onToggle}
       className="w-full px-4 py-3 flex items-center gap-3 text-left"
     >
-      {icon}
       <span className="flex-1 min-w-0">
         <span className="block text-sm font-medium text-slate-900">{label}</span>
         {hint && <span className="block mt-0.5 text-xs text-slate-500">{hint}</span>}
@@ -70,13 +65,6 @@ function SwitchRow({
 }
 
 export function SettingsView({ settings, onChange, onOpenAccount, onSignOut }: SettingsViewProps) {
-  const toggleApp = (id: UpiAppId) => {
-    const next = settings.upiApps.includes(id)
-      ? settings.upiApps.filter((x) => x !== id)
-      : UPI_APPS.map((a) => a.id).filter((x) => x === id || settings.upiApps.includes(x));
-    onChange({ upiApps: next });
-  };
-
   return (
     <div className="max-w-xl space-y-6">
       <Section title="Appearance">
@@ -111,21 +99,6 @@ export function SettingsView({ settings, onChange, onOpenAccount, onSignOut }: S
           checked={settings.hideAmounts}
           onToggle={() => onChange({ hideAmounts: !settings.hideAmounts })}
         />
-      </Section>
-
-      <Section title="UPI apps on this phone">
-        <p className="px-4 py-3 text-xs text-slate-500 leading-relaxed">
-          Turn on the apps you use. They appear when you pay a shop.
-        </p>
-        {UPI_APPS.map((app) => (
-          <SwitchRow
-            key={app.id}
-            label={app.name}
-            icon={<UpiAppIcon id={app.id} />}
-            checked={settings.upiApps.includes(app.id)}
-            onToggle={() => toggleApp(app.id)}
-          />
-        ))}
       </Section>
 
       <Section title="Account">

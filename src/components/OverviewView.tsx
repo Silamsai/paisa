@@ -9,15 +9,13 @@ import {
   YAxis,
 } from 'recharts';
 import {
+  ArrowDownLeft,
   ArrowUpRight,
-  AtSign,
   Check,
   Clock,
   Database,
   Pencil,
   Plus,
-  QrCode,
-  ScanLine,
   Search,
   Users,
   X,
@@ -29,7 +27,7 @@ import {
   formatINR,
   todayIso,
 } from '../lib/upi';
-import type { Contact, NavTab, Transaction, UpiDraft } from '../types/finance';
+import type { Contact, NavTab, Transaction } from '../types/finance';
 
 interface OverviewViewProps {
   transactions: Transaction[];
@@ -39,7 +37,6 @@ interface OverviewViewProps {
   loading: boolean;
   onNavigate: (tab: NavTab) => void;
   onOpenNewTransaction: (defaults?: Partial<Transaction>) => void;
-  onStartUpiPay: (draft: Partial<UpiDraft>) => void;
   onUpdateBudget: (budget: number) => Promise<void>;
   onSeedSampleData: () => Promise<void>;
 }
@@ -61,7 +58,6 @@ export function OverviewView({
   loading,
   onNavigate,
   onOpenNewTransaction,
-  onStartUpiPay,
   onUpdateBudget,
   onSeedSampleData,
 }: OverviewViewProps) {
@@ -306,12 +302,11 @@ export function OverviewView({
                     type="button"
                     onClick={() => {
                       setSearchQuery('');
-                      onStartUpiPay({
+                      onOpenNewTransaction({
                         payeeName: c.name,
                         payeeUpiId: c.upiId,
                         category: c.category,
                         contactId: c.id,
-                        mode: 'pay',
                       });
                     }}
                     className="w-full px-4 py-3 flex items-center justify-between gap-3 hover:bg-blue-50/70 text-left transition-colors"
@@ -322,7 +317,7 @@ export function OverviewView({
                         {c.upiId || 'Saved contact'}
                       </p>
                     </div>
-                    <span className="text-xs font-medium text-blue-700 shrink-0">Pay UPI</span>
+                    <span className="text-xs font-medium text-blue-700 shrink-0">Add</span>
                   </button>
                 ))}
                 {searchResults.transactions.map((t) => (
@@ -353,19 +348,19 @@ export function OverviewView({
         )}
       </div>
 
-      {/* PhonePe / Paytm-style Quick Action Grid */}
+      {/* Quick actions */}
       <section className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5">
         <div className="grid grid-cols-4 gap-2 sm:gap-4">
           <button
             type="button"
-            onClick={() => onStartUpiPay({ mode: 'scan' })}
+            onClick={() => onOpenNewTransaction({ direction: 'sent' })}
             className="flex flex-col items-center gap-2 py-2 px-1 rounded-xl hover:bg-slate-50 active:scale-[0.97] transition-all"
           >
             <span className="w-12 h-12 rounded-2xl bg-blue-700 text-white flex items-center justify-center">
-              <ScanLine className="w-5 h-5" />
+              <Plus className="w-5 h-5" />
             </span>
             <span className="text-[11px] sm:text-xs font-medium text-slate-800 text-center leading-tight">
-              Scan & Pay
+              Money spent
             </span>
           </button>
 
@@ -378,20 +373,20 @@ export function OverviewView({
               <Users className="w-5 h-5" />
             </span>
             <span className="text-[11px] sm:text-xs font-medium text-slate-800 text-center leading-tight">
-              To Contact
+              Contacts
             </span>
           </button>
 
           <button
             type="button"
-            onClick={() => onStartUpiPay({ mode: 'pay' })}
+            onClick={() => onOpenNewTransaction({ direction: 'received' })}
             className="flex flex-col items-center gap-2 py-2 px-1 rounded-xl hover:bg-slate-50 active:scale-[0.97] transition-all"
           >
             <span className="w-12 h-12 rounded-2xl bg-blue-50 text-blue-700 flex items-center justify-center">
-              <AtSign className="w-5 h-5" />
+              <ArrowDownLeft className="w-5 h-5" />
             </span>
             <span className="text-[11px] sm:text-xs font-medium text-slate-800 text-center leading-tight">
-              To UPI ID
+              Money received
             </span>
           </button>
 
@@ -414,22 +409,21 @@ export function OverviewView({
           </button>
         </div>
 
-        {/* Horizontal Quick Pay People Strip */}
+        {/* People strip: tap to add an entry */}
         {quickPeople.length > 0 && (
           <div className="mt-4 pt-4 border-t border-slate-100">
-            <p className="text-xs font-medium text-slate-500 mb-3">Quick pay people</p>
+            <p className="text-xs font-medium text-slate-500 mb-3">Add for a person</p>
             <div className="flex items-start gap-4 overflow-x-auto no-scrollbar pb-1">
               {quickPeople.map((person) => (
                 <button
                   key={person.name}
                   type="button"
                   onClick={() =>
-                    onStartUpiPay({
+                    onOpenNewTransaction({
                       payeeName: person.name,
                       payeeUpiId: person.upiId,
                       category: person.category,
                       contactId: person.contactId,
-                      mode: 'pay',
                     })
                   }
                   className="flex flex-col items-center gap-1.5 min-w-[60px] max-w-[68px] shrink-0 active:scale-[0.96] transition-transform"
@@ -472,7 +466,7 @@ export function OverviewView({
             Start tracking your money
           </h2>
           <p className="mt-2.5 text-sm text-slate-600 leading-relaxed max-w-md mx-auto">
-            Scan any UPI QR code, log your first payment, or load sample entries to preview charts and pending dues right away.
+            Add your first entry, or load sample entries to preview charts and pending dues right away.
           </p>
           <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
             <button
@@ -481,15 +475,7 @@ export function OverviewView({
               className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-medium text-white bg-blue-700 hover:bg-blue-800 rounded-xl transition-colors whitespace-nowrap shrink-0"
             >
               <Plus className="w-4 h-4" />
-              Log First Entry
-            </button>
-            <button
-              type="button"
-              onClick={() => onStartUpiPay({ mode: 'scan' })}
-              className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-xl transition-colors whitespace-nowrap shrink-0"
-            >
-              <QrCode className="w-4 h-4" />
-              Scan & Pay
+              Add First Entry
             </button>
             <button
               type="button"
@@ -783,17 +769,16 @@ export function OverviewView({
                     <button
                       type="button"
                       onClick={() =>
-                        onStartUpiPay({
+                        onOpenNewTransaction({
                           payeeName: p.payeeName,
                           payeeUpiId: p.payeeUpiId,
                           category: p.category,
                           contactId: p.contactId,
-                          mode: 'pay',
                         })
                       }
                       className="px-2.5 py-1 text-xs font-medium text-blue-700 hover:text-blue-800 bg-blue-50 hover:bg-blue-100 rounded-lg transition-colors whitespace-nowrap shrink-0"
                     >
-                      Pay
+                      Add
                     </button>
                   </div>
                 </li>

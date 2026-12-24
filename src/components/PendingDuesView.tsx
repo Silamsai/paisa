@@ -1,14 +1,13 @@
 import { useMemo, useState } from 'react';
-import { CheckCircle2, Plus, QrCode, Trash2 } from 'lucide-react';
+import { CheckCircle2, Plus, Trash2 } from 'lucide-react';
 import { formatDisplayDate, formatINR, todayIso } from '../lib/upi';
-import type { Transaction, UpiDraft } from '../types/finance';
+import type { Transaction } from '../types/finance';
 
 interface PendingDuesViewProps {
   transactions: Transaction[];
   onOpenNew: (defaults?: Partial<Transaction>) => void;
   onSettle: (tx: Transaction) => void;
   onDelete: (tx: Transaction) => Promise<void>;
-  onStartUpiPay: (draft: Partial<UpiDraft>) => void;
 }
 
 function dueLabel(dueDate: string, today: string): { text: string; urgent: boolean } {
@@ -23,7 +22,6 @@ export function PendingDuesView({
   onOpenNew,
   onSettle,
   onDelete,
-  onStartUpiPay,
 }: PendingDuesViewProps) {
   const [tab, setTab] = useState<'all' | 'pay' | 'receive' | 'overdue'>('all');
   const today = todayIso();
@@ -206,34 +204,13 @@ export function PendingDuesView({
                       {formatINR(item.amount)}
                     </span>
 
-                    {isOutgoing && (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          onStartUpiPay({
-                            payeeName: item.payeeName,
-                            payeeUpiId: item.payeeUpiId,
-                            amount: String(item.amount),
-                            note: item.title,
-                            category: item.category,
-                            contactId: item.contactId,
-                            pendingTransactionId: item.id,
-                          })
-                        }
-                        className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-xs font-medium text-white bg-blue-700 hover:bg-blue-800 rounded-lg transition-colors whitespace-nowrap shrink-0"
-                      >
-                        <QrCode className="w-3.5 h-3.5" />
-                        Pay via UPI
-                      </button>
-                    )}
-
                     <button
                       type="button"
                       onClick={() => onSettle(item)}
                       className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-medium text-emerald-800 bg-emerald-50 hover:bg-emerald-100 rounded-lg transition-colors whitespace-nowrap shrink-0"
                     >
                       <CheckCircle2 className="w-3.5 h-3.5" />
-                      Mark Settled
+                      {isOutgoing ? 'Mark Paid' : 'Mark Received'}
                     </button>
 
                     <button

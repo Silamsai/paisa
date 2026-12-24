@@ -13,8 +13,6 @@ import {
   Home,
   LogOut,
   Plus,
-  QrCode,
-  ScanLine,
   Settings,
   UserCircle,
   Users,
@@ -32,8 +30,6 @@ import { SideMenu } from './components/SideMenu';
 import { SignInView } from './components/SignInView';
 import { TransactionModal } from './components/TransactionModal';
 import { TransactionsView } from './components/TransactionsView';
-import { UpiPayView } from './components/UpiPayView';
-import { UpiReturnModal, type ActiveUpiAttempt } from './components/UpiReturnModal';
 import {
   auth,
   db,
@@ -59,14 +55,12 @@ import {
   type TransactionInput,
 } from './lib/firestoreService';
 import { useSettings } from './lib/settings';
-import { todayIso } from './lib/upi';
 import type {
   Contact,
   NavTab,
   PaymentMethod,
   Transaction,
   TransactionStatus,
-  UpiDraft,
   UserProfile,
 } from './types/finance';
 
@@ -74,7 +68,6 @@ const NAV_ITEMS: Array<{ id: NavTab; label: string; icon: typeof Home }> = [
   { id: 'overview', label: 'Home', icon: Home },
   { id: 'transactions', label: 'History', icon: ArrowLeftRight },
   { id: 'pending', label: 'Pending Dues', icon: Clock },
-  { id: 'upi', label: 'Scan & Pay', icon: QrCode },
   { id: 'contacts', label: 'Contacts', icon: Users },
   { id: 'account', label: 'Account', icon: UserCircle },
   { id: 'settings', label: 'Settings', icon: Settings },
@@ -84,25 +77,10 @@ const TAB_TITLES: Record<NavTab, string> = {
   overview: 'Home',
   transactions: 'History',
   pending: 'Pending Dues',
-  upi: 'Scan & Pay',
   contacts: 'Contacts',
   account: 'Account & Reports',
   settings: 'Settings',
 };
-
-const ACTIVE_UPI_KEY = 'paisa_active_upi_attempt';
-
-function readStoredUpiAttempt(): ActiveUpiAttempt | null {
-  try {
-    const raw = window.localStorage.getItem(ACTIVE_UPI_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as ActiveUpiAttempt;
-    if (!parsed || !parsed.transactionId || !parsed.payeeName) return null;
-    return parsed;
-  } catch {
-    return null;
-  }
-}
 
 function PaisaApp() {
   const [authReady, setAuthReady] = useState(false);
@@ -118,8 +96,6 @@ function PaisaApp() {
   const [menuOpen, setMenuOpen] = useState(false);
   const closeMenu = useCallback(() => setMenuOpen(false), []);
   const { settings, updateSettings } = useSettings();
-  const [upiDraft, setUpiDraft] = useState<UpiDraft | null>(null);
-  const [returnAttempt, setReturnAttempt] = useState<ActiveUpiAttempt | null>(null);
   const [toast, setToast] = useState<string | null>(null);
 
   const [modalState, setModalState] = useState<{
@@ -137,6 +113,12 @@ function PaisaApp() {
 
   useEffect(() => {
     void testConnection();
+    // Left over from the removed payment screen
+    try {
+      window.localStorage.removeItem('paisa_active_upi_attempt');
+    } catch {
+      // Ignore storage errors
+    }
   }, []);
 
   // Each screen starts at the top instead of keeping the last scroll position
@@ -144,48 +126,11 @@ function PaisaApp() {
     window.scrollTo(0, 0);
   }, [activeTab]);
 
-  // Automatically check if the user returned from a UPI app (GPay / PhonePe / Paytm)
-  useEffect(() => {
-    if (!authReady || !user) return;
-
-    const checkPendingReturn = () => {
-      const stored = readStoredUpiAttempt();
-      if (!stored) return;
-      // Avoid firing immediately on the exact millisecond the user taps Pay
-      if (Date.now() - stored.launchedAt < 800) return;
-      setReturnAttempt(stored);
-    };
-
-    const onVisibilityChange = () => {
-      if (document.visibilityState === 'visible') {
-        checkPendingReturn();
-      }
-    };
-
-    checkPendingReturn();
-    document.addEventListener('visibilitychange', onVisibilityChange);
-    window.addEventListener('focus', checkPendingReturn);
-    window.addEventListener('pageshow', checkPendingReturn);
-    return () => {
-      document.removeEventListener('visibilitychange', onVisibilityChange);
-      window.removeEventListener('focus', checkPendingReturn);
-      window.removeEventListener('pageshow', checkPendingReturn);
-    };
-  }, [authReady, user]);
-
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
       setUser(currentUser);
       setAuthReady(true);
       if (!currentUser) {
-        // Don't show this user's unfinished payment to the next person on this device
-        try {
-          window.localStorage.removeItem(ACTIVE_UPI_KEY);
-        } catch {
-          // Ignore storage errors
-        }
-        setReturnAttempt(null);
-        setUpiDraft(null);
         setMenuOpen(false);
         setProfile(null);
         setTransactions([]);
@@ -281,24 +226,6 @@ function PaisaApp() {
     setActiveTab(tab);
   };
 
-  const handleStartUpiPay = (draft: Partial<UpiDraft>) => {
-    setUpiDraft({
-      payeeName: draft.payeeName || '',
-      payeeUpiId: draft.payeeUpiId || '',
-      amount: draft.amount || '',
-      note: draft.note || '',
-      category: draft.category || 'Family & Friends',
-      contactId: draft.contactId || '',
-      pendingTransactionId: draft.pendingTransactionId,
-      mode: draft.mode || 'pay',
-    });
-    setActiveTab('upi');
-  };
-
-  const handleClearUpiDraft = useCallback(() => {
-    setUpiDraft(null);
-  }, []);
-
   const handleCreateTransaction = async (input: TransactionInput) => {
     if (!uid) return;
     await createTransaction(uid, input);
@@ -359,220 +286,6 @@ function PaisaApp() {
     return count;
   };
 
-  const handleRecordUpiCompleted = async (payload: {
-    title: string;
-    payeeName: string;
-    payeeUpiId: string;
-    contactId: string;
-    amount: number;
-    category: string;
-    upiRef: string;
-    saveContact: boolean;
-    pendingTransactionId?: string;
-  }) => {
-    if (!uid) return;
-    let resolvedContactId = payload.contactId;
-    if (payload.saveContact && !resolvedContactId && payload.payeeUpiId) {
-      resolvedContactId = await createContact(uid, {
-        name: payload.payeeName,
-        upiId: payload.payeeUpiId,
-        type: 'person',
-        category: payload.category,
-        notes: 'Saved from UPI payment',
-      });
-    }
-
-    if (payload.pendingTransactionId) {
-      await settlePendingTransaction(uid, payload.pendingTransactionId, {
-        upiRef: payload.upiRef,
-        paymentMethod: 'upi',
-        date: todayIso(),
-        notes: `Paid via UPI (${payload.payeeUpiId || payload.payeeName})`,
-      });
-      showToast('Pending due settled.');
-    } else {
-      await createTransaction(uid, {
-        title: payload.title,
-        payeeName: payload.payeeName,
-        payeeUpiId: payload.payeeUpiId,
-        contactId: resolvedContactId,
-        direction: 'sent',
-        status: 'completed',
-        amount: payload.amount,
-        category: payload.category,
-        paymentMethod: 'upi',
-        upiRef: payload.upiRef,
-        date: todayIso(),
-        dueDate: '',
-        notes: 'Initiated via Paisa UPI',
-      });
-      showToast('UPI payment recorded.');
-    }
-  };
-
-  const handleSaveUpiPending = async (payload: {
-    title: string;
-    payeeName: string;
-    payeeUpiId: string;
-    contactId: string;
-    amount: number;
-    category: string;
-    saveContact: boolean;
-  }): Promise<string | null> => {
-    if (!uid) return null;
-    let resolvedContactId = payload.contactId;
-    if (payload.saveContact && !resolvedContactId && payload.payeeUpiId) {
-      resolvedContactId = await createContact(uid, {
-        name: payload.payeeName,
-        upiId: payload.payeeUpiId,
-        type: 'person',
-        category: payload.category,
-        notes: 'Saved from UPI payment',
-      });
-    }
-    const txId = await createTransaction(uid, {
-      title: payload.title,
-      payeeName: payload.payeeName,
-      payeeUpiId: payload.payeeUpiId,
-      contactId: resolvedContactId,
-      direction: 'sent',
-      status: 'pending',
-      amount: payload.amount,
-      category: payload.category,
-      paymentMethod: 'upi',
-      upiRef: '',
-      date: todayIso(),
-      dueDate: '',
-      notes: 'Saved from Pay via UPI',
-    });
-    showToast('Saved to Pending Dues.');
-    return txId;
-  };
-
-  const handleInitiateUpiLaunch = async (payload: {
-    title: string;
-    payeeName: string;
-    payeeUpiId: string;
-    contactId: string;
-    amount: number;
-    category: string;
-    refId: string;
-    note: string;
-    saveContact: boolean;
-    pendingTransactionId?: string;
-    appName: string;
-    deepLink: string;
-    skipDeepLink?: boolean;
-  }): Promise<string | null> => {
-    if (!uid) return null;
-    let txId = payload.pendingTransactionId || '';
-    const wasAlreadyPending = Boolean(txId);
-
-    if (!txId) {
-      let resolvedContactId = payload.contactId;
-      if (payload.saveContact && !resolvedContactId && payload.payeeUpiId) {
-        resolvedContactId = await createContact(uid, {
-          name: payload.payeeName,
-          upiId: payload.payeeUpiId,
-          type: 'person',
-          category: payload.category,
-          notes: 'Saved from UPI payment',
-        });
-      }
-      txId = await createTransaction(uid, {
-        title: payload.title,
-        payeeName: payload.payeeName,
-        payeeUpiId: payload.payeeUpiId,
-        contactId: resolvedContactId,
-        direction: 'sent',
-        status: 'pending',
-        amount: payload.amount,
-        category: payload.category,
-        paymentMethod: 'upi',
-        upiRef: payload.refId,
-        date: todayIso(),
-        dueDate: todayIso(),
-        notes: payload.skipDeepLink
-          ? `Prepared for ${payload.appName} via Paisa`
-          : `Opened ${payload.appName} via Paisa`,
-      });
-    }
-
-    const attempt: ActiveUpiAttempt = {
-      transactionId: txId,
-      payeeName: payload.payeeName,
-      payeeUpiId: payload.payeeUpiId,
-      amount: payload.amount,
-      refId: payload.refId,
-      appName: payload.appName,
-      launchedAt: Date.now(),
-      wasAlreadyPending,
-      category: payload.category,
-      note: payload.note,
-      deepLink: payload.deepLink,
-    };
-
-    try {
-      window.localStorage.setItem(ACTIVE_UPI_KEY, JSON.stringify(attempt));
-    } catch {
-      // Ignore storage quota issues
-    }
-
-    if (payload.skipDeepLink) {
-      return txId;
-    }
-
-    // Open the phone's UPI app chooser / selected app via deep link
-    window.location.href = payload.deepLink;
-    return txId;
-  };
-
-  const clearReturnAttempt = () => {
-    try {
-      window.localStorage.removeItem(ACTIVE_UPI_KEY);
-    } catch {
-      // Ignore storage errors
-    }
-    setReturnAttempt(null);
-  };
-
-  const handleConfirmReturnedPayment = async (attempt: ActiveUpiAttempt, utr: string) => {
-    if (!uid) return;
-    await settlePendingTransaction(uid, attempt.transactionId, {
-      upiRef: utr,
-      paymentMethod: 'upi',
-      date: todayIso(),
-      notes: `Confirmed paid via ${attempt.appName}`,
-    });
-    clearReturnAttempt();
-    showToast('Payment confirmed & recorded.');
-  };
-
-  const handleCancelReturnedPayment = async (attempt: ActiveUpiAttempt) => {
-    if (!uid) return;
-    if (!attempt.wasAlreadyPending) {
-      await deleteTransaction(uid, attempt.transactionId);
-      showToast('Cancelled payment removed.');
-    } else {
-      showToast('Original due kept in Pending.');
-    }
-    clearReturnAttempt();
-  };
-
-  const handleRetryReturnedPayment = async (attempt: ActiveUpiAttempt) => {
-    clearReturnAttempt();
-    handleStartUpiPay({
-      payeeName: attempt.payeeName,
-      payeeUpiId: attempt.payeeUpiId,
-      amount: String(attempt.amount),
-      note: attempt.note || '',
-      category: attempt.category || 'Family & Friends',
-      pendingTransactionId: attempt.transactionId,
-      mode: 'pay',
-      rawQrPayload: attempt.deepLink,
-    });
-  };
-
   const handleUpdateBudget = async (monthlyBudget: number) => {
     if (!uid || !user) return;
     const displayName = profile?.displayName || user.displayName || user.email?.split('@')[0] || 'Account';
@@ -629,7 +342,6 @@ function PaisaApp() {
   const handleClearUserData = async (includeContacts: boolean) => {
     if (!uid) return;
     await clearAllUserData(uid, { includeContacts });
-    clearReturnAttempt();
     showToast(
       includeContacts
         ? 'Database emptied. Everything is now ₹0.'
@@ -761,11 +473,10 @@ function PaisaApp() {
           <button
             type="button"
             onClick={() => setModalState({ open: true, mode: 'create' })}
-            className="inline-flex items-center gap-1.5 px-3.5 sm:px-4 py-2 text-xs sm:text-sm font-medium text-white bg-blue-700 hover:bg-blue-800 rounded-xl transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2"
+            className="hidden lg:inline-flex items-center gap-1.5 px-4 py-2 text-sm font-medium text-white bg-blue-700 hover:bg-blue-800 rounded-xl transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2"
           >
             <Plus className="w-4 h-4" />
-            <span className="hidden sm:inline">Log Entry</span>
-            <span className="sm:hidden">Add</span>
+            Add Entry
           </button>
           </div>
         </header>
@@ -782,7 +493,6 @@ function PaisaApp() {
               onOpenNewTransaction={(defaults) =>
                 setModalState({ open: true, mode: 'create', initial: defaults })
               }
-              onStartUpiPay={handleStartUpiPay}
               onUpdateBudget={handleUpdateBudget}
               onSeedSampleData={handleSeedSampleData}
             />
@@ -797,7 +507,6 @@ function PaisaApp() {
               onEdit={(tx) => setModalState({ open: true, mode: 'edit', initial: tx })}
               onSettle={(tx) => setModalState({ open: true, mode: 'settle', initial: tx })}
               onDelete={handleDeleteTransaction}
-              onStartUpiPay={handleStartUpiPay}
             />
           )}
 
@@ -809,20 +518,6 @@ function PaisaApp() {
               }
               onSettle={(tx) => setModalState({ open: true, mode: 'settle', initial: tx })}
               onDelete={handleDeleteTransaction}
-              onStartUpiPay={handleStartUpiPay}
-            />
-          )}
-
-          {activeTab === 'upi' && (
-            <UpiPayView
-              contacts={contacts}
-              upiApps={settings.upiApps}
-              onEditUpiApps={() => handleNavigate('settings')}
-              draft={upiDraft}
-              onClearDraft={handleClearUpiDraft}
-              onRecordCompleted={handleRecordUpiCompleted}
-              onSavePending={handleSaveUpiPending}
-              onInitiateUpiLaunch={handleInitiateUpiLaunch}
             />
           )}
 
@@ -834,7 +529,9 @@ function PaisaApp() {
               onUpdateContact={handleUpdateContact}
               onDeleteContact={handleDeleteContact}
               onImportContacts={handleImportContacts}
-              onStartUpiPay={handleStartUpiPay}
+              onOpenNew={(defaults) =>
+                setModalState({ open: true, mode: 'create', initial: defaults })
+              }
             />
           )}
 
@@ -880,7 +577,7 @@ function PaisaApp() {
           activeTab={activeTab}
           pendingCount={pendingCount}
           onNavigate={handleNavigate}
-          onPay={(mode) => handleStartUpiPay({ mode })}
+          onAdd={() => setModalState({ open: true, mode: 'create' })}
           onSignOut={handleSignOut}
           onClose={closeMenu}
         />
@@ -898,22 +595,10 @@ function PaisaApp() {
         onConfirmSettle={handleConfirmSettle}
       />
 
-      {/* Return Confirmation Prompt after opening UPI app */}
-      <UpiReturnModal
-        attempt={returnAttempt}
-        onConfirmPaid={handleConfirmReturnedPayment}
-        onRetry={handleRetryReturnedPayment}
-        onKeepPending={() => {
-          clearReturnAttempt();
-          showToast('Kept safely in Pending Dues.');
-        }}
-        onCancelPayment={handleCancelReturnedPayment}
-      />
-
       {/* Offline indicator */}
       <OfflineIndicator />
 
-      {/* Mobile Bottom Navigation Bar (PhonePe / Paytm style with center Scan & Pay) */}
+      {/* Mobile Bottom Navigation Bar with Add in the center */}
       <nav
         aria-label="Mobile navigation"
         className="lg:hidden fixed bottom-0 left-0 right-0 z-30 bg-white/95 backdrop-blur-md border-t border-slate-200 px-2 pb-[env(safe-area-inset-bottom)] print:hidden"
@@ -943,15 +628,15 @@ function PaisaApp() {
 
           <button
             type="button"
-            onClick={() => handleStartUpiPay({ mode: 'scan' })}
-            aria-label="Scan and Pay"
+            onClick={() => setModalState({ open: true, mode: 'create' })}
+            aria-label="Add entry"
             className="flex flex-col items-center justify-center -mt-5"
           >
             <span className="w-12 h-12 rounded-full bg-blue-700 text-white border-4 border-[#f4f6fa] flex items-center justify-center shadow-sm active:scale-95 transition-transform">
-              <ScanLine className="w-5 h-5" />
+              <Plus className="w-6 h-6" />
             </span>
             <span className="mt-1 text-[10px] font-semibold text-blue-700 leading-none whitespace-nowrap">
-              Scan
+              Add
             </span>
           </button>
 

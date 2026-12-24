@@ -3,7 +3,6 @@ import {
   Contact as ContactIcon,
   Pencil,
   Plus,
-  QrCode,
   Search,
   Trash2,
   Upload,
@@ -16,7 +15,6 @@ import {
   type Contact,
   type ContactType,
   type Transaction,
-  type UpiDraft,
 } from '../types/finance';
 import type { ContactInput } from '../lib/firestoreService';
 
@@ -27,7 +25,7 @@ interface ContactsViewProps {
   onUpdateContact: (id: string, input: ContactInput) => Promise<void>;
   onDeleteContact: (id: string) => Promise<void>;
   onImportContacts: (items: ContactInput[]) => Promise<number>;
-  onStartUpiPay: (draft: Partial<UpiDraft>) => void;
+  onOpenNew: (defaults?: Partial<Transaction>) => void;
 }
 
 const EMPTY_FORM: ContactInput = {
@@ -90,7 +88,7 @@ export function ContactsView({
   onUpdateContact,
   onDeleteContact,
   onImportContacts,
-  onStartUpiPay,
+  onOpenNew,
 }: ContactsViewProps) {
   const vcfInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -287,7 +285,7 @@ export function ContactsView({
           </p>
           <p className="hidden sm:block mt-0.5 text-xs text-slate-500 leading-relaxed">
             {supportsContactPicker
-              ? 'Select friends or family from your phone contact book to save them in Paisa and pay via UPI.'
+              ? 'Select friends or family from your phone contact book to save them in Paisa.'
               : 'Direct contact picking works in Android Chrome. On iPhone or desktop, upload a .vcf file exported from Contacts.'}
           </p>
         </div>
@@ -533,7 +531,7 @@ export function ContactsView({
               {contacts.length === 0 ? 'No saved people or places yet' : 'No matching contacts'}
             </p>
             <p className="mt-1 text-xs text-slate-500">
-              Import contacts from your phone or add a frequent recipient to track totals and pay via UPI.
+              Import contacts from your phone or add a frequent recipient to track totals.
             </p>
             {contacts.length === 0 && (
               <button
@@ -618,17 +616,17 @@ export function ContactsView({
                       <button
                         type="button"
                         onClick={() =>
-                          onStartUpiPay({
+                          onOpenNew({
                             payeeName: contact.name,
-                            payeeUpiId: contact.upiId || (savedPhone ? `${savedPhone}@ybl` : ''),
+                            payeeUpiId: contact.upiId,
                             category: contact.category,
                             contactId: contact.id,
                           })
                         }
                         className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-medium text-blue-700 bg-blue-50 hover:bg-blue-100 rounded-lg transition-colors whitespace-nowrap shrink-0"
                       >
-                        <QrCode className="w-3.5 h-3.5" />
-                        Pay UPI
+                        <Plus className="w-3.5 h-3.5" />
+                        Add Entry
                       </button>
                       <button
                         type="button"

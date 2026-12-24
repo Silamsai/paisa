@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ArrowRight, QrCode } from 'lucide-react';
+import { ArrowRight, Wallet } from 'lucide-react';
 import { PaisaLogo } from './PaisaLogo';
 import { PWAInstallButton } from './PWAInstallButton';
 
@@ -44,7 +44,7 @@ export function SignInView({ onSignIn, error }: SignInViewProps) {
               Know where every rupee goes and what stays pending.
             </h1>
             <p className="mt-5 text-base sm:text-[17px] text-slate-600 leading-relaxed max-w-xl">
-              Track money sent to people and places, manage pending dues coming in or going out, and launch UPI payments with pre-filled QR codes and app deep links.
+              Track money sent to people and places and manage pending dues coming in or going out.
             </p>
 
             <div className="mt-8 flex flex-wrap items-center gap-3">
@@ -103,10 +103,10 @@ export function SignInView({ onSignIn, error }: SignInViewProps) {
               </div>
               <div>
                 <p className="font-display text-sm font-semibold text-slate-900">
-                  UPI QR & Links
+                  Reports & Budget
                 </p>
                 <p className="mt-1 text-xs text-slate-600 leading-relaxed">
-                  Scan or open GPay, PhonePe, and Paytm with exact amounts.
+                  See spending by category and stay under a monthly limit.
                 </p>
               </div>
             </div>
@@ -124,16 +124,16 @@ export function SignInView({ onSignIn, error }: SignInViewProps) {
                 />
               ) : (
                 <div className="w-full h-full bg-gradient-to-br from-slate-800 via-slate-900 to-blue-950 flex flex-col items-center justify-center p-8 text-white">
-                  <QrCode className="w-12 h-12 text-blue-300 mb-4" />
+                  <Wallet className="w-12 h-12 text-blue-300 mb-4" />
                   <p className="font-display text-lg font-semibold">Paisa Ledger</p>
                 </div>
               )}
               <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-slate-950/85 via-slate-950/45 to-transparent p-6 sm:p-8">
                 <p className="text-xs font-medium text-blue-200">
-                  How UPI works here
+                  How it works
                 </p>
                 <p className="mt-1 text-sm text-white/95 max-w-md leading-relaxed">
-                  Generate a standard NPCI QR or deep link from any contact or pending bill, pay securely in your UPI app, then confirm the reference ID right in your ledger.
+                  Pay in any app or in cash, then add who it went to and how much. Paisa shows you where your money goes.
                 </p>
               </div>
             </div>

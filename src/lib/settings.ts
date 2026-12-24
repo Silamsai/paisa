@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react';
-import { UPI_APPS, type UpiAppId } from './upi';
 
 export type Theme = 'light' | 'dark' | 'system';
 
@@ -7,7 +6,6 @@ export type Theme = 'light' | 'dark' | 'system';
 export interface AppSettings {
   theme: Theme;
   hideAmounts: boolean;
-  upiApps: UpiAppId[];
 }
 
 // index.html reads the same key to avoid a white flash before the app loads
@@ -16,19 +14,14 @@ const SETTINGS_KEY = 'paisa_settings';
 const DEFAULT_SETTINGS: AppSettings = {
   theme: 'light',
   hideAmounts: false,
-  upiApps: ['gpay', 'phonepe', 'paytm'],
 };
 
 function readSettings(): AppSettings {
   try {
     const saved = JSON.parse(window.localStorage.getItem(SETTINGS_KEY) || '{}') as Partial<AppSettings>;
-    const apps = Array.isArray(saved.upiApps)
-      ? UPI_APPS.map((a) => a.id).filter((id) => saved.upiApps?.includes(id))
-      : DEFAULT_SETTINGS.upiApps;
     return {
       theme: saved.theme === 'dark' || saved.theme === 'system' ? saved.theme : 'light',
       hideAmounts: saved.hideAmounts === true,
-      upiApps: apps,
     };
   } catch {
     return DEFAULT_SETTINGS;
