@@ -1,0 +1,531 @@
+import {
+  collection,
+  deleteDoc,
+  doc,
+  getDoc,
+  getDocs,
+  limit,
+  query,
+  serverTimestamp,
+  setDoc,
+  updateDoc,
+  where,
+  writeBatch,
+} from 'firebase/firestore';
+import type { User } from 'firebase/auth';
+import { db, handleFirestoreError, OperationType } from './firebase';
+import { offsetDaysIso, todayIso } from './upi';
+import {
+  FIELD_LIMITS,
+  sanitizeText,
+  sanitizeUpiId,
+  validateContactInput,
+  validateTransactionInput,
+} from './validation';
+import type {
+  Contact,
+  ContactType,
+  PaymentMethod,
+  Transaction,
+  TransactionDirection,
+  TransactionStatus,
+  UserProfile,
+} from '../types/finance';
+
+function generateDocId(prefix: string): string {
+  const random = Math.random().toString(36).slice(2, 9);
+  return `${prefix}_${Date.now().toString(36)}_${random}`;
+}
+
+export async function ensureUserProfile(user: User): Promise<UserProfile> {
+  const path = `users/${user.uid}`;
+  const ref = doc(db, 'users', user.uid);
+  try {
+    const snap = await getDoc(ref);
+    if (snap.exists()) {
+      return snap.data() as UserProfile;
+    }
+    const profilePayload = {
+      ownerId: user.uid,
+      displayName: sanitizeText(user.displayName || user.email?.split('@')[0] || 'Account', FIELD_LIMITS.displayNameMax),
+      email: (user.email || 'user@example.com').slice(0, FIELD_LIMITS.emailMax),
+      monthlyBudget: 0,
+      defaultUpiId: '',
+      occupation: '',
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    };
+    await setDoc(ref, profilePayload);
+    return {
+      ownerId: profilePayload.ownerId,
+      displayName: profilePayload.displayName,
+      email: profilePayload.email,
+      monthlyBudget: 0,
+      defaultUpiId: '',
+      occupation: '',
+    };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+export async function updateUserBudget(
+  uid: string,
+  displayName: string,
+  monthlyBudget: number,
+  defaultUpiId: string,
+  occupation = '',
+): Promise<void> {
+  const path = `users/${uid}`;
+  const cleanBudget = Number.isFinite(monthlyBudget)
+    ? Math.min(FIELD_LIMITS.amountMax, Math.max(0, Number(monthlyBudget.toFixed(2))))
+    : 0;
+  const cleanUpi = sanitizeUpiId(defaultUpiId);
+  const cleanName = sanitizeText(displayName || 'Account', FIELD_LIMITS.displayNameMax);
+  const cleanOccupation = sanitizeText(occupation, FIELD_LIMITS.displayNameMax);
+
+  try {
+    await updateDoc(doc(db, 'users', uid), {
+      displayName: cleanName,
+      monthlyBudget: cleanBudget,
+      defaultUpiId: cleanUpi,
+      occupation: cleanOccupation,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export interface ContactInput {
+  name: string;
+  upiId: string;
+  type: ContactType;
+  category: string;
+  notes: string;
+}
+
+export async function createContact(uid: string, input: ContactInput): Promise<string> {
+  const validation = validateContactInput(input);
+  if (!validation.valid) {
+    throw new Error(validation.error);
+  }
+  const contactId = generateDocId('cnt');
+  const path = `users/${uid}/contacts/${contactId}`;
+  try {
+    await setDoc(doc(db, 'users', uid, 'contacts', contactId), {
+      ownerId: uid,
+      name: sanitizeText(input.name, FIELD_LIMITS.payeeNameMax),
+      upiId: sanitizeUpiId(input.upiId),
+      type: input.type,
+      category: sanitizeText(input.category, FIELD_LIMITS.categoryMax),
+      notes: sanitizeText(input.notes, FIELD_LIMITS.notesMax),
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+    return contactId;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+export async function updateContact(
+  uid: string,
+  contactId: string,
+  input: ContactInput,
+): Promise<void> {
+  const validation = validateContactInput(input);
+  if (!validation.valid) {
+    throw new Error(validation.error);
+  }
+  const path = `users/${uid}/contacts/${contactId}`;
+  try {
+    await updateDoc(doc(db, 'users', uid, 'contacts', contactId), {
+      name: sanitizeText(input.name, FIELD_LIMITS.payeeNameMax),
+      upiId: sanitizeUpiId(input.upiId),
+      type: input.type,
+      category: sanitizeText(input.category, FIELD_LIMITS.categoryMax),
+      notes: sanitizeText(input.notes, FIELD_LIMITS.notesMax),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function deleteContact(uid: string, contactId: string): Promise<void> {
+  const path = `users/${uid}/contacts/${contactId}`;
+  try {
+    await deleteDoc(doc(db, 'users', uid, 'contacts', contactId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+export async function importContactsBatch(
+  uid: string,
+  items: ContactInput[],
+): Promise<number> {
+  const validItems = items
+    .filter((item) => validateContactInput(item).valid)
+    .slice(0, 25);
+  if (validItems.length === 0) return 0;
+
+  const path = `users/${uid}/contacts`;
+  const batch = writeBatch(db);
+  const now = serverTimestamp();
+
+  for (const input of validItems) {
+    const contactId = generateDocId('cnt');
+    batch.set(doc(db, 'users', uid, 'contacts', contactId), {
+      ownerId: uid,
+      name: sanitizeText(input.name, FIELD_LIMITS.payeeNameMax),
+      upiId: sanitizeUpiId(input.upiId),
+      type: input.type,
+      category: sanitizeText(input.category, FIELD_LIMITS.categoryMax),
+      notes: sanitizeText(input.notes, FIELD_LIMITS.notesMax),
+      createdAt: now,
+      updatedAt: now,
+    });
+  }
+
+  try {
+    await batch.commit();
+    return validItems.length;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+export interface TransactionInput {
+  title: string;
+  payeeName: string;
+  payeeUpiId: string;
+  contactId: string;
+  direction: TransactionDirection;
+  status: TransactionStatus;
+  amount: number;
+  category: string;
+  paymentMethod: PaymentMethod;
+  upiRef: string;
+  date: string;
+  dueDate: string;
+  notes: string;
+}
+
+export async function createTransaction(uid: string, input: TransactionInput): Promise<string> {
+  const validation = validateTransactionInput(input);
+  if (!validation.valid) {
+    throw new Error(validation.error);
+  }
+  const txId = generateDocId('txn');
+  const path = `users/${uid}/transactions/${txId}`;
+  try {
+    await setDoc(doc(db, 'users', uid, 'transactions', txId), {
+      ownerId: uid,
+      title: sanitizeText(input.title, FIELD_LIMITS.titleMax),
+      payeeName: sanitizeText(input.payeeName, FIELD_LIMITS.payeeNameMax),
+      payeeUpiId: sanitizeUpiId(input.payeeUpiId),
+      contactId: input.contactId.trim(),
+      direction: input.direction,
+      status: input.status,
+      amount: Number(input.amount.toFixed(2)),
+      category: sanitizeText(input.category, FIELD_LIMITS.categoryMax),
+      paymentMethod: input.paymentMethod,
+      upiRef: sanitizeText(input.upiRef, FIELD_LIMITS.upiRefMax),
+      date: input.date.trim(),
+      dueDate: input.dueDate.trim(),
+      notes: sanitizeText(input.notes, FIELD_LIMITS.notesMax),
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+    return txId;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+export async function updateTransaction(
+  uid: string,
+  transactionId: string,
+  input: Omit<TransactionInput, 'status'>,
+  currentStatus: TransactionStatus,
+): Promise<void> {
+  const validation = validateTransactionInput({ ...input, status: currentStatus });
+  if (!validation.valid) {
+    throw new Error(validation.error);
+  }
+  const path = `users/${uid}/transactions/${transactionId}`;
+  try {
+    await updateDoc(doc(db, 'users', uid, 'transactions', transactionId), {
+      title: sanitizeText(input.title, FIELD_LIMITS.titleMax),
+      payeeName: sanitizeText(input.payeeName, FIELD_LIMITS.payeeNameMax),
+      payeeUpiId: sanitizeUpiId(input.payeeUpiId),
+      contactId: input.contactId.trim(),
+      direction: input.direction,
+      amount: Number(input.amount.toFixed(2)),
+      category: sanitizeText(input.category, FIELD_LIMITS.categoryMax),
+      paymentMethod: input.paymentMethod,
+      upiRef: sanitizeText(input.upiRef, FIELD_LIMITS.upiRefMax),
+      date: input.date.trim(),
+      dueDate: input.dueDate.trim(),
+      notes: sanitizeText(input.notes, FIELD_LIMITS.notesMax),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function settlePendingTransaction(
+  uid: string,
+  transactionId: string,
+  options: {
+    upiRef?: string;
+    paymentMethod?: PaymentMethod;
+    date?: string;
+    notes?: string;
+  },
+): Promise<void> {
+  const path = `users/${uid}/transactions/${transactionId}`;
+  try {
+    await updateDoc(doc(db, 'users', uid, 'transactions', transactionId), {
+      status: 'completed',
+      upiRef: sanitizeText(options.upiRef || '', FIELD_LIMITS.upiRefMax),
+      paymentMethod: options.paymentMethod || 'upi',
+      date: options.date || todayIso(),
+      dueDate: '',
+      notes: sanitizeText(options.notes || '', FIELD_LIMITS.notesMax),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function deleteTransaction(uid: string, transactionId: string): Promise<void> {
+  const path = `users/${uid}/transactions/${transactionId}`;
+  try {
+    await deleteDoc(doc(db, 'users', uid, 'transactions', transactionId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+async function deleteCollectionForOwner(uid: string, subcollection: 'transactions' | 'contacts'): Promise<number> {
+  const path = `users/${uid}/${subcollection}`;
+  let totalDeleted = 0;
+
+  try {
+    while (true) {
+      const q = query(
+        collection(db, path),
+        where('ownerId', '==', uid),
+        limit(250),
+      );
+      const snapshot = await getDocs(q);
+      if (snapshot.empty) break;
+
+      const batch = writeBatch(db);
+      for (const docSnap of snapshot.docs) {
+        batch.delete(docSnap.ref);
+      }
+      await batch.commit();
+      totalDeleted += snapshot.size;
+
+      if (snapshot.size < 250) break;
+    }
+    return totalDeleted;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+export async function clearAllUserData(
+  uid: string,
+  options: { includeContacts: boolean },
+): Promise<{ deletedTransactions: number; deletedContacts: number }> {
+  const deletedTransactions = await deleteCollectionForOwner(uid, 'transactions');
+  const deletedContacts = options.includeContacts
+    ? await deleteCollectionForOwner(uid, 'contacts')
+    : 0;
+  return { deletedTransactions, deletedContacts };
+}
+
+/**
+ * Seeds a small set of realistic sample records ONLY when explicitly clicked by the user.
+ * Total docs written = 10 (4 contacts + 6 transactions) in a single atomic batch.
+ */
+export async function seedSampleDataForUser(uid: string): Promise<void> {
+  const path = `users/${uid}/transactions`;
+  const batch = writeBatch(db);
+  const now = serverTimestamp();
+
+  const contacts: Array<Omit<Contact, 'createdAt' | 'updatedAt'>> = [
+    {
+      id: 'sample_cnt_landlord',
+      ownerId: uid,
+      name: 'Arjun Mehta (Landlord)',
+      upiId: 'arjunmehta@okaxis',
+      type: 'bill',
+      category: 'Rent & Housing',
+      notes: 'Monthly 2BHK apartment rent due by the 5th.',
+    },
+    {
+      id: 'sample_cnt_priya',
+      ownerId: uid,
+      name: 'Priya Nair',
+      upiId: 'priya.nair@okhdfcbank',
+      type: 'person',
+      category: 'Family & Friends',
+      notes: 'Weekend trip split and shared dining.',
+    },
+    {
+      id: 'sample_cnt_freshmart',
+      ownerId: uid,
+      name: 'FreshMart Groceries',
+      upiId: 'freshmart@ybl',
+      type: 'merchant',
+      category: 'Groceries',
+      notes: 'Neighborhood supermarket UPI counter.',
+    },
+    {
+      id: 'sample_cnt_client',
+      ownerId: uid,
+      name: 'Kiran Studio',
+      upiId: 'kiranstudio@icici',
+      type: 'person',
+      category: 'Freelance',
+      notes: 'UI design retainer payments.',
+    },
+  ];
+
+  for (const c of contacts) {
+    const { id, ...rest } = c;
+    batch.set(doc(db, 'users', uid, 'contacts', id), {
+      ...rest,
+      createdAt: now,
+      updatedAt: now,
+    });
+  }
+
+  const transactions: Array<Omit<Transaction, 'createdAt' | 'updatedAt'>> = [
+    {
+      id: 'sample_txn_salary',
+      ownerId: uid,
+      title: 'Monthly salary credit',
+      payeeName: 'Northstar Systems',
+      payeeUpiId: '',
+      contactId: '',
+      direction: 'received',
+      status: 'completed',
+      amount: 75000,
+      category: 'Salary & Income',
+      paymentMethod: 'bank',
+      upiRef: 'NEFT2612098821',
+      date: offsetDaysIso(-12),
+      dueDate: '',
+      notes: 'December salary deposit.',
+    },
+    {
+      id: 'sample_txn_rent',
+      ownerId: uid,
+      title: 'Apartment rent',
+      payeeName: 'Arjun Mehta (Landlord)',
+      payeeUpiId: 'arjunmehta@okaxis',
+      contactId: 'sample_cnt_landlord',
+      direction: 'sent',
+      status: 'completed',
+      amount: 18500,
+      category: 'Rent & Housing',
+      paymentMethod: 'upi',
+      upiRef: '435281994021',
+      date: offsetDaysIso(-10),
+      dueDate: '',
+      notes: 'December rent via UPI.',
+    },
+    {
+      id: 'sample_txn_groceries',
+      ownerId: uid,
+      title: 'Weekly grocery run',
+      payeeName: 'FreshMart Groceries',
+      payeeUpiId: 'freshmart@ybl',
+      contactId: 'sample_cnt_freshmart',
+      direction: 'sent',
+      status: 'completed',
+      amount: 2480,
+      category: 'Groceries',
+      paymentMethod: 'upi',
+      upiRef: '435910283711',
+      date: offsetDaysIso(-3),
+      dueDate: '',
+      notes: 'Vegetables, dairy, and pantry essentials.',
+    },
+    {
+      id: 'sample_txn_dinner_pending',
+      ownerId: uid,
+      title: 'Shared dinner split',
+      payeeName: 'Priya Nair',
+      payeeUpiId: 'priya.nair@okhdfcbank',
+      contactId: 'sample_cnt_priya',
+      direction: 'sent',
+      status: 'pending',
+      amount: 1250,
+      category: 'Food & Dining',
+      paymentMethod: 'upi',
+      upiRef: '',
+      date: offsetDaysIso(-2),
+      dueDate: offsetDaysIso(3),
+      notes: 'Pay back half of Friday dinner bill.',
+    },
+    {
+      id: 'sample_txn_electricity',
+      ownerId: uid,
+      title: 'Electricity bill',
+      payeeName: 'BESCOM Power',
+      payeeUpiId: 'bescom.bills@sbi',
+      contactId: '',
+      direction: 'sent',
+      status: 'pending',
+      amount: 1840,
+      category: 'Utilities & Bills',
+      paymentMethod: 'upi',
+      upiRef: '',
+      date: todayIso(),
+      dueDate: offsetDaysIso(-1),
+      notes: 'Overdue monthly meter bill.',
+    },
+    {
+      id: 'sample_txn_freelance_due',
+      ownerId: uid,
+      title: 'Design milestone invoice #14',
+      payeeName: 'Kiran Studio',
+      payeeUpiId: 'kiranstudio@icici',
+      contactId: 'sample_cnt_client',
+      direction: 'received',
+      status: 'pending',
+      amount: 14000,
+      category: 'Freelance',
+      paymentMethod: 'upi',
+      upiRef: '',
+      date: offsetDaysIso(-5),
+      dueDate: offsetDaysIso(5),
+      notes: 'Landing page handoff payment awaiting release.',
+    },
+  ];
+
+  for (const t of transactions) {
+    const { id, ...rest } = t;
+    batch.set(doc(db, 'users', uid, 'transactions', id), {
+      ...rest,
+      createdAt: now,
+      updatedAt: now,
+    });
+  }
+
+  try {
+    await batch.commit();
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}

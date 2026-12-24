@@ -1,0 +1,475 @@
+import { useEffect, useState } from 'react';
+import { X } from 'lucide-react';
+import { todayIso } from '../lib/upi';
+import {
+  CATEGORIES,
+  PAYMENT_METHOD_LABELS,
+  type Contact,
+  type PaymentMethod,
+  type Transaction,
+  type TransactionDirection,
+  type TransactionStatus,
+} from '../types/finance';
+import type { TransactionInput } from '../lib/firestoreService';
+
+interface TransactionModalProps {
+  open: boolean;
+  mode: 'create' | 'edit' | 'settle';
+  initial?: Partial<Transaction>;
+  contacts: Contact[];
+  onClose: () => void;
+  onSaveCreate: (input: TransactionInput) => Promise<void>;
+  onSaveEdit: (
+    id: string,
+    input: Omit<TransactionInput, 'status'>,
+    currentStatus: TransactionStatus,
+  ) => Promise<void>;
+  onConfirmSettle: (
+    id: string,
+    options: { upiRef: string; paymentMethod: PaymentMethod; date: string; notes: string },
+  ) => Promise<void>;
+}
+
+export function TransactionModal({
+  open,
+  mode,
+  initial,
+  contacts,
+  onClose,
+  onSaveCreate,
+  onSaveEdit,
+  onConfirmSettle,
+}: TransactionModalProps) {
+  const [title, setTitle] = useState('');
+  const [payeeName, setPayeeName] = useState('');
+  const [payeeUpiId, setPayeeUpiId] = useState('');
+  const [contactId, setContactId] = useState('');
+  const [direction, setDirection] = useState<TransactionDirection>('sent');
+  const [status, setStatus] = useState<TransactionStatus>('completed');
+  const [amount, setAmount] = useState('');
+  const [category, setCategory] = useState<string>('Food & Dining');
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('upi');
+  const [upiRef, setUpiRef] = useState('');
+  const [date, setDate] = useState(todayIso());
+  const [dueDate, setDueDate] = useState('');
+  const [notes, setNotes] = useState('');
+
+  const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    setTitle(initial?.title || '');
+    setPayeeName(initial?.payeeName || '');
+    setPayeeUpiId(initial?.payeeUpiId || '');
+    setContactId(initial?.contactId || '');
+    setDirection(initial?.direction || 'sent');
+    setStatus(initial?.status || 'completed');
+    setAmount(initial?.amount ? String(initial.amount) : '');
+    setCategory(initial?.category || (initial?.direction === 'received' ? 'Salary & Income' : 'Food & Dining'));
+    setPaymentMethod(initial?.paymentMethod || 'upi');
+    setUpiRef(initial?.upiRef || '');
+    setDate(mode === 'settle' ? todayIso() : initial?.date || todayIso());
+    setDueDate(initial?.dueDate || '');
+    setNotes(initial?.notes || '');
+    setError(null);
+  }, [open, mode, initial]);
+
+  if (!open) return null;
+
+  const handleSelectContact = (id: string) => {
+    setContactId(id);
+    const found = contacts.find((c) => c.id === id);
+    if (found) {
+      setPayeeName(found.name);
+      setPayeeUpiId(found.upiId);
+      setCategory(found.category);
+    }
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setSaving(true);
+    try {
+      if (mode === 'settle' && initial?.id) {
+        await onConfirmSettle(initial.id, {
+          upiRef,
+          paymentMethod,
+          date,
+          notes,
+        });
+      } else if (mode === 'edit' && initial?.id && initial.status) {
+        await onSaveEdit(
+          initial.id,
+          {
+            title,
+            payeeName,
+            payeeUpiId,
+            contactId,
+            direction,
+            amount: Number(amount),
+            category,
+            paymentMethod,
+            upiRef,
+            date,
+            dueDate: status === 'pending' ? dueDate : '',
+            notes,
+          },
+          initial.status,
+        );
+      } else {
+        await onSaveCreate({
+          title,
+          payeeName,
+          payeeUpiId,
+          contactId,
+          direction,
+          status,
+          amount: Number(amount),
+          category,
+          paymentMethod,
+          upiRef,
+          date,
+          dueDate: status === 'pending' ? dueDate : '',
+          notes,
+        });
+      }
+      onClose();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not save entry.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const heading =
+    mode === 'settle'
+      ? 'Mark pending entry as settled'
+      : mode === 'edit'
+        ? 'Edit money entry'
+        : 'Log money entry';
+
+  return (
+    <div
+      className="fixed inset-0 z-50 bg-slate-950/45 flex items-center justify-center p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="tx-modal-title"
+    >
+      <div className="w-full max-w-lg bg-white border border-slate-200 rounded-xl overflow-hidden max-h-[92vh] flex flex-col">
+        <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between gap-4 shrink-0">
+          <h2 id="tx-modal-title" className="font-display text-base font-semibold text-slate-900">
+            {heading}
+          </h2>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close modal"
+            className="p-1.5 text-slate-500 hover:bg-slate-100 rounded-md"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        <form onSubmit={handleSubmit} className="p-6 space-y-4 overflow-y-auto">
+          {mode === 'settle' ? (
+            <>
+              <div className="p-4 bg-slate-50 border border-slate-200 rounded-lg">
+                <p className="text-sm font-medium text-slate-900">{initial?.title}</p>
+                <p className="text-xs text-slate-600 mt-0.5">
+                  {initial?.payeeName} · ₹{Number(initial?.amount || 0).toLocaleString('en-IN')}
+                </p>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 mb-1">
+                    Settled date
+                  </label>
+                  <input
+                    type="date"
+                    required
+                    value={date}
+                    onChange={(e) => setDate(e.target.value)}
+                    className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 mb-1">Method</label>
+                  <select
+                    value={paymentMethod}
+                    onChange={(e) => setPaymentMethod(e.target.value as PaymentMethod)}
+                    className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-blue-600"
+                  >
+                    {(['upi', 'bank', 'card', 'cash'] as const).map((m) => (
+                      <option key={m} value={m}>
+                        {PAYMENT_METHOD_LABELS[m]}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1">
+                  UPI Ref / UTR (optional)
+                </label>
+                <input
+                  type="text"
+                  maxLength={60}
+                  value={upiRef}
+                  onChange={(e) => setUpiRef(e.target.value)}
+                  placeholder="12-digit UTR number"
+                  className="w-full px-3 py-2 text-sm font-mono border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1">Notes</label>
+                <input
+                  type="text"
+                  maxLength={400}
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
+                  placeholder="Optional settlement note"
+                  className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600"
+                />
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="inline-flex items-center p-1 bg-slate-100 rounded-lg">
+                  {(['sent', 'received'] as const).map((d) => (
+                    <button
+                      key={d}
+                      type="button"
+                      onClick={() => setDirection(d)}
+                      className={`flex-1 px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
+                        direction === d
+                          ? 'bg-white text-slate-900 shadow-xs'
+                          : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      {d === 'sent' ? 'Money Sent' : 'Received'}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="inline-flex items-center p-1 bg-slate-100 rounded-lg">
+                  {(['completed', 'pending'] as const).map((s) => (
+                    <button
+                      key={s}
+                      type="button"
+                      disabled={mode === 'edit'}
+                      onClick={() => setStatus(s)}
+                      className={`flex-1 px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap disabled:opacity-60 ${
+                        status === s
+                          ? 'bg-white text-slate-900 shadow-xs'
+                          : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      {s === 'completed' ? 'Completed' : 'Pending'}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {contacts.length > 0 && (
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 mb-1">
+                    Saved payee (optional)
+                  </label>
+                  <select
+                    value={contactId}
+                    onChange={(e) => handleSelectContact(e.target.value)}
+                    className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-blue-600"
+                  >
+                    <option value="">Custom payee / place</option>
+                    {contacts.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name}
+                        {c.upiId ? ` (${c.upiId})` : ''}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1">Description</label>
+                <input
+                  type="text"
+                  required
+                  maxLength={120}
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                  placeholder="e.g. Monthly rent, Groceries, Freelance invoice"
+                  className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 mb-1">
+                    Who / where
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    maxLength={80}
+                    value={payeeName}
+                    onChange={(e) => setPayeeName(e.target.value)}
+                    placeholder="Person or shop name"
+                    className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 mb-1">
+                    Amount (INR)
+                  </label>
+                  <input
+                    type="number"
+                    required
+                    min="0.01"
+                    step="0.01"
+                    value={amount}
+                    onChange={(e) => setAmount(e.target.value)}
+                    placeholder="0.00"
+                    className="w-full px-3 py-2 text-sm font-mono border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600 tabular-nums"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 mb-1">Category</label>
+                  <select
+                    value={category}
+                    onChange={(e) => setCategory(e.target.value)}
+                    className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-blue-600"
+                  >
+                    {CATEGORIES.map((cat) => (
+                      <option key={cat} value={cat}>
+                        {cat}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 mb-1">Method</label>
+                  <select
+                    value={paymentMethod}
+                    onChange={(e) => setPaymentMethod(e.target.value as PaymentMethod)}
+                    className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-blue-600"
+                  >
+                    {(['upi', 'bank', 'card', 'cash'] as const).map((m) => (
+                      <option key={m} value={m}>
+                        {PAYMENT_METHOD_LABELS[m]}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 mb-1">
+                    {status === 'pending' ? 'Entry date' : 'Payment date'}
+                  </label>
+                  <input
+                    type="date"
+                    required
+                    value={date}
+                    onChange={(e) => setDate(e.target.value)}
+                    className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600"
+                  />
+                </div>
+                {status === 'pending' ? (
+                  <div>
+                    <label className="block text-xs font-medium text-slate-700 mb-1">
+                      Due date (optional)
+                    </label>
+                    <input
+                      type="date"
+                      value={dueDate}
+                      onChange={(e) => setDueDate(e.target.value)}
+                      className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600"
+                    />
+                  </div>
+                ) : (
+                  <div>
+                    <label className="block text-xs font-medium text-slate-700 mb-1">
+                      UPI Ref / UTR (optional)
+                    </label>
+                    <input
+                      type="text"
+                      maxLength={60}
+                      value={upiRef}
+                      onChange={(e) => setUpiRef(e.target.value)}
+                      placeholder="Reference number"
+                      className="w-full px-3 py-2 text-sm font-mono border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600"
+                    />
+                  </div>
+                )}
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1">
+                  UPI ID (optional)
+                </label>
+                <input
+                  type="text"
+                  maxLength={100}
+                  value={payeeUpiId}
+                  onChange={(e) => setPayeeUpiId(e.target.value)}
+                  placeholder="name@okaxis"
+                  className="w-full px-3 py-2 text-sm font-mono border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1">Notes</label>
+                <input
+                  type="text"
+                  maxLength={400}
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
+                  placeholder="Optional details"
+                  className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600"
+                />
+              </div>
+            </>
+          )}
+
+          {error && (
+            <p className="text-xs font-medium text-red-700" role="alert">
+              {error}
+            </p>
+          )}
+
+          <div className="pt-3 border-t border-slate-200 flex items-center justify-end gap-2">
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100 rounded-lg transition-colors"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={saving}
+              className="px-5 py-2 text-sm font-medium text-white bg-blue-700 hover:bg-blue-800 disabled:opacity-60 rounded-lg transition-colors whitespace-nowrap shrink-0"
+            >
+              {saving
+                ? 'Saving...'
+                : mode === 'settle'
+                  ? 'Confirm Settled'
+                  : mode === 'edit'
+                    ? 'Save Changes'
+                    : 'Save Entry'}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
