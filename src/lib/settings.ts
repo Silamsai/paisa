@@ -55,7 +55,7 @@ export function useSettings() {
       // The phone's own opening screen takes its colour from this file
       document
         .querySelector('link[rel="manifest"]')
-        ?.setAttribute('href', dark ? '/manifest-dark.webmanifest' : '/manifest.webmanifest');
+        ?.setAttribute('href', dark ? '/manifest.webmanifest' : '/manifest-light.webmanifest');
     };
     apply();
     media.addEventListener('change', apply);

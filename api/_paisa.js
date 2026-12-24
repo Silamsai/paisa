@@ -1,7 +1,7 @@
 import nodemailer from 'nodemailer';
 import { logo } from './_emailLayout.js';
 import { firebase, postJson, request, signInWithKey } from './_firebase.js';
-import { addMonths } from './_format.js';
+import { addMonths, cardBill } from './_format.js';
 
 const DATABASE = `https://firestore.googleapis.com/v1/projects/${firebase.projectId}/databases/${firebase.firestoreDatabaseId}/documents`;
 
@@ -27,13 +27,19 @@ export async function openPaisa(refreshToken) {
       { structuredQuery: { from: [{ collectionId }], where: { compositeFilter: { op: 'AND', filters } } } },
       headers,
     );
-    return rows.filter((row) => row.document).map((row) => row.document.fields);
+    return rows
+      .filter((row) => row.document)
+      .map(({ document }) => ({ id: document.name.split('/').pop(), fields: document.fields }));
   };
 
   return {
+    uid,
+
     async readEntries() {
       const entries = await readAll('transactions');
-      return entries.map((fields) => ({
+      return entries.map(({ id, fields }) => ({
+        id,
+        contactId: fields.contactId?.stringValue ?? '',
         title: fields.title.stringValue,
         payeeName: fields.payeeName.stringValue,
         direction: fields.direction.stringValue,
@@ -50,10 +56,11 @@ export async function openPaisa(refreshToken) {
     async readNextEmis() {
       const contacts = await readAll('contacts', { category: 'EMI' });
       return contacts
-        .filter((fields) => fields.notes.stringValue.startsWith('{'))
-        .map((fields) => ({ name: fields.name.stringValue, ...JSON.parse(fields.notes.stringValue) }))
+        .filter(({ fields }) => fields.notes.stringValue.startsWith('{'))
+        .map(({ id, fields }) => ({ id, name: fields.name.stringValue, ...JSON.parse(fields.notes.stringValue) }))
         .filter((emi) => emi.paid < emi.count)
         .map((emi) => ({
+          id: `emi-${emi.id}`,
           title: `EMI ${emi.paid + 1} of ${emi.count}`,
           payeeName: emi.name,
           direction: 'sent',
@@ -61,6 +68,40 @@ export async function openPaisa(refreshToken) {
           dueDate: addMonths(emi.firstDate, emi.paid),
           notes: '',
         }));
+    },
+
+    /** Unpaid credit card bills, shaped like a reminder. Saved by src/lib/cards.ts. */
+    async readCardBills(entries) {
+      const contacts = await readAll('contacts', { category: 'Credit card' });
+      return contacts
+        .filter(({ fields }) => fields.notes.stringValue.startsWith('{'))
+        .map(({ id, fields }) => {
+          const card = JSON.parse(fields.notes.stringValue);
+          const uses = entries.filter((e) => e.contactId === id && e.status === 'completed');
+          const { owed, dueDate } = cardBill(card, uses);
+          return {
+            id: `card-${id}`,
+            title: 'Credit card bill',
+            payeeName: [fields.name.stringValue, card.label].filter(Boolean).join(' '),
+            direction: 'sent',
+            amount: owed,
+            dueDate,
+            notes: '',
+          };
+        })
+        .filter((bill) => bill.amount > 0);
+    },
+
+    /** Phones with notifications turned on. Saved by src/lib/phoneAlerts.ts. */
+    async readPhones() {
+      const contacts = await readAll('contacts', { category: 'Phone alerts' });
+      return contacts
+        .filter(({ fields }) => fields.notes.stringValue.startsWith('{'))
+        .map(({ id, fields }) => ({ id, ...JSON.parse(fields.notes.stringValue) }));
+    },
+
+    async forgetPhone(id) {
+      await request(`${DATABASE}/users/${uid}/contacts/${id}`, { method: 'DELETE', headers });
     },
 
     async readMonthlyBudget() {

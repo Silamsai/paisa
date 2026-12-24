@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ChevronDown, X } from 'lucide-react';
 import { PaidWithPicker } from './PaidWith';
+import { cardName, type CreditCard } from '../lib/cards';
 import { readPaidWith, storePaidWith } from '../lib/paidWith';
 import { formatINR, offsetDaysIso, todayIso } from '../lib/upi';
 import {
@@ -36,6 +37,7 @@ interface TransactionModalProps {
   mode: 'create' | 'edit' | 'settle';
   initial?: Partial<Transaction>;
   contacts: Contact[];
+  cards: CreditCard[];
   /** Past entries, used to suggest names and their usual category. */
   transactions: Transaction[];
   onClose: () => void;
@@ -59,6 +61,7 @@ export function TransactionModal({
   mode,
   initial,
   contacts,
+  cards,
   transactions,
   onClose,
   onSaveCreate,
@@ -69,6 +72,8 @@ export function TransactionModal({
   const [payeeName, setPayeeName] = useState('');
   const [payeeUpiId, setPayeeUpiId] = useState('');
   const [contactId, setContactId] = useState('');
+  // The credit card it was paid with, or '' for a debit card and everything else
+  const [cardId, setCardId] = useState('');
   const [direction, setDirection] = useState<TransactionDirection>('sent');
   const [status, setStatus] = useState<TransactionStatus>('completed');
   const [amount, setAmount] = useState('');
@@ -88,7 +93,9 @@ export function TransactionModal({
     setTitle(initial?.title || '');
     setPayeeName(initial?.payeeName || '');
     setPayeeUpiId(initial?.payeeUpiId || '');
-    setContactId(initial?.contactId || '');
+    const savedCard = cards.some((card) => card.id === initial?.contactId);
+    setCardId(savedCard ? initial!.contactId! : '');
+    setContactId(savedCard ? '' : initial?.contactId || '');
     setDirection(initial?.direction || 'sent');
     setStatus(initial?.status || 'completed');
     setAmount(initial?.amount ? String(initial.amount) : '');
@@ -98,7 +105,7 @@ export function TransactionModal({
       notes: initial?.notes || '',
     });
     // A new entry starts with whatever was used last
-    const isNew = mode === 'settle' || (mode === 'create' && !initial?.notes);
+    const isNew = mode === 'settle' || (mode === 'create' && !initial?.notes && !initial?.paymentMethod);
     setPaidWith(isNew ? lastPaidWith(transactions) : saved.paidWith);
     setUpiRef(initial?.upiRef || '');
     setDate(mode === 'settle' ? todayIso() : initial?.date || todayIso());
@@ -164,6 +171,7 @@ export function TransactionModal({
       isReminder && mode !== 'settle'
         ? { paymentMethod: 'upi' as const, notes }
         : storePaidWith(paidWith, notes);
+    const linkedTo = paidWith === 'Card' && !isReminder && cardId ? cardId : contactId;
     setError(null);
     setSaving(true);
     try {
@@ -181,7 +189,7 @@ export function TransactionModal({
             title: savedTitle,
             payeeName,
             payeeUpiId,
-            contactId,
+            contactId: linkedTo,
             direction,
             amount: Number(amount),
             category,
@@ -197,7 +205,7 @@ export function TransactionModal({
           title: savedTitle,
           payeeName,
           payeeUpiId,
-          contactId,
+          contactId: linkedTo,
           direction,
           status,
           amount: Number(amount),
@@ -409,6 +417,28 @@ export function TransactionModal({
                   value={paidWith}
                   onChange={setPaidWith}
                 />
+              )}
+
+              {!isReminder && paidWith === 'Card' && cards.length > 0 && (
+                <div role="group" aria-label="Which card">
+                  <p className="mb-1 text-xs font-medium text-slate-700">Which card</p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {[...cards.map((card) => ({ id: card.id, name: cardName(card) })), { id: '', name: 'Debit card' }].map(
+                      ({ id, name }) => (
+                        <button
+                          key={id}
+                          type="button"
+                          aria-pressed={cardId === id}
+                          onClick={() => setCardId(id)}
+                          className="max-w-full px-3 py-2 text-xs font-semibold rounded-xl bg-slate-100 text-slate-700 truncate"
+                          style={cardId === id ? { background: '#1d4ed8', color: '#ffffff' } : undefined}
+                        >
+                          {name}
+                        </button>
+                      ),
+                    )}
+                  </div>
+                </div>
               )}
 
               <div className="grid grid-cols-2 gap-3">

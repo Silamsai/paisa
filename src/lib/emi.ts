@@ -4,6 +4,10 @@ import type { ContactInput } from './firestoreService';
 /** A loan paid back in equal monthly parts. */
 export interface Emi {
   id: string;
+  /** A phone or fridge on EMI, or money borrowed from a bank. */
+  kind: 'emi' | 'loan';
+  /** What it was for. Can be empty. */
+  what: string;
   /** The app or bank the loan is from. */
   name: string;
   loan: number;
@@ -46,22 +50,15 @@ export function emiTotals(emi: EmiInput) {
   };
 }
 
-export function emisDue(emis: Emi[], today: string): Emi[] {
-  return emis.filter((emi) => {
-    const { finished, nextDate } = emiTotals(emi);
-    return !finished && nextDate <= today;
-  });
-}
-
 // The database rules only allow contacts and transactions, so an EMI is a contact of type "bill"
 // with its numbers in the notes. api/_paisa.js reads the same format.
-export function emiToContact({ name, loan, amount, count, firstDate, paid }: EmiInput): ContactInput {
+export function emiToContact({ kind, what, name, loan, amount, count, firstDate, paid }: EmiInput): ContactInput {
   return {
     name,
     upiId: '',
     type: 'bill',
     category: EMI_CATEGORY,
-    notes: JSON.stringify({ loan, amount, count, firstDate, paid }),
+    notes: JSON.stringify({ kind, what, loan, amount, count, firstDate, paid }),
   };
 }
 
@@ -69,7 +66,14 @@ export function emiToContact({ name, loan, amount, count, firstDate, paid }: Emi
 export function contactToEmi(contact: Contact): Emi | null {
   if (contact.category !== EMI_CATEGORY || !contact.notes.startsWith('{')) return null;
   try {
-    return { id: contact.id, name: contact.name, ...(JSON.parse(contact.notes) as Omit<Emi, 'id' | 'name'>) };
+    // Older ones were saved without the first two
+    return {
+      kind: 'emi',
+      what: '',
+      id: contact.id,
+      name: contact.name,
+      ...(JSON.parse(contact.notes) as Omit<Emi, 'id' | 'name' | 'kind' | 'what'>),
+    };
   } catch {
     return null;
   }

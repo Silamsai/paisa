@@ -1,17 +1,17 @@
 import { useMemo, useState } from 'react';
-import { CalendarClock, ChevronRight, Search, X, type LucideIcon } from 'lucide-react';
+import { CalendarClock, ChevronRight, CreditCard as CardIcon, Search, X, type LucideIcon } from 'lucide-react';
 import { EntryList, type EntryActions } from './EntryList';
 import { PersonAvatar } from './PersonAvatar';
 import { personKey } from '../lib/contactPhotos';
-import type { Emi } from '../lib/emi';
 import { entryText, entryTotals, matchesSearch, newestFirst } from '../lib/entries';
+import type { Owed } from '../lib/owed';
 import { formatINR } from '../lib/upi';
 import type { Contact, NavTab, Transaction } from '../types/finance';
 
 interface SearchViewProps extends EntryActions {
   transactions: Transaction[];
   contacts: Contact[];
-  emis: Emi[];
+  owed: Owed[];
   pages: Array<{ id: NavTab; label: string; icon: LucideIcon }>;
   onNavigate: (tab: NavTab) => void;
 }
@@ -23,7 +23,7 @@ const CARD = 'bg-white border border-slate-200 rounded-3xl overflow-hidden';
 const HEADING = 'mb-2 px-1 font-display text-sm font-semibold text-slate-700';
 
 /** Finds entries, people, EMIs and pages from one box. */
-export function SearchView({ transactions, contacts, emis, pages, onNavigate, ...actions }: SearchViewProps) {
+export function SearchView({ transactions, contacts, owed, pages, onNavigate, ...actions }: SearchViewProps) {
   const [text, setText] = useState('');
   const search = text.trim();
 
@@ -44,10 +44,14 @@ export function SearchView({ transactions, contacts, emis, pages, onNavigate, ..
   const found = <T,>(items: T[], toText: (item: T) => string) =>
     search ? items.filter((item) => matchesSearch(toText(item), search)) : [];
   const people = found(contacts, (c) => `${c.name} ${c.upiId} ${c.notes} ${c.category}`);
-  const foundEmis = found(emis, (emi) => `${emi.name} EMI`);
+  const foundPayments = found(
+    // Debts are already among the entries
+    owed.filter((item) => item.kind !== 'debt'),
+    (item) => `${item.name} ${item.detail} ${item.kind}`,
+  );
   const foundPages = search ? found(pages, (page) => page.label) : pages;
   const totals = entryTotals(entries);
-  const nothing = search && !entries.length && !people.length && !foundEmis.length && !foundPages.length;
+  const nothing = search && !entries.length && !people.length && !foundPayments.length && !foundPages.length;
 
   return (
     <div className="max-w-3xl mx-auto space-y-5">
@@ -137,16 +141,16 @@ export function SearchView({ transactions, contacts, emis, pages, onNavigate, ..
         </section>
       )}
 
-      {foundEmis.length > 0 && (
+      {foundPayments.length > 0 && (
         <section>
-          <h2 className={HEADING}>EMIs</h2>
+          <h2 className={HEADING}>To pay back</h2>
           <ul className={`${CARD} divide-y divide-slate-100`}>
-            {foundEmis.map((emi) => (
-              <li key={emi.id}>
+            {foundPayments.map((item) => (
+              <li key={item.id}>
                 <PageButton
-                  icon={CalendarClock}
-                  label={`${emi.name}, ${formatINR(emi.amount)} a month`}
-                  onClick={() => onNavigate('emi')}
+                  icon={item.kind === 'card' ? CardIcon : CalendarClock}
+                  label={`${item.name}, ${formatINR(item.left)} left`}
+                  onClick={() => onNavigate(item.tab)}
                 />
               </li>
             ))}

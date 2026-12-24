@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react';
-import { ArrowDownLeft, ArrowUpRight, Download } from 'lucide-react';
+import { ArrowDownLeft, ArrowUpRight, FileDown } from 'lucide-react';
 import { EntryList, type EntryActions } from './EntryList';
 import { entryTotals, newestFirst } from '../lib/entries';
-import { exportTransactionsCsv, formatINR, formatMonth } from '../lib/upi';
+import { formatINR, formatMonth } from '../lib/upi';
 import { CATEGORIES, type Transaction } from '../types/finance';
 
 const FILTERS: Array<{ id: string; label: string; color: string; shows: (tx: Transaction) => boolean }> = [
@@ -21,6 +21,9 @@ const FILTERS: Array<{ id: string; label: string; color: string; shows: (tx: Tra
   },
   { id: 'pending', label: 'Pending', color: '#b45309', shows: (tx) => tx.status === 'pending' },
 ];
+
+const SELECT =
+  'min-w-0 px-3 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-200 rounded-2xl focus:outline-none focus:ring-2 focus:ring-blue-600';
 
 // A month always keeps its colour, and months next to each other look different
 const MONTH_COLORS = [
@@ -69,16 +72,26 @@ function MonthCard({ monthKey, items }: { monthKey: string; items: Transaction[]
 }
 
 /** Every saved entry, one coloured card for each month. */
-export function TransactionsView({ transactions, ...actions }: EntryActions & { transactions: Transaction[] }) {
+export function TransactionsView({
+  transactions,
+  onExportPdf,
+  ...actions
+}: EntryActions & {
+  transactions: Transaction[];
+  /** `filter` says in words what was picked. */
+  onExportPdf: (entries: Transaction[], filter: string) => Promise<void>;
+}) {
+  const [exporting, setExporting] = useState(false);
+  const [month, setMonth] = useState('all');
   const [filterId, setFilterId] = useState('all');
   const [category, setCategory] = useState('all');
 
   const filtered = useMemo(() => {
     const shows = FILTERS.find((f) => f.id === filterId)?.shows ?? (() => true);
     return transactions
-      .filter((tx) => shows(tx) && (category === 'all' || tx.category === category))
+      .filter((tx) => shows(tx) && (category === 'all' || tx.category === category) && (month === 'all' || tx.date.startsWith(month)))
       .sort(newestFirst);
-  }, [transactions, filterId, category]);
+  }, [transactions, filterId, category, month]);
 
   // Already sorted by date, so months come out newest first
   const months = useMemo(() => {
@@ -91,6 +104,25 @@ export function TransactionsView({ transactions, ...actions }: EntryActions & { 
     }
     return Array.from(byMonth);
   }, [filtered]);
+
+  const allMonths = useMemo(
+    () => Array.from(new Set(transactions.map((tx) => tx.date.slice(0, 7)))).sort().reverse(),
+    [transactions],
+  );
+
+  const handleExport = async () => {
+    setExporting(true);
+    const filter = [
+      FILTERS.find((f) => f.id === filterId && f.id !== 'all')?.label ?? 'All entries',
+      category !== 'all' && category,
+      month !== 'all' && formatMonth(month),
+    ];
+    try {
+      await onExportPdf(filtered, filter.filter(Boolean).join(', '));
+    } finally {
+      setExporting(false);
+    }
+  };
 
   return (
     <div className="max-w-3xl mx-auto space-y-4">
@@ -112,12 +144,26 @@ export function TransactionsView({ transactions, ...actions }: EntryActions & { 
         })}
       </div>
 
-      <div className="flex gap-2">
+      <div className="grid grid-cols-2 gap-2">
+        <select
+          aria-label="Filter by month"
+          value={month}
+          onChange={(e) => setMonth(e.target.value)}
+          className={SELECT}
+        >
+          <option value="all">All months</option>
+          {allMonths.map((key) => (
+            <option key={key} value={key}>
+              {/* "Nov 2026", the full name does not fit on a phone */}
+              {formatMonth(key).replace(/^(\w{3})\w*/, '$1')}
+            </option>
+          ))}
+        </select>
         <select
           aria-label="Filter by category"
           value={category}
           onChange={(e) => setCategory(e.target.value)}
-          className="flex-1 min-w-0 px-3 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-200 rounded-2xl focus:outline-none focus:ring-2 focus:ring-blue-600"
+          className={SELECT}
         >
           <option value="all">All categories</option>
           {CATEGORIES.map((name) => (
@@ -128,12 +174,12 @@ export function TransactionsView({ transactions, ...actions }: EntryActions & { 
         </select>
         <button
           type="button"
-          onClick={() => exportTransactionsCsv(filtered)}
-          disabled={filtered.length === 0}
-          className="px-4 inline-flex items-center gap-1.5 text-xs font-semibold text-blue-700 bg-blue-50 disabled:opacity-50 rounded-2xl whitespace-nowrap shrink-0"
+          onClick={handleExport}
+          disabled={filtered.length === 0 || exporting}
+          className="col-span-2 py-3 inline-flex items-center justify-center gap-2 text-sm font-semibold text-blue-700 bg-blue-50 disabled:opacity-50 rounded-2xl"
         >
-          <Download className="w-4 h-4" />
-          Export CSV
+          <FileDown className="w-4 h-4" />
+          {exporting ? 'Making your PDF...' : 'Export PDF'}
         </button>
       </div>
 
@@ -153,6 +199,7 @@ export function TransactionsView({ transactions, ...actions }: EntryActions & { 
               onClick={() => {
                 setFilterId('all');
                 setCategory('all');
+                setMonth('all');
               }}
               className="mt-4 px-4 py-2 text-xs font-semibold text-blue-700 bg-blue-50 rounded-xl"
             >

@@ -4,6 +4,7 @@ import {
   Bell,
   CalendarClock,
   Calculator,
+  CreditCard,
   Gauge,
   HandCoins,
   Home,
@@ -72,7 +73,8 @@ export function SideMenu({
       title: 'More',
       items: [
         { label: 'Monthly limit', icon: Gauge, tab: 'limit' as NavTab },
-        { label: 'EMI', icon: CalendarClock, tab: 'emi' as NavTab },
+        { label: 'EMI and loans', icon: CalendarClock, tab: 'emi' as NavTab },
+        { label: 'Credit cards', icon: CreditCard, tab: 'cards' as NavTab },
         { label: 'Debts', icon: HandCoins, tab: 'debts' as NavTab },
         { label: 'Calculator', icon: Calculator, tab: 'calculator' as NavTab },
       ],

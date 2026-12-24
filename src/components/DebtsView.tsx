@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Pencil, Plus, Trash2, X } from 'lucide-react';
+import { Pencil, Plus, Trash2 } from 'lucide-react';
+import { FormSheet } from './FormSheet';
 import { PersonAvatar } from './PersonAvatar';
 import { openDebts, type DebtInput } from '../lib/debts';
 import { formatDisplayDate, formatINR, todayIso } from '../lib/upi';
@@ -136,78 +137,6 @@ export function DebtsView({ transactions, contacts, startAmount, onAdd, onPay, o
   );
 }
 
-function DebtSheet({
-  title,
-  saveLabel,
-  onSave,
-  onClose,
-  children,
-}: {
-  title: string;
-  saveLabel: string;
-  onSave: () => Promise<void>;
-  onClose: () => void;
-  children: React.ReactNode;
-}) {
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState('');
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setSaving(true);
-    setError('');
-    try {
-      await onSave();
-      onClose();
-    } catch (err) {
-      console.error('Saving the debt failed:', err);
-      setError("Couldn't save. Please try again.");
-      setSaving(false);
-    }
-  };
-
-  return (
-    <div
-      className="sheet-backdrop fixed inset-0 z-50 bg-slate-950/45 flex items-end sm:items-center justify-center sm:p-4"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="debt-title"
-    >
-      <div className="sheet w-full sm:max-w-lg sm:max-h-[92dvh] bg-white rounded-t-3xl sm:rounded-3xl overflow-hidden flex flex-col">
-        <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between shrink-0">
-          <h2 id="debt-title" className="font-display text-base font-semibold text-slate-900">
-            {title}
-          </h2>
-          <button type="button" onClick={onClose} aria-label="Close" className="p-1.5 text-slate-500 rounded-md">
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-        <form onSubmit={handleSubmit} className="px-5 pt-4 space-y-4 overflow-y-auto">
-          {children}
-          {error && (
-            <p className="text-xs font-medium text-red-700" role="alert">
-              {error}
-            </p>
-          )}
-          <div className="sticky bottom-0 -mx-5 px-5 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] bg-white border-t border-slate-200 flex gap-2">
-            <button type="button" onClick={onClose} className="px-4 py-2 text-sm font-medium text-slate-700">
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={saving}
-              className="flex-1 py-2.5 text-sm font-semibold rounded-xl disabled:opacity-60"
-              style={{ background: '#1d4ed8', color: '#ffffff' }}
-            >
-              {saving ? 'Saving...' : saveLabel}
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
-  );
-}
-
 function AddDebt({
   contacts,
   startAmount,
@@ -222,7 +151,7 @@ function AddDebt({
   const [movedNow, setMovedNow] = useState(false);
 
   return (
-    <DebtSheet
+    <FormSheet
       title="Add a debt"
       saveLabel="Save debt"
       onSave={() => onAdd({ direction, name, amount: Number(amount), dueDate, note, movedNow })}
@@ -327,7 +256,7 @@ function AddDebt({
           ? 'I got this money today. Add it to Money in too.'
           : 'I gave this money today. Add it to Money out too.'}
       </label>
-    </DebtSheet>
+    </FormSheet>
   );
 }
 
@@ -343,7 +272,7 @@ function PayDebt({
   const [amount, setAmount] = useState(debt.amount > 0 ? String(debt.amount) : '');
   const left = Math.max(0, debt.amount - Number(amount));
   return (
-    <DebtSheet
+    <FormSheet
       title={debt.direction === 'sent' ? `I paid ${debt.payeeName}` : `${debt.payeeName} paid me`}
       saveLabel="Save payment"
       onSave={() => onPay(debt, Number(amount))}
@@ -370,6 +299,6 @@ function PayDebt({
         {left > 0 ? `${formatINR(left)} will be left.` : 'This clears the whole debt.'} It is added to{' '}
         {debt.direction === 'sent' ? 'Money out' : 'Money in'} today.
       </p>
-    </DebtSheet>
+    </FormSheet>
   );
 }

@@ -3,12 +3,12 @@ import { indiaDate, money, showDay } from './_format.js';
 
 const amountText = (item) => (item.amount ? money(item.amount) : '');
 
-const describe = (item) =>
+export const describe = (item) =>
   item.direction === 'received'
     ? `${amountText(item) || 'Money'} coming from ${item.payeeName}`
     : `Send ${amountText(item) || 'money'} to ${item.payeeName}`;
 
-const details = (item) =>
+export const details = (item) =>
   [item.title === item.payeeName ? '' : item.title, item.notes].filter(Boolean).join(' - ');
 
 function textLine(item) {

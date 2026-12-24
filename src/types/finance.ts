@@ -5,7 +5,7 @@ export type TransactionStatus = 'completed' | 'pending';
 export type PaymentMethod = 'upi' | 'bank' | 'card' | 'cash';
 export type ContactType = 'person' | 'merchant' | 'bill' | 'family';
 
-export type NavTab = 'overview' | 'search' | 'transactions' | 'pending' | 'contacts' | 'account' | 'settings' | 'limit' | 'emi' | 'debts' | 'calculator';
+export type NavTab = 'overview' | 'search' | 'transactions' | 'pending' | 'contacts' | 'account' | 'settings' | 'limit' | 'emi' | 'cards' | 'debts' | 'calculator';
 
 export interface UserProfile {
   ownerId: string;

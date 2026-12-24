@@ -1,3 +1,4 @@
+import { cardName, cardToContact, type CreditCard } from './cards';
 import { EMI_CATEGORY, emiToContact, type Emi } from './emi';
 import {
   collection,
@@ -179,6 +180,41 @@ export async function payEmi(uid: string, emi: Emi, date: string): Promise<void>
   });
   batch.update(doc(db, 'users', uid, 'contacts', emi.id), {
     notes: emiToContact({ ...emi, paid: emi.paid + 1 }).notes,
+    updatedAt: serverTimestamp(),
+  });
+  try {
+    await batch.commit();
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+/** Takes a bill payment off the card. Only the part Money out doesn't have yet becomes an entry. */
+export async function payCard(uid: string, card: CreditCard, newToMoneyOut: number, date: string): Promise<void> {
+  const path = `users/${uid}/contacts/${card.id}`;
+  const batch = writeBatch(db);
+  if (newToMoneyOut > 0) {
+    batch.set(doc(db, 'users', uid, 'transactions', generateDocId('txn')), {
+      ownerId: uid,
+      title: 'Credit card bill',
+      payeeName: sanitizeText(cardName(card), FIELD_LIMITS.payeeNameMax),
+      payeeUpiId: '',
+      contactId: '',
+      direction: 'sent',
+      status: 'completed',
+      amount: toStoredAmount(newToMoneyOut),
+      category: 'Repayment',
+      paymentMethod: 'bank',
+      upiRef: '',
+      date,
+      dueDate: '',
+      notes: '',
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+  }
+  batch.update(doc(db, 'users', uid, 'contacts', card.id), {
+    notes: cardToContact(card).notes,
     updatedAt: serverTimestamp(),
   });
   try {

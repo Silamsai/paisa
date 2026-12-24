@@ -2,16 +2,21 @@ import { useMemo, useState } from 'react';
 import {
   ArrowDownLeft,
   ArrowUpRight,
+  ChevronDown,
   Eye,
   EyeOff,
   type LucideIcon,
+  Sparkles,
   Wallet,
 } from 'lucide-react';
 import { CategoryIcon } from './CategoryIcon';
+import { OwedCard } from './OwedCard';
 import { PayAppsCard } from './PayAppsCard';
 import type { PayApp } from '../lib/payApps';
-import { emiTotals, type Emi } from '../lib/emi';
-import { currentMonthKey, formatDisplayDate, formatINR, todayIso } from '../lib/upi';
+import type { CreditCard } from '../lib/cards';
+import type { Emi } from '../lib/emi';
+import type { Owed } from '../lib/owed';
+import { currentMonthKey, formatINR, formatMonth, todayIso } from '../lib/upi';
 import { HOME_BOXES, type HomeBox } from '../lib/settings';
 import type { NavTab, Transaction } from '../types/finance';
 
@@ -22,6 +27,9 @@ interface OverviewViewProps {
   onEnterDetails: () => void;
   monthlyLimit: number;
   emis: Emi[];
+  cards: CreditCard[];
+  owed: Owed[];
+  onPlan: () => void;
   hiddenBoxes: HomeBox[];
   onToggleBox: (box: HomeBox) => void;
   spentThisMonth: number;
@@ -30,14 +38,6 @@ interface OverviewViewProps {
   onOpenNewTransaction: (defaults?: Partial<Transaction>) => void;
   onSeedSampleData: () => Promise<void>;
 }
-
-type Period = 'month' | 'last' | 'all';
-
-const PERIODS: Array<{ id: Period; label: string }> = [
-  { id: 'month', label: 'This month' },
-  { id: 'last', label: 'Last month' },
-  { id: 'all', label: 'Overall' },
-];
 
 // White text stays readable on every shade used here, in light and dark mode
 const GRADIENTS = {
@@ -105,6 +105,9 @@ export function OverviewView({
   onEnterDetails,
   monthlyLimit,
   emis,
+  cards,
+  owed,
+  onPlan,
   hiddenBoxes,
   onToggleBox,
   spentThisMonth,
@@ -113,7 +116,8 @@ export function OverviewView({
   onOpenNewTransaction,
   onSeedSampleData,
 }: OverviewViewProps) {
-  const [period, setPeriod] = useState<Period>('month');
+  const [period, setPeriod] = useState(currentMonthKey);
+  // A month (YYYY-MM), or '' for everything
   const [seeding, setSeeding] = useState(false);
 
   const monthKey = currentMonthKey();
@@ -136,11 +140,10 @@ export function OverviewView({
   }, [transactions, today]);
 
   const report = useMemo(() => {
-    const prefix = period === 'month' ? monthKey : period === 'last' ? lastMonthKey() : '';
     const totals = { moneyIn: 0, inCount: 0, moneyOut: 0, outCount: 0 };
     const byCategory = new Map<string, number>();
     for (const tx of transactions) {
-      if (tx.status !== 'completed' || !tx.date.startsWith(prefix)) continue;
+      if (tx.status !== 'completed' || !tx.date.startsWith(period)) continue;
       if (tx.direction === 'received') {
         totals.moneyIn += tx.amount;
         totals.inCount += 1;
@@ -161,7 +164,7 @@ export function OverviewView({
         .sort((a, b) => b.amount - a.amount)
         .slice(0, 5),
     };
-  }, [transactions, period, monthKey]);
+  }, [transactions, period]);
 
   const handleSeed = async () => {
     setSeeding(true);
@@ -185,15 +188,21 @@ export function OverviewView({
   const entries = (count: number) => `${count} ${count === 1 ? 'entry' : 'entries'}`;
 
   let outNote = entries(report.outCount);
-  if (period === 'month' && monthlyLimit > 0 && !hiddenBoxes.includes('out')) {
+  if (period === monthKey && monthlyLimit > 0 && !hiddenBoxes.includes('out')) {
     const left = monthlyLimit - report.moneyOut;
     outNote = left >= 0 ? `${formatINR(left)} left of your limit` : `${formatINR(-left)} over your limit`;
   }
 
-  const runningEmis = emis
-    .map((emi) => ({ ...emi, ...emiTotals(emi) }))
-    .filter((emi) => !emi.finished)
-    .sort((a, b) => a.nextDate.localeCompare(b.nextDate));
+  const quickPeriods = [
+    { key: monthKey, label: 'This month' },
+    { key: lastMonthKey(), label: 'Last month' },
+    { key: '', label: 'Overall' },
+  ];
+  const otherMonths = Array.from(new Set(transactions.map((tx) => tx.date.slice(0, 7))))
+    .filter((key) => !quickPeriods.some((p) => p.key === key))
+    .sort()
+    .reverse();
+  const pickedOther = otherMonths.includes(period);
   const limitUsed = monthlyLimit > 0 ? spentThisMonth / monthlyLimit : 0;
 
   const box = (id: HomeBox) => ({ hidden: hiddenBoxes.includes(id), onToggle: () => onToggleBox(id) });
@@ -206,19 +215,43 @@ export function OverviewView({
 
   return (
     <div className="max-w-3xl mx-auto flex flex-col gap-4">
-      <div className="grid grid-cols-3 p-1 bg-white border border-slate-200 rounded-2xl">
-        {PERIODS.map((p) => (
+      <div className="flex p-1 bg-white border border-slate-200 rounded-2xl">
+        {quickPeriods.map(({ key, label }) => (
           <button
-            key={p.id}
+            key={label}
             type="button"
-            aria-pressed={period === p.id}
-            onClick={() => setPeriod(p.id)}
-            className="py-2 text-xs font-semibold rounded-xl transition-colors whitespace-nowrap text-slate-600"
-            style={period === p.id ? { background: '#1d4ed8', color: '#ffffff' } : undefined}
+            aria-pressed={period === key}
+            onClick={() => setPeriod(key)}
+            className="flex-1 px-1 py-2 text-xs font-semibold rounded-xl transition-colors whitespace-nowrap text-slate-600"
+            style={period === key ? { background: '#1d4ed8', color: '#ffffff' } : undefined}
           >
-            {p.label}
+            {label}
           </button>
         ))}
+        {otherMonths.length > 0 && (
+          <span
+            className="relative flex-1 flex items-center justify-center text-xs font-semibold rounded-xl whitespace-nowrap text-slate-600"
+            style={pickedOther ? { background: '#1d4ed8', color: '#ffffff' } : undefined}
+          >
+            {pickedOther ? formatMonth(period).replace(/(\w{3})\w* \d\d/, '$1 ') : 'Months'}
+            <ChevronDown className="w-3.5 h-3.5" />
+            <select
+              aria-label="Pick a month"
+              value={pickedOther ? period : ''}
+              onChange={(e) => setPeriod(e.target.value)}
+              className="absolute inset-0 w-full opacity-0"
+            >
+              <option value="" disabled>
+                Pick a month
+              </option>
+              {otherMonths.map((key) => (
+                <option key={key} value={key}>
+                  {formatMonth(key)}
+                </option>
+              ))}
+            </select>
+          </span>
+        )}
       </div>
 
       <section aria-label="Report" className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -281,6 +314,19 @@ export function OverviewView({
         </button>
       </div>
 
+      <button
+        type="button"
+        onClick={onPlan}
+        className="p-4 flex items-center gap-3 text-left rounded-3xl"
+        style={{ background: '#1d4ed8', color: '#ffffff' }}
+      >
+        <Sparkles className="w-6 h-6 shrink-0" />
+        <span>
+          <span className="block text-sm font-semibold">Split my money</span>
+          <span className="block text-xs">See what is free this month and plan it with AI</span>
+        </span>
+      </button>
+
       <PayAppsCard waitingFor={payingWith} onOpenApp={onOpenPayApp} onEnterDetails={onEnterDetails} />
 
       {transactions.length === 0 && (
@@ -328,35 +374,14 @@ export function OverviewView({
         </section>
       )}
 
-      {runningEmis.length > 0 && (
-        <button
-          type="button"
-          onClick={() => onNavigate('emi')}
-          className="p-5 bg-white border border-slate-200 rounded-3xl text-left"
-        >
-          <span className="flex items-baseline justify-between gap-3">
-            <span className="font-display text-base font-semibold text-slate-900">EMI</span>
-            <span className="text-xs text-slate-500">
-              Next: {runningEmis[0].name}, {formatDisplayDate(runningEmis[0].nextDate)}
-            </span>
-          </span>
-          <span className="mt-3 grid grid-cols-2 gap-3">
-            {(
-              [
-                ['Every month', runningEmis.reduce((sum, emi) => sum + emi.amount, 0)],
-                ['Left to pay', runningEmis.reduce((sum, emi) => sum + emi.left, 0)],
-              ] as const
-            ).map(([label, amount]) => (
-              <span key={label} className="px-3 py-2 rounded-xl bg-blue-50">
-                <span className="block text-xs text-slate-600">{label}</span>
-                <span className="block font-display text-lg font-bold text-blue-700 tabular-nums">
-                  {allHidden ? STARS : formatINR(amount)}
-                </span>
-              </span>
-            ))}
-          </span>
-        </button>
-      )}
+      <OwedCard
+        owed={owed}
+        emis={emis}
+        cards={cards}
+        transactions={transactions}
+        hiddenText={allHidden ? STARS : null}
+        onNavigate={onNavigate}
+      />
 
       {report.categories.length > 0 && (
         <section className="bg-white border border-slate-200 rounded-3xl p-5">

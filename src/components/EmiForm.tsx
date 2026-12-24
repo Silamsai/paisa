@@ -1,11 +1,14 @@
 import { useState } from 'react';
 import { X } from 'lucide-react';
+import { BankPicker } from './BankPicker';
 import { countPastDue, emiTotals, type Emi, type EmiInput } from '../lib/emi';
 import { formatDisplayDate, formatINR, todayIso } from '../lib/upi';
 
 interface EmiFormProps {
   /** The EMI being changed, or null for a new one. */
   emi: Emi | null;
+  /** What a new one starts as. */
+  startKind: Emi['kind'];
   startAmount: number;
   onSave: (input: EmiInput) => Promise<void>;
   onClose: () => void;
@@ -14,7 +17,9 @@ interface EmiFormProps {
 const INPUT =
   'w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600';
 
-export function EmiForm({ emi, startAmount, onSave, onClose }: EmiFormProps) {
+export function EmiForm({ emi, startKind, startAmount, onSave, onClose }: EmiFormProps) {
+  const [kind, setKind] = useState(emi?.kind ?? startKind);
+  const [what, setWhat] = useState(emi?.what ?? '');
   const [name, setName] = useState(emi?.name ?? '');
   const [loan, setLoan] = useState(emi ? String(emi.loan) : '');
   const [amount, setAmount] = useState(emi || startAmount ? String(emi?.amount ?? startAmount) : '');
@@ -28,6 +33,8 @@ export function EmiForm({ emi, startAmount, onSave, onClose }: EmiFormProps) {
   const parts = Math.min(600, Math.max(0, Math.floor(Number(count))));
   const paid = typedPaid ?? String(firstDate ? countPastDue(firstDate, parts, todayIso()) : 0);
   const input: EmiInput = {
+    kind,
+    what: what.trim(),
     name: name.trim(),
     loan: Number(loan),
     amount: Number(amount),
@@ -40,6 +47,10 @@ export function EmiForm({ emi, startAmount, onSave, onClose }: EmiFormProps) {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!input.name) {
+      setError('Pick the bank or app first.');
+      return;
+    }
     setSaving(true);
     setError('');
     try {
@@ -47,7 +58,7 @@ export function EmiForm({ emi, startAmount, onSave, onClose }: EmiFormProps) {
       onClose();
     } catch (err) {
       console.error('Saving the EMI failed:', err);
-      setError("Couldn't save this EMI. Please try again.");
+      setError("Couldn't save. Please try again.");
       setSaving(false);
     }
   };
@@ -62,24 +73,43 @@ export function EmiForm({ emi, startAmount, onSave, onClose }: EmiFormProps) {
       <div className="sheet w-full sm:max-w-lg sm:max-h-[92dvh] bg-white rounded-t-3xl sm:rounded-3xl overflow-hidden flex flex-col">
         <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between shrink-0">
           <h2 id="emi-title" className="font-display text-base font-semibold text-slate-900">
-            {emi ? 'Edit EMI' : 'Add an EMI'}
+            {kind === 'loan' ? (emi ? 'Edit loan' : 'Add a loan') : emi ? 'Edit EMI' : 'Add an EMI'}
           </h2>
           <button type="button" onClick={onClose} aria-label="Close" className="p-1.5 text-slate-500 rounded-md">
             <X className="w-4 h-4" />
           </button>
         </div>
         <form onSubmit={handleSubmit} className="px-5 pt-4 space-y-4 overflow-y-auto">
+          <div className="grid grid-cols-2 gap-1 p-1 bg-slate-100 rounded-xl">
+            {(
+              [
+                ['emi', 'EMI (phone, shopping)'],
+                ['loan', 'Bank loan'],
+              ] as const
+            ).map(([value, label]) => (
+              <button
+                key={value}
+                type="button"
+                aria-pressed={kind === value}
+                onClick={() => setKind(value)}
+                className="py-2 text-xs font-semibold rounded-lg text-slate-600"
+                style={kind === value ? { background: '#1d4ed8', color: '#ffffff' } : undefined}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <BankPicker label="Bank or app" value={name} onChange={setName} />
           <div>
-            <label htmlFor="emi-name" className="block mb-1 text-xs font-medium text-slate-700">
-              App or bank name
+            <label htmlFor="emi-what" className="block mb-1 text-xs font-medium text-slate-700">
+              What for (optional)
             </label>
             <input
-              id="emi-name"
-              required
-              maxLength={80}
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="e.g. Bajaj Finance"
+              id="emi-what"
+              maxLength={40}
+              value={what}
+              onChange={(e) => setWhat(e.target.value)}
+              placeholder={kind === 'loan' ? 'e.g. Home loan' : 'e.g. Phone'}
               className={INPUT}
             />
           </div>
@@ -104,7 +134,7 @@ export function EmiForm({ emi, startAmount, onSave, onClose }: EmiFormProps) {
             </div>
             <div>
               <label htmlFor="emi-amount" className="block mb-1 text-xs font-medium text-slate-700">
-                EMI every month (₹)
+                You pay every month (₹)
               </label>
               <input
                 id="emi-amount"
@@ -122,7 +152,7 @@ export function EmiForm({ emi, startAmount, onSave, onClose }: EmiFormProps) {
             </div>
             <div>
               <label htmlFor="emi-count" className="block mb-1 text-xs font-medium text-slate-700">
-                How many EMIs
+                For how many months
               </label>
               <input
                 id="emi-count"
@@ -156,7 +186,7 @@ export function EmiForm({ emi, startAmount, onSave, onClose }: EmiFormProps) {
           </div>
           <div>
             <label htmlFor="emi-first" className="block mb-1 text-xs font-medium text-slate-700">
-              Date of the first EMI
+              First pay date
             </label>
             <input
               id="emi-first"
@@ -176,7 +206,7 @@ export function EmiForm({ emi, startAmount, onSave, onClose }: EmiFormProps) {
                   , <b>{formatINR(totals.extra)}</b> more than you took
                 </>
               )}
-              . The last EMI is on <b>{formatDisplayDate(totals.lastDate)}</b>.
+              . The last payment is on <b>{formatDisplayDate(totals.lastDate)}</b>.
             </p>
           )}
           {error && (
@@ -194,7 +224,7 @@ export function EmiForm({ emi, startAmount, onSave, onClose }: EmiFormProps) {
               className="flex-1 py-2.5 text-sm font-semibold rounded-xl disabled:opacity-60"
               style={{ background: '#1d4ed8', color: '#ffffff' }}
             >
-              {saving ? 'Saving...' : 'Save EMI'}
+              {saving ? 'Saving...' : 'Save'}
             </button>
           </div>
         </form>

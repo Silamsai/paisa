@@ -12,6 +12,7 @@ import {
   Bell,
   Calculator,
   CalendarClock,
+  CreditCard as CardIcon,
   Gauge,
   HandCoins,
   Home,
@@ -27,6 +28,7 @@ import { CalculatorView, type MoneyTarget } from './components/CalculatorView';
 import { DebtsView } from './components/DebtsView';
 import { AccountView } from './components/AccountView';
 import { ImportContactsPrompt } from './components/ImportContactsPrompt';
+import { CardsView } from './components/CardsView';
 import { ContactsView } from './components/ContactsView';
 import { EmiView } from './components/EmiView';
 import { LimitView } from './components/LimitView';
@@ -35,6 +37,7 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { OverviewView } from './components/OverviewView';
 import { PaisaLogo } from './components/PaisaLogo';
+import { PlanSheet } from './components/PlanSheet';
 import { PWAInstallButton } from './components/PWAInstallButton';
 import { RemindersView } from './components/RemindersView';
 import { SearchView } from './components/SearchView';
@@ -59,6 +62,7 @@ import {
   deleteTransaction,
   ensureUserProfile,
   importContactsBatch,
+  payCard,
   payEmi,
   payPartOfDebt,
   seedSampleDataForUser,
@@ -77,10 +81,14 @@ import { ContactPhotosContext, personKey, useContactPhotos } from './lib/contact
 import { rememberPayment, takeStartedPayment, type PayApp, type StartedPayment } from './lib/payApps';
 import { buildAiData } from './lib/aiData';
 import { DEBT_CATEGORY, type DebtInput } from './lib/debts';
-import { contactToEmi, emisDue, emiToContact, type Emi, type EmiInput } from './lib/emi';
+import { contactToEmi, emiToContact, type Emi, type EmiInput } from './lib/emi';
 import { shouldWarnOnce, spentInMonth } from './lib/monthlyLimit';
 import { useSettings } from './lib/settings';
+import { afterCardPayment, cardTotals, cardToContact, contactToCard, type CardInput, type CreditCard } from './lib/cards';
+import { monthPlan, owedItems } from './lib/owed';
+import { downloadStatement } from './lib/statement';
 import { hideSplash } from './lib/splash';
+import { closeDoneAlerts, contactToPhone, usePhoneAlerts, type AlertPhone } from './lib/phoneAlerts';
 import { currentMonthKey, formatINR, todayIso } from './lib/upi';
 import type {
   Contact,
@@ -100,7 +108,8 @@ const NAV_ITEMS: Array<{ id: NavTab; label: string; icon: typeof Home }> = [
   { id: 'account', label: 'Account', icon: UserCircle },
   { id: 'settings', label: 'Settings', icon: Settings },
   { id: 'limit', label: 'Monthly limit', icon: Gauge },
-  { id: 'emi', label: 'EMI', icon: CalendarClock },
+  { id: 'emi', label: 'EMI and loans', icon: CalendarClock },
+  { id: 'cards', label: 'Credit cards', icon: CardIcon },
   { id: 'debts', label: 'Debts', icon: HandCoins },
   { id: 'calculator', label: 'Calculator', icon: Calculator },
 ];
@@ -114,7 +123,8 @@ const TAB_TITLES: Record<NavTab, string> = {
   account: 'Account & Reports',
   settings: 'Settings',
   limit: 'Monthly limit',
-  emi: 'EMI',
+  emi: 'EMI and loans',
+  cards: 'Credit cards',
   debts: 'Debts',
   calculator: 'Calculator',
 };
@@ -179,6 +189,11 @@ function PaisaApp() {
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [contacts, setContacts] = useState<Contact[]>([]);
   const [emis, setEmis] = useState<Emi[]>([]);
+  const [cards, setCards] = useState<CreditCard[]>([]);
+  const [planning, setPlanning] = useState(false);
+  const [chatRequest, setChatRequest] = useState<{ question: string } | null>(null);
+  // Null until the saved contacts have loaded, EMIs included
+  const [alertPhones, setAlertPhones] = useState<AlertPhone[] | null>(null);
   const [limitWarning, setLimitWarning] = useState(false);
   // Amount brought from the calculator into the EMI or debt form
   const [startAmount, setStartAmount] = useState(0);
@@ -186,7 +201,10 @@ function PaisaApp() {
   const [askForContacts, setAskForContacts] = useState(false);
   useKeyboardSpace();
 
-  const [activeTab, setActiveTab] = useState<NavTab>('overview');
+  const [activeTab, setActiveTab] = useState<NavTab>(() =>
+    // Opened by tapping a notification
+    window.location.search === '?open=reminders' ? 'pending' : 'overview',
+  );
   const [menuOpen, setMenuOpen] = useState(false);
   const closeMenu = useCallback(() => setMenuOpen(false), []);
   const { settings, updateSettings } = useSettings();
@@ -261,6 +279,10 @@ function PaisaApp() {
         setTransactions([]);
         setContacts([]);
         setEmis([]);
+        setCards([]);
+        setPlanning(false);
+        setChatRequest(null);
+        setAlertPhones(null);
         setLimitWarning(false);
         setDataLoading(false);
       }
@@ -322,7 +344,11 @@ function PaisaApp() {
         }));
         const savedEmis = items.map(contactToEmi);
         setEmis(savedEmis.filter((emi) => emi !== null));
-        setContacts(items.filter((_, index) => !savedEmis[index]));
+        const savedCards = items.map(contactToCard);
+        setCards(savedCards.filter((card) => card !== null));
+        const phones = items.map(contactToPhone);
+        setAlertPhones(phones.filter((phone) => phone !== null));
+        setContacts(items.filter((_, index) => !savedEmis[index] && !savedCards[index] && !phones[index]));
         // Waits for the saved contacts, so importing can tell who is new
         if (wantsContactsPrompt()) setAskForContacts(true);
       },
@@ -337,6 +363,37 @@ function PaisaApp() {
       unsubContacts();
     };
   }, [authReady, uid, user]);
+
+  const alerts = usePhoneAlerts(uid, alertPhones, async () => (user ? user.getIdToken() : ''));
+
+  // The same things as the number on the bell. api/_push.js uses these ids as notification tags.
+  const today = todayIso();
+  const owed = owedItems(emis, cards, transactions);
+  // Debts are reminders already
+  const duePayments = owed.filter((item) => item.kind !== 'debt' && item.nextDate <= today);
+  const dueTags = [
+    ...transactions.filter((t) => t.status === 'pending' && t.dueDate && t.dueDate <= today).map((t) => t.id),
+    ...duePayments.map((item) => item.id),
+  ];
+  const dueCount = dueTags.length;
+  const dueKey = dueTags.join(' ');
+  const dueLoaded = !dataLoading && alertPhones !== null;
+
+  useEffect(() => {
+    if (!dueLoaded) return;
+    closeDoneAlerts(dueKey ? dueKey.split(' ') : []).catch((err) => {
+      console.error('Failed to update notifications:', err);
+    });
+  }, [dueLoaded, dueKey]);
+
+  useEffect(() => {
+    if (window.location.search === '?open=reminders') window.history.replaceState(null, '', '/');
+    const onMessage = (event: MessageEvent) => {
+      if (event.data === 'open-reminders') setActiveTab('pending');
+    };
+    navigator.serviceWorker?.addEventListener('message', onMessage);
+    return () => navigator.serviceWorker?.removeEventListener('message', onMessage);
+  }, []);
 
   const monthlyLimit = profile?.monthlyBudget || 0;
   const spentThisMonth = spentInMonth(transactions, currentMonthKey());
@@ -362,6 +419,8 @@ function PaisaApp() {
   };
 
   const handleSignOut = async () => {
+    // Money details must not reach this phone after signing out
+    if (alerts.on) await alerts.turnOff();
     await signOut(auth);
     setAskForContacts(false);
     window.localStorage.removeItem(CONTACTS_ASKED_KEY);
@@ -463,22 +522,59 @@ function PaisaApp() {
     if (!uid) return;
     if (id) await updateContact(uid, id, emiToContact(input));
     else await createContact(uid, emiToContact(input));
-    showToast('EMI saved.');
+    showToast(input.kind === 'loan' ? 'Loan saved.' : 'EMI saved.');
   };
 
   const handlePayEmi = async (emi: Emi) => {
     if (!uid) return;
-    const question = `Mark EMI ${emi.paid + 1} of ${emi.count} to ${emi.name} as paid? ${formatINR(emi.amount)} is added to Money out.`;
+    const question = `Mark payment ${emi.paid + 1} of ${emi.count} to ${emi.name} as paid? ${formatINR(emi.amount)} is added to Money out.`;
     if (!window.confirm(question)) return;
     await payEmi(uid, emi, todayIso());
-    showToast('EMI marked as paid.');
+    showToast('Marked as paid.');
   };
 
   const handleDeleteEmi = async (emi: Emi) => {
     if (!uid) return;
-    if (!window.confirm(`Delete the EMI for ${emi.name}? Payments already in History stay.`)) return;
+    if (!window.confirm(`Delete the ${emi.kind === 'loan' ? 'loan' : 'EMI'} for ${emi.name}? Payments already in History stay.`)) return;
     await deleteContact(uid, emi.id);
-    showToast('EMI deleted.');
+    showToast('Deleted.');
+  };
+
+  const handleSaveCard = async (id: string | null, input: CardInput) => {
+    if (!uid) return;
+    if (id) await updateContact(uid, id, cardToContact(input));
+    else await createContact(uid, cardToContact(input));
+    showToast('Card saved.');
+  };
+
+  const handlePayCard = async (card: CreditCard, amount: number, billDone: boolean) => {
+    if (!uid) return;
+    const { notCounted } = cardTotals(card, transactions);
+    await payCard(
+      uid,
+      afterCardPayment(card, transactions, amount, billDone, today),
+      Math.min(amount, notCounted),
+      today,
+    );
+    showToast('Payment saved.');
+  };
+
+  const handleDeleteCard = async (card: CreditCard) => {
+    if (!uid) return;
+    if (!window.confirm(`Delete the ${card.bank} card? What you spent with it stays in History.`)) return;
+    await deleteContact(uid, card.id);
+    showToast('Card deleted.');
+  };
+
+  const handleExportPdf = async (entries: Transaction[], filter: string) => {
+    if (!user) return;
+    try {
+      await downloadStatement(entries, filter, profile?.displayName || user.displayName || '', () => user.getIdToken());
+      showToast('PDF saved. Look in your downloads.');
+    } catch (err) {
+      console.error('Making the PDF failed:', err);
+      showToast("Couldn't make the PDF. Check your internet and try again.");
+    }
   };
 
   const handleCalculatorAdd = (target: MoneyTarget, amount: number) => {
@@ -584,12 +680,6 @@ function PaisaApp() {
   if (!user) {
     return <SignInView onSignIn={handleSignIn} error={authError} />;
   }
-
-  const today = todayIso();
-  const dueEmis = emisDue(emis, today);
-  const dueCount =
-    transactions.filter((t) => t.status === 'pending' && t.dueDate && t.dueDate <= today).length +
-    dueEmis.length;
 
   return (
     <ContactPhotosContext.Provider value={photos}>
@@ -731,6 +821,9 @@ function PaisaApp() {
               monthlyLimit={monthlyLimit}
               spentThisMonth={spentThisMonth}
               emis={emis}
+              cards={cards}
+              owed={owed}
+              onPlan={() => setPlanning(true)}
               hiddenBoxes={settings.hiddenBoxes}
               onToggleBox={(box) =>
                 updateSettings({
@@ -750,6 +843,7 @@ function PaisaApp() {
 
           {activeTab === 'transactions' && (
             <TransactionsView
+              onExportPdf={handleExportPdf}
               transactions={transactions}
               onEdit={(tx) => setModalState({ open: true, mode: 'edit', initial: tx })}
               onSettle={(tx) => setModalState({ open: true, mode: 'settle', initial: tx })}
@@ -761,7 +855,7 @@ function PaisaApp() {
             <SearchView
               transactions={transactions}
               contacts={contacts}
-              emis={emis}
+              owed={owed}
               pages={NAV_ITEMS.filter((item) => item.id !== 'search')}
               onNavigate={handleNavigate}
               onEdit={(tx) => setModalState({ open: true, mode: 'edit', initial: tx })}
@@ -773,8 +867,8 @@ function PaisaApp() {
           {activeTab === 'pending' && (
             <RemindersView
               transactions={transactions}
-              dueEmis={dueEmis}
-              onOpenEmis={() => handleNavigate('emi')}
+              duePayments={duePayments}
+              onOpenPayment={(item) => handleNavigate(item.tab)}
               onOpenNew={(defaults) =>
                 setModalState({ open: true, mode: 'create', initial: defaults })
               }
@@ -808,6 +902,7 @@ function PaisaApp() {
               contactCount={contacts.length}
               onSaveProfile={handleSaveProfile}
               onClearData={handleClearUserData}
+              onExportPdf={handleExportPdf}
             />
             <div className="lg:hidden mt-6 space-y-3 print:hidden">
               <PWAInstallButton compact />
@@ -837,6 +932,23 @@ function PaisaApp() {
             />
           )}
 
+          {activeTab === 'cards' && (
+            <CardsView
+              cards={cards}
+              transactions={transactions}
+              onSave={handleSaveCard}
+              onPay={handlePayCard}
+              onDelete={handleDeleteCard}
+              onUse={(card) =>
+                setModalState({
+                  open: true,
+                  mode: 'create',
+                  initial: { direction: 'sent', paymentMethod: 'card', contactId: card.id },
+                })
+              }
+            />
+          )}
+
           {activeTab === 'debts' && (
             <DebtsView
               transactions={transactions}
@@ -855,6 +967,7 @@ function PaisaApp() {
             <SettingsView
               settings={settings}
               onChange={updateSettings}
+              alerts={alerts}
               emailKey={user.refreshToken}
               onOpenAccount={() => handleNavigate('account')}
               onSignOut={handleSignOut}
@@ -882,6 +995,7 @@ function PaisaApp() {
         mode={modalState.mode}
         initial={modalState.initial}
         contacts={contacts}
+        cards={cards}
         transactions={transactions}
         onClose={() => setModalState({ open: false, mode: 'create' })}
         onSaveCreate={handleCreateTransaction}
@@ -916,8 +1030,18 @@ function PaisaApp() {
         />
       )}
 
+      {planning && (
+        <PlanSheet
+          plan={monthPlan(transactions, owed, currentMonthKey())}
+          onAsk={(question) => setChatRequest({ question })}
+          onClose={() => setPlanning(false)}
+        />
+      )}
+
       <AiChat
-        getData={() => buildAiData(transactions, emis, monthlyLimit)}
+        getData={() => buildAiData(transactions, emis, cards, monthlyLimit)}
+        request={chatRequest}
+        hideButton={activeTab === 'calculator'}
         getIdToken={() => user.getIdToken()}
       />
 

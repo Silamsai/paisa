@@ -10,6 +10,10 @@ interface AiChatProps {
   /** Called when a question is sent, so the AI always gets the latest numbers. */
   getData: () => string;
   getIdToken: () => Promise<string>;
+  /** Opens the chat and asks this. Each new object is asked once. */
+  request: { question: string } | null;
+  /** For pages where the button would cover something. */
+  hideButton: boolean;
 }
 
 const IDEAS = [
@@ -27,7 +31,7 @@ const ERRORS: Record<number, string> = {
 };
 
 /** Chat button in the corner. Answers questions about the user's own Paisa data. */
-export function AiChat({ getData, getIdToken }: AiChatProps) {
+export function AiChat({ getData, getIdToken, request, hideButton }: AiChatProps) {
   const [open, setOpen] = useState(false);
   const [messages, setMessages] = useState<Message[]>([]);
   const [draft, setDraft] = useState('');
@@ -68,7 +72,16 @@ export function AiChat({ getData, getIdToken }: AiChatProps) {
     }
   };
 
+  const asked = useRef<AiChatProps['request']>(null);
+  useEffect(() => {
+    if (!request || asked.current === request) return;
+    asked.current = request;
+    setOpen(true);
+    void ask(request.question);
+  });
+
   if (!open) {
+    if (hideButton) return null;
     return (
       <button
         type="button"

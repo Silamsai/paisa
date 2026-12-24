@@ -10,8 +10,8 @@ const MANIFEST: Partial<ManifestOptions> = {
   name: 'Paisa',
   short_name: 'Paisa',
   description: 'Track money sent, pending dues and saved contacts.',
-  theme_color: '#1d4ed8',
-  background_color: '#f4f6fa',
+  theme_color: '#131c2b',
+  background_color: '#0b1220',
   display: 'standalone',
   start_url: '/',
   scope: '/',
@@ -37,8 +37,8 @@ const MANIFEST: Partial<ManifestOptions> = {
   ],
 };
 
-// Same app, but the phone's opening screen is dark. index.html and settings.ts pick one.
-const DARK_MANIFEST = { ...MANIFEST, theme_color: '#131c2b', background_color: '#0b1220' };
+// Same app, but the phone's opening screen is light. index.html and settings.ts pick one.
+const LIGHT_MANIFEST = { ...MANIFEST, theme_color: '#1d4ed8', background_color: '#f4f6fa' };
 
 export default defineConfig(() => {
   return {
@@ -50,6 +50,9 @@ export default defineConfig(() => {
         includeAssets: ['icon.svg', 'apple-touch-icon.png', 'pwa-192x192.png', 'pwa-512x512.png', 'pwa-maskable-512x512.png'],
         manifest: MANIFEST,
         workbox: {
+          importScripts: ['/push-sw.js'],
+          // Bank logos load when they are shown
+          globIgnores: ['banks/**'],
           maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
           globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}'],
           runtimeCaching: [
@@ -89,13 +92,13 @@ export default defineConfig(() => {
         },
       }),
       {
-        name: 'dark-manifest',
+        name: 'light-manifest',
         apply: 'build',
         generateBundle() {
           this.emitFile({
             type: 'asset',
-            fileName: 'manifest-dark.webmanifest',
-            source: JSON.stringify(DARK_MANIFEST),
+            fileName: 'manifest-light.webmanifest',
+            source: JSON.stringify(LIGHT_MANIFEST),
           });
         },
       },

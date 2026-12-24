@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Check, Pencil, Plus, Trash2 } from 'lucide-react';
+import { BankLogo } from './BankPicker';
 import { EmiForm } from './EmiForm';
-import { PersonAvatar } from './PersonAvatar';
 import { emiTotals, type Emi, type EmiInput } from '../lib/emi';
 import { formatDisplayDate, formatINR, todayIso } from '../lib/upi';
 
@@ -16,7 +16,7 @@ interface EmiViewProps {
 
 /** Every loan being paid back monthly, with what is paid, left and due next. */
 export function EmiView({ emis, startAmount, onSave, onMarkPaid, onDelete }: EmiViewProps) {
-  const [editing, setEditing] = useState<Emi | 'new' | null>(startAmount > 0 ? 'new' : null);
+  const [editing, setEditing] = useState<Emi | Emi['kind'] | null>(startAmount > 0 ? 'emi' : null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const today = todayIso();
 
@@ -56,22 +56,32 @@ export function EmiView({ emis, startAmount, onSave, onMarkPaid, onDelete }: Emi
             <p className="mt-0.5 font-display text-2xl font-bold tabular-nums break-words">{formatINR(left)}</p>
           </div>
         </div>
-        <button
-          type="button"
-          onClick={() => setEditing('new')}
-          className="mt-4 w-full sm:w-auto sm:px-8 py-3 inline-flex items-center justify-center gap-2 text-sm font-semibold rounded-2xl"
-          style={{ background: '#ffffff', color: '#1e40af' }}
-        >
-          <Plus className="w-4 h-4" />
-          Add an EMI
-        </button>
+        <div className="mt-4 grid grid-cols-2 gap-2">
+          {(
+            [
+              ['emi', 'Add an EMI'],
+              ['loan', 'Add a loan'],
+            ] as const
+          ).map(([kind, label]) => (
+            <button
+              key={kind}
+              type="button"
+              onClick={() => setEditing(kind)}
+              className="py-3 inline-flex items-center justify-center gap-2 text-sm font-semibold rounded-2xl"
+              style={{ background: '#ffffff', color: '#1e40af' }}
+            >
+              <Plus className="w-4 h-4" />
+              {label}
+            </button>
+          ))}
+        </div>
       </section>
 
       {rows.length === 0 && (
         <div className="bg-white border border-slate-200 rounded-3xl p-8 text-center">
-          <p className="text-sm font-semibold text-slate-900">No EMIs yet</p>
+          <p className="text-sm font-semibold text-slate-900">No EMIs or loans yet</p>
           <p className="mt-1 text-xs text-slate-500">
-            Add a loan or a phone on EMI, and Paisa works out what is left and when the next one is due.
+            Add a bank loan or a phone on EMI, and Paisa works out what is left and when the next one is due.
           </p>
         </div>
       )}
@@ -83,19 +93,19 @@ export function EmiView({ emis, startAmount, onSave, onMarkPaid, onDelete }: Emi
           ['Pay back in all', formatINR(totals.total)],
           ['Extra you pay', formatINR(Math.max(0, totals.extra))],
           ['Left to pay', formatINR(totals.left)],
-          ['First EMI', formatDisplayDate(emi.firstDate)],
-          ['Last EMI', formatDisplayDate(totals.lastDate)],
+          ['First payment', formatDisplayDate(emi.firstDate)],
+          ['Last payment', formatDisplayDate(totals.lastDate)],
         ];
         return (
           <article key={emi.id} aria-label={emi.name} className="bg-white border border-slate-200 rounded-3xl p-4">
             <div className="flex items-center gap-3">
-              <PersonAvatar name={emi.name} />
+              <BankLogo name={emi.name} />
               <div className="flex-1 min-w-0">
                 <h2 className="text-base font-semibold text-slate-900 truncate">{emi.name}</h2>
                 <p className={`text-xs font-medium ${late ? 'text-red-700' : 'text-slate-500'}`}>
                   {totals.finished
                     ? 'All paid'
-                    : `${late ? 'Late, was due' : 'Next EMI'} ${formatDisplayDate(totals.nextDate)}`}
+                    : `${late ? 'Late, was due' : 'Pay by'} ${formatDisplayDate(totals.nextDate)}`}
                 </p>
               </div>
               <p className="text-right">
@@ -113,7 +123,7 @@ export function EmiView({ emis, startAmount, onSave, onMarkPaid, onDelete }: Emi
               />
             </div>
             <p className="mt-1.5 text-xs text-slate-600 tabular-nums">
-              {emi.paid} of {emi.count} paid · {emi.count - emi.paid} left
+              {emi.paid} of {emi.count} paid · {emi.count - emi.paid} left{emi.what && ` · ${emi.what}`}
             </p>
 
             <dl className="mt-3 grid grid-cols-2 sm:grid-cols-3 gap-2">
@@ -134,7 +144,7 @@ export function EmiView({ emis, startAmount, onSave, onMarkPaid, onDelete }: Emi
                   className="flex-1 sm:flex-none sm:px-6 py-2 inline-flex items-center justify-center gap-1.5 text-xs font-semibold text-blue-700 bg-blue-50 rounded-xl disabled:opacity-60"
                 >
                   <Check className="w-4 h-4" />
-                  Mark EMI {emi.paid + 1} paid
+                  Mark month {emi.paid + 1} paid
                 </button>
               )}
               <button
@@ -161,9 +171,10 @@ export function EmiView({ emis, startAmount, onSave, onMarkPaid, onDelete }: Emi
 
       {editing && (
         <EmiForm
-          emi={editing === 'new' ? null : editing}
+          emi={typeof editing === 'string' ? null : editing}
+          startKind={editing === 'loan' ? 'loan' : 'emi'}
           startAmount={startAmount}
-          onSave={(input) => onSave(editing === 'new' ? null : editing.id, input)}
+          onSave={(input) => onSave(typeof editing === 'string' ? null : editing.id, input)}
           onClose={() => setEditing(null)}
         />
       )}

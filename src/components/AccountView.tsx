@@ -1,11 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
-import { Check, Copy, Download, Printer, Save, Trash2 } from 'lucide-react';
+import { Check, Copy, Download, Save, Trash2 } from 'lucide-react';
 import type { User } from 'firebase/auth';
 import {
   buildReceiveQr,
   currentMonthKey,
-  exportTransactionsCsv,
   formatINR,
 } from '../lib/upi';
 import { CashflowCard } from './CashflowCard';
@@ -23,6 +22,7 @@ interface AccountViewProps {
     defaultUpiId: string;
   }) => Promise<void>;
   onClearData: (includeContacts: boolean) => Promise<void>;
+  onExportPdf: (entries: Transaction[], filter: string) => Promise<void>;
 }
 
 function previousMonthKey(): string {
@@ -38,6 +38,7 @@ export function AccountView({
   contactCount,
   onSaveProfile,
   onClearData,
+  onExportPdf,
 }: AccountViewProps) {
   const [displayName, setDisplayName] = useState(
     profile?.displayName || user.displayName || '',
@@ -52,6 +53,7 @@ export function AccountView({
   const [clearing, setClearing] = useState(false);
   const [clearError, setClearError] = useState<string | null>(null);
 
+  const [exporting, setExporting] = useState(false);
   const [period, setPeriod] = useState<'this_month' | 'last_month' | 'all'>('this_month');
 
   useEffect(() => {
@@ -383,21 +385,19 @@ export function AccountView({
 
             <button
               type="button"
-              onClick={() => exportTransactionsCsv(periodTransactions)}
-              disabled={periodTransactions.length === 0}
+              onClick={async () => {
+                setExporting(true);
+                try {
+                  await onExportPdf(periodTransactions, periodTitle);
+                } finally {
+                  setExporting(false);
+                }
+              }}
+              disabled={periodTransactions.length === 0 || exporting}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 border border-slate-200 hover:bg-slate-50 disabled:opacity-50 rounded-lg whitespace-nowrap shrink-0"
             >
               <Download className="w-3.5 h-3.5" />
-              CSV Report
-            </button>
-
-            <button
-              type="button"
-              onClick={() => window.print()}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-blue-700 bg-blue-50 hover:bg-blue-100 rounded-lg whitespace-nowrap shrink-0"
-            >
-              <Printer className="w-3.5 h-3.5" />
-              Print / PDF
+              {exporting ? 'Making your PDF...' : 'Export PDF'}
             </button>
           </div>
         </div>

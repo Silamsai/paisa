@@ -33,8 +33,9 @@ export function CalculatorView({ onAdd }: { onAdd: (target: MoneyTarget, amount:
   };
 
   return (
-    <div className="max-w-sm mx-auto space-y-4">
-      <div className="bg-white border border-slate-200 rounded-3xl p-5 text-right">
+    // Fills the screen on phones, so the keys sit near the thumb
+    <div className="max-w-sm mx-auto flex flex-col gap-4 min-h-[calc(100dvh-11.5rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] sm:min-h-[calc(100dvh-12.5rem)] lg:min-h-0">
+      <div className="bg-white border border-slate-200 rounded-3xl p-5 text-right flex-1 flex flex-col justify-end">
         <p aria-label="Sum" className="min-h-6 text-base text-slate-500 break-all tabular-nums">
           {line || '0'}
         </p>
@@ -69,7 +70,7 @@ export function CalculatorView({ onAdd }: { onAdd: (target: MoneyTarget, amount:
             type="button"
             aria-label={key === '⌫' ? 'Delete last' : undefined}
             onClick={() => press(key)}
-            className={`h-14 flex items-center justify-center text-xl font-semibold rounded-2xl active:scale-95 transition-transform ${
+            className={`h-16 flex items-center justify-center text-xl font-semibold rounded-2xl active:scale-95 transition-transform ${
               /[\d.]/.test(key) ? 'bg-white border border-slate-200 text-slate-900' : 'bg-blue-50 text-blue-700'
             }`}
             style={key === '=' ? { background: '#1d4ed8', color: '#ffffff' } : undefined}

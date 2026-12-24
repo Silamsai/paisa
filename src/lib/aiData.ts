@@ -1,6 +1,8 @@
 import type { Transaction } from '../types/finance';
 import { openDebts } from './debts';
-import { addMonths, emiTotals, type Emi } from './emi';
+import { cardName, cardTotals, type CreditCard } from './cards';
+import { emiTotals, type Emi } from './emi';
+import { monthPlan, owedItems, sumOf } from './owed';
 import { currentMonthKey, formatMonth, todayIso } from './upi';
 
 const MONTHS = 6;
@@ -10,20 +12,11 @@ const RECENT_ENTRIES = 40;
 const rupees = (amount: number) => `₹${amount.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
 const sum = (items: Transaction[]) => items.reduce((total, t) => total + t.amount, 0);
 
-/** EMI money still to be paid up to the end of a month, late ones included. */
-function emiDueBy(emi: Emi, monthKey: string): number {
-  let due = 0;
-  for (let n = emi.paid; n < emi.count && addMonths(emi.firstDate, n).slice(0, 7) <= monthKey; n += 1) {
-    due += emi.amount;
-  }
-  return due;
-}
-
 /**
  * What the AI chat is told. Totals are worked out here because AI models make mistakes with
  * long sums. Kept short to fit the free limits. Phone numbers and UPI IDs are left out.
  */
-export function buildAiData(transactions: Transaction[], emis: Emi[], limit: number): string {
+export function buildAiData(transactions: Transaction[], emis: Emi[], cards: CreditCard[], limit: number): string {
   const month = currentMonthKey();
   const done = transactions.filter((t) => t.status === 'completed');
   const inOut = (items: Transaction[]) => {
@@ -37,15 +30,15 @@ export function buildAiData(transactions: Transaction[], emis: Emi[], limit: num
   const all = inOut(done);
   const thisMonth = inOut(done.filter((t) => t.date.startsWith(month)));
   const running = emis.filter((emi) => !emiTotals(emi).finished);
-  const emiThisMonth = running.reduce((total, emi) => total + emiDueBy(emi, month), 0);
+  const owed = owedItems(emis, cards, transactions);
+  const plan = monthPlan(transactions, owed, month);
+  const cardOwed = sumOf(owed.filter((item) => item.kind === 'card'), (item) => item.left);
+  const cardNotCounted = sumOf(owed.filter((item) => item.kind === 'card'), (item) => item.notCounted);
   const emiLeft = running.reduce((total, emi) => total + emiTotals(emi).left, 0);
   const debts = openDebts(transactions);
   const iOwe = sum(debts.filter((d) => d.direction === 'sent'));
   const owedToMe = sum(debts.filter((d) => d.direction === 'received'));
   const reminders = transactions.filter((t) => t.status === 'pending' && !debts.includes(t));
-
-  const toSend = sum(reminders.filter((r) => r.direction === 'sent'));
-  const freeToPlan = thisMonth.balance - emiThisMonth - iOwe - toSend;
 
   const byMonth = Array.from(new Set(done.map((t) => t.date.slice(0, 7))))
     .sort()
@@ -71,19 +64,28 @@ export function buildAiData(transactions: Transaction[], emis: Emi[], limit: num
     `This month: ${line(thisMonth)}`,
     `All time: ${line(all)}`,
     `Monthly spending limit: ${limit > 0 ? `${rupees(limit)}, ${rupees(limit - thisMonth.moneyOut)} left` : 'not set'}`,
-    `EMIs still to pay this month: ${rupees(emiThisMonth)}`,
-    `This month's balance after those EMIs: ${rupees(thisMonth.balance - emiThisMonth)}`,
-    `FREE TO PLAN THIS MONTH: ${rupees(freeToPlan)} (EMIs due ${rupees(emiThisMonth)}, debts ${rupees(iOwe)} and reminders to send ${rupees(toSend)} are already taken off)`,
-    `All-time balance after this month's EMIs: ${rupees(all.balance - emiThisMonth)}`,
-    `Left to pay on all EMIs until they end: ${rupees(emiLeft)}`,
+    `EMIs and loans still to pay this month: ${rupees(plan.loans)}`,
+    `This month's balance after those: ${rupees(thisMonth.balance - plan.loans)}`,
+    `FREE TO PLAN THIS MONTH: ${rupees(plan.free)} (EMIs and loans ${rupees(plan.loans)}, card bills not counted yet ${rupees(plan.cards)}, debts ${rupees(plan.debts)} and reminders to send ${rupees(plan.reminders)} are already taken off)`,
+    `All-time balance after this month's EMIs and loans: ${rupees(all.balance - plan.loans)}`,
+    `Left to pay on all EMIs and loans until they end: ${rupees(emiLeft)}`,
     `LEFT AFTER ALL EMIs ARE GONE (all-time balance minus every EMI, debts not taken off): ${rupees(all.balance - emiLeft)}`,
+    `Credit cards: user owes ${rupees(cardOwed)} in all. Card spends are already in Money out, so only ${rupees(cardNotCounted)} of it is still to be taken off the balance`,
     `Debts: user owes ${rupees(iOwe)}, owed to user ${rupees(owedToMe)}`,
-    `LEFT AFTER ALL EMIs AND ALSO ALL DEBTS: ${rupees(all.balance - emiLeft - iOwe + owedToMe)}`,
+    `LEFT AFTER ALL EMIs AND ALSO ALL DEBTS AND CARDS: ${rupees(all.balance - emiLeft - cardNotCounted - iOwe + owedToMe)}`,
     section(
-      'EMIs',
+      'EMIs and loans',
       running.map((emi) => {
         const t = emiTotals(emi);
-        return `${emi.name}: took ${rupees(emi.loan)}, ${rupees(emi.amount)} a month, ${emi.paid} of ${emi.count} paid, ${rupees(t.left)} left, next ${t.nextDate}, last ${t.lastDate}`;
+        return `${emi.kind === 'loan' ? 'Loan' : 'EMI'} ${emi.name}${emi.what ? ` (${emi.what})` : ''}: took ${rupees(emi.loan)}, ${rupees(emi.amount)} a month, ${emi.paid} of ${emi.count} paid, ${rupees(t.left)} left, next ${t.nextDate}, last ${t.lastDate}`;
+      }),
+    ),
+    section(
+      'Credit cards',
+      cards.map((card) => {
+        const t = cardTotals(card, transactions);
+        const limitText = t.available === null ? '' : `, limit ${rupees(card.limit)}, ${rupees(t.available)} free to use`;
+        return `${cardName(card)}: owes ${rupees(t.owed)}${limitText}${t.owed > 0 ? `, pay by ${t.nextDue}` : ''}`;
       }),
     ),
     section(

@@ -2,14 +2,14 @@ import { ArrowDownLeft, ArrowUpRight, Check, Pencil, Trash2 } from 'lucide-react
 import { CategoryIcon } from './CategoryIcon';
 import { PersonAvatar } from './PersonAvatar';
 import { formatDisplayDate, formatINR, todayIso } from '../lib/upi';
-import type { Emi } from '../lib/emi';
+import type { Owed } from '../lib/owed';
 import type { Transaction } from '../types/finance';
 
 interface RemindersViewProps {
   transactions: Transaction[];
-  /** EMIs due today or late. */
-  dueEmis: Emi[];
-  onOpenEmis: () => void;
+  /** EMIs, loans and card bills due today or late. */
+  duePayments: Owed[];
+  onOpenPayment: (item: Owed) => void;
   onOpenNew: (defaults?: Partial<Transaction>) => void;
   onEdit: (tx: Transaction) => void;
   onSettle: (tx: Transaction) => void;
@@ -19,8 +19,8 @@ interface RemindersViewProps {
 /** Money expected in or to be sent later. Each reminder is an entry that is still pending. */
 export function RemindersView({
   transactions,
-  dueEmis,
-  onOpenEmis,
+  duePayments,
+  onOpenPayment,
   onOpenNew,
   onEdit,
   onSettle,
@@ -65,18 +65,34 @@ export function RemindersView({
         </button>
       </div>
 
-      {dueEmis.length > 0 && (
-        <button type="button" onClick={onOpenEmis} className="w-full p-4 text-left bg-red-50 rounded-3xl">
-          <span className="block text-sm font-semibold text-red-700">
-            {dueEmis.length} {dueEmis.length === 1 ? 'EMI' : 'EMIs'} to pay
-          </span>
-          <span className="block mt-0.5 text-xs text-slate-600">
-            {dueEmis.map((emi) => `${emi.name} ${formatINR(emi.amount)}`).join(', ')}
-          </span>
-        </button>
+      {duePayments.length > 0 && (
+        <section>
+          <h2 className="mb-2 px-1 font-display text-sm font-semibold text-red-700">Loans and cards to pay</h2>
+          <ul className="bg-white border border-slate-200 rounded-3xl divide-y divide-slate-100 overflow-hidden">
+            {duePayments.map((item) => (
+              <li key={item.id}>
+                <button
+                  type="button"
+                  onClick={() => onOpenPayment(item)}
+                  className="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left"
+                >
+                  <span className="min-w-0">
+                    <span className="block text-sm font-semibold text-slate-900 truncate">{item.name}</span>
+                    <span className="block text-xs text-slate-500">
+                      {item.nextDate < today ? 'Late, was due' : 'Due'} {formatDisplayDate(item.nextDate)}
+                    </span>
+                  </span>
+                  <span className="font-display text-base font-bold text-red-700 tabular-nums">
+                    {formatINR(item.payments[0].amount)}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
 
-      {groups.length === 0 && dueEmis.length === 0 && (
+      {groups.length === 0 && duePayments.length === 0 && (
         <div className="bg-white border border-slate-200 rounded-3xl p-8 text-center">
           <p className="text-sm font-semibold text-slate-900">No reminders</p>
           <p className="mt-1 text-xs text-slate-500">

@@ -1,11 +1,13 @@
 import { useState, type ReactNode } from 'react';
-import { ChevronRight, KeyRound, LogOut, Monitor, Moon, Sun, UserCircle } from 'lucide-react';
+import { BellRing, ChevronRight, KeyRound, LogOut, Monitor, Moon, Sun, UserCircle } from 'lucide-react';
 import { PWAInstallButton } from './PWAInstallButton';
+import type { PhoneAlerts } from '../lib/phoneAlerts';
 import { HOME_BOXES, type AppSettings } from '../lib/settings';
 
 interface SettingsViewProps {
   settings: AppSettings;
   onChange: (change: Partial<AppSettings>) => void;
+  alerts: PhoneAlerts;
   /** Lets the email jobs in api/ read this account's entries. */
   emailKey: string;
   onOpenAccount: () => void;
@@ -33,11 +35,13 @@ function SwitchRow({
   label,
   hint,
   checked,
+  disabled,
   onToggle,
 }: {
   label: string;
   hint?: string;
   checked: boolean;
+  disabled?: boolean;
   onToggle: () => void;
 }) {
   return (
@@ -46,8 +50,9 @@ function SwitchRow({
       role="switch"
       aria-checked={checked}
       aria-label={label}
+      disabled={disabled}
       onClick={onToggle}
-      className="w-full px-4 py-3 flex items-center gap-3 text-left"
+      className="disabled:opacity-60 w-full px-4 py-3 flex items-center gap-3 text-left"
     >
       <span className="flex-1 min-w-0">
         <span className="block text-sm font-medium text-slate-900">{label}</span>
@@ -69,6 +74,7 @@ function SwitchRow({
 export function SettingsView({
   settings,
   onChange,
+  alerts,
   emailKey,
   onOpenAccount,
   onSignOut,
@@ -109,6 +115,32 @@ export function SettingsView({
             );
           })}
         </div>
+      </Section>
+
+      <Section title="Notifications">
+        <SwitchRow
+          label="Notifications on this phone"
+          hint="Money and EMIs due today or late, every morning. They also show as a number on the app icon"
+          checked={alerts.on}
+          disabled={alerts.busy}
+          onToggle={alerts.on ? alerts.turnOff : alerts.turnOn}
+        />
+        {alerts.on && (
+          <button
+            type="button"
+            onClick={alerts.sendNow}
+            disabled={alerts.busy}
+            className="w-full px-4 py-3.5 flex items-center gap-3 text-sm font-medium text-blue-700 disabled:opacity-60 text-left"
+          >
+            <BellRing className="w-5 h-5" />
+            Send one now
+          </button>
+        )}
+        {(alerts.busy || alerts.message) && (
+          <p className="px-4 py-3 text-xs leading-relaxed text-slate-600" role="status">
+            {alerts.busy ? 'Please wait...' : alerts.message}
+          </p>
+        )}
       </Section>
 
       <Section title="Privacy">

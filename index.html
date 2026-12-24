@@ -54,16 +54,24 @@
       @keyframes splash-pop { from { opacity: 0; transform: scale(0.6); } }
       @keyframes splash-draw { from { stroke-dashoffset: 1; opacity: 0; } 1% { opacity: 1; } to { stroke-dashoffset: 0; } }
       @keyframes splash-rise { from { opacity: 0; transform: translateY(10px); } }
+      /* The installed app already shows the logo on the phone's own screen, so this one carries on from it */
+      @media (display-mode: standalone) {
+        #splash path { animation: none; }
+        #splash svg { animation: splash-beat 0.8s ease-in-out; }
+        #splash b { animation-delay: 0.2s; }
+      }
+      @keyframes splash-beat { 40% { transform: scale(1.12); } }
       @media (prefers-reduced-motion: reduce) { #splash * { animation: none !important; } }
     </style>
   </head>
   <body class="bg-[#f4f6fa] text-slate-900 antialiased selection:bg-blue-100 selection:text-blue-900">
     <script>
-      // The phone draws its own first screen from the manifest, so dark mode has a dark one
+      // The phone draws its own first screen from the manifest, which is dark unless light is picked
       if (document.documentElement.classList.contains('dark')) {
         document.querySelector('meta[name="theme-color"]').content = '#131c2b';
+      } else {
         var manifest = document.querySelector('link[rel="manifest"]');
-        if (manifest) manifest.href = '/manifest-dark.webmanifest';
+        if (manifest) manifest.href = '/manifest-light.webmanifest';
       }
     </script>
     <div id="splash" role="status" aria-label="Opening Paisa">
