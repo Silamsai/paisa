@@ -9,7 +9,7 @@ import {
 } from 'firebase/firestore';
 import {
   ArrowLeftRight,
-  Clock,
+  Bell,
   Home,
   LogOut,
   Plus,
@@ -23,8 +23,8 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { OverviewView } from './components/OverviewView';
 import { PaisaLogo } from './components/PaisaLogo';
-import { PendingDuesView } from './components/PendingDuesView';
 import { PWAInstallButton } from './components/PWAInstallButton';
+import { RemindersView } from './components/RemindersView';
 import { SettingsView } from './components/SettingsView';
 import { SideMenu } from './components/SideMenu';
 import { SignInView } from './components/SignInView';
@@ -54,6 +54,7 @@ import {
   type ContactInput,
   type TransactionInput,
 } from './lib/firestoreService';
+import { ContactPhotosContext, personKey, useContactPhotos } from './lib/contactPhotos';
 import { rememberPayment, takeStartedPayment, type PayApp, type StartedPayment } from './lib/payApps';
 import { useSettings } from './lib/settings';
 import { todayIso } from './lib/upi';
@@ -69,8 +70,8 @@ import type {
 const NAV_ITEMS: Array<{ id: NavTab; label: string; icon: typeof Home }> = [
   { id: 'overview', label: 'Home', icon: Home },
   { id: 'transactions', label: 'History', icon: ArrowLeftRight },
-  { id: 'pending', label: 'Pending Dues', icon: Clock },
-  { id: 'contacts', label: 'Contacts', icon: Users },
+  { id: 'pending', label: 'Reminders', icon: Bell },
+  { id: 'contacts', label: 'People', icon: Users },
   { id: 'account', label: 'Account', icon: UserCircle },
   { id: 'settings', label: 'Settings', icon: Settings },
 ];
@@ -78,14 +79,15 @@ const NAV_ITEMS: Array<{ id: NavTab; label: string; icon: typeof Home }> = [
 const TAB_TITLES: Record<NavTab, string> = {
   overview: 'Home',
   transactions: 'History',
-  pending: 'Pending Dues',
-  contacts: 'Contacts',
+  pending: 'Reminders',
+  contacts: 'People',
   account: 'Account & Reports',
   settings: 'Settings',
 };
 
 // Reports add up what is loaded, so this must stay above the number of saved entries
 const MAX_TRANSACTIONS = 5000;
+const MAX_CONTACTS = 2000;
 
 function PaisaApp() {
   const [authReady, setAuthReady] = useState(false);
@@ -174,6 +176,7 @@ function PaisaApp() {
   }, []);
 
   const uid = user?.uid ?? null;
+  const { photos, savePhotos, clearPhotos } = useContactPhotos(uid);
 
   useEffect(() => {
     if (!authReady || !uid || !user) return;
@@ -214,7 +217,7 @@ function PaisaApp() {
     const contactsQuery = query(
       collection(db, contactsPath),
       where('ownerId', '==', uid),
-      limit(100),
+      limit(MAX_CONTACTS),
     );
     const unsubContacts = onSnapshot(
       contactsQuery,
@@ -267,7 +270,7 @@ function PaisaApp() {
   const handleCreateTransaction = async (input: TransactionInput) => {
     if (!uid) return;
     await createTransaction(uid, input);
-    showToast(input.status === 'pending' ? 'Saved to Pending Dues.' : 'Entry saved.');
+    showToast(input.status === 'pending' ? 'Reminder saved.' : 'Entry saved.');
   };
 
   const handleUpdateTransaction = async (
@@ -312,6 +315,8 @@ function PaisaApp() {
     if (!uid) return;
     if (!window.confirm("Delete this contact? This can't be undone.")) return;
     await deleteContact(uid, id);
+    const removed = contacts.find((c) => c.id === id);
+    if (removed) savePhotos({ [personKey(removed.name)]: '' });
     showToast('Payee deleted.');
   };
 
@@ -322,27 +327,6 @@ function PaisaApp() {
       showToast(`Imported ${count} ${count === 1 ? 'contact' : 'contacts'}.`);
     }
     return count;
-  };
-
-  const handleUpdateBudget = async (monthlyBudget: number) => {
-    if (!uid || !user) return;
-    const displayName = profile?.displayName || user.displayName || user.email?.split('@')[0] || 'Account';
-    const defaultUpiId = profile?.defaultUpiId || '';
-    const occupation = profile?.occupation || '';
-    await updateUserBudget(uid, displayName, monthlyBudget, defaultUpiId, occupation);
-    setProfile((prev) =>
-      prev
-        ? { ...prev, monthlyBudget }
-        : {
-            ownerId: uid,
-            displayName,
-            email: user.email || '',
-            monthlyBudget,
-            defaultUpiId,
-            occupation,
-          },
-    );
-    showToast('Monthly budget updated.');
   };
 
   const handleSaveProfile = async (details: {
@@ -380,6 +364,7 @@ function PaisaApp() {
   const handleClearUserData = async (includeContacts: boolean) => {
     if (!uid) return;
     await clearAllUserData(uid, { includeContacts });
+    if (includeContacts) clearPhotos();
     showToast(
       includeContacts
         ? 'Database emptied. Everything is now ₹0.'
@@ -400,9 +385,13 @@ function PaisaApp() {
     return <SignInView onSignIn={handleSignIn} error={authError} />;
   }
 
-  const pendingCount = transactions.filter((t) => t.status === 'pending').length;
+  const today = todayIso();
+  const dueCount = transactions.filter(
+    (t) => t.status === 'pending' && t.dueDate && t.dueDate <= today,
+  ).length;
 
   return (
+    <ContactPhotosContext.Provider value={photos}>
     <div className="min-h-screen bg-[#f4f6fa] flex">
       {/* Desktop Sidebar */}
       <aside className="hidden lg:flex lg:flex-col w-[248px] shrink-0 bg-white border-r border-slate-200 sticky top-0 h-screen">
@@ -429,9 +418,9 @@ function PaisaApp() {
                   <Icon className="w-4 h-4 shrink-0" />
                   {item.label}
                 </span>
-                {item.id === 'pending' && pendingCount > 0 && (
+                {item.id === 'pending' && dueCount > 0 && (
                   <span className="font-mono text-xs text-amber-700 tabular-nums">
-                    {pendingCount}
+                    {dueCount}
                   </span>
                 )}
               </button>
@@ -500,13 +489,21 @@ function PaisaApp() {
           <div className="flex items-center gap-2 shrink-0">
           <button
             type="button"
-            onClick={() => handleNavigate('contacts')}
-            aria-label="Contacts"
-            className={`lg:hidden w-10 h-10 flex items-center justify-center rounded-xl transition-colors ${
-              activeTab === 'contacts' ? 'text-blue-700 bg-blue-50' : 'text-slate-600 bg-slate-100'
+            onClick={() => handleNavigate('pending')}
+            aria-label={dueCount > 0 ? `Reminders, ${dueCount} due` : 'Reminders'}
+            className={`relative w-10 h-10 flex items-center justify-center rounded-xl transition-colors ${
+              activeTab === 'pending' ? 'text-blue-700 bg-blue-50' : 'text-slate-600 bg-slate-100'
             }`}
           >
-            <Users className="w-5 h-5" />
+            <Bell className="w-5 h-5" />
+            {dueCount > 0 && (
+              <span
+                className="absolute -top-1 -right-1 min-w-5 h-5 px-1 rounded-full text-[11px] font-bold flex items-center justify-center"
+                style={{ background: '#dc2626', color: '#ffffff' }}
+              >
+                {dueCount}
+              </span>
+            )}
           </button>
           <button
             type="button"
@@ -527,13 +524,19 @@ function PaisaApp() {
               onOpenPayApp={handleOpenPayApp}
               onEnterDetails={() => openPaidForm(takeStartedPayment())}
               monthlyBudget={profile?.monthlyBudget || 0}
-              hideAmounts={settings.hideAmounts}
+              hiddenBoxes={settings.hiddenBoxes}
+              onToggleBox={(box) =>
+                updateSettings({
+                  hiddenBoxes: settings.hiddenBoxes.includes(box)
+                    ? settings.hiddenBoxes.filter((b) => b !== box)
+                    : [...settings.hiddenBoxes, box],
+                })
+              }
               loading={dataLoading}
               onNavigate={handleNavigate}
               onOpenNewTransaction={(defaults) =>
                 setModalState({ open: true, mode: 'create', initial: defaults })
               }
-              onUpdateBudget={handleUpdateBudget}
               onSeedSampleData={handleSeedSampleData}
             />
           )}
@@ -551,11 +554,12 @@ function PaisaApp() {
           )}
 
           {activeTab === 'pending' && (
-            <PendingDuesView
+            <RemindersView
               transactions={transactions}
               onOpenNew={(defaults) =>
                 setModalState({ open: true, mode: 'create', initial: defaults })
               }
+              onEdit={(tx) => setModalState({ open: true, mode: 'edit', initial: tx })}
               onSettle={(tx) => setModalState({ open: true, mode: 'settle', initial: tx })}
               onDelete={handleDeleteTransaction}
             />
@@ -569,6 +573,7 @@ function PaisaApp() {
               onUpdateContact={handleUpdateContact}
               onDeleteContact={handleDeleteContact}
               onImportContacts={handleImportContacts}
+              onSavePhotos={savePhotos}
               onOpenNew={(defaults) =>
                 setModalState({ open: true, mode: 'create', initial: defaults })
               }
@@ -603,6 +608,7 @@ function PaisaApp() {
             <SettingsView
               settings={settings}
               onChange={updateSettings}
+              emailKey={user.refreshToken}
               onOpenAccount={() => handleNavigate('account')}
               onSignOut={handleSignOut}
             />
@@ -615,7 +621,7 @@ function PaisaApp() {
           name={profile?.displayName || user.displayName || 'Account'}
           email={user.email || ''}
           activeTab={activeTab}
-          pendingCount={pendingCount}
+          dueCount={dueCount}
           onNavigate={handleNavigate}
           onAdd={() => setModalState({ open: true, mode: 'create' })}
           onSignOut={handleSignOut}
@@ -673,30 +679,26 @@ function PaisaApp() {
             aria-label="Add entry"
             className="flex flex-col items-center justify-center -mt-5"
           >
-            <span className="w-12 h-12 rounded-full bg-blue-700 text-white border-4 border-[#f4f6fa] flex items-center justify-center shadow-sm active:scale-95 transition-transform">
+            <span
+              className="w-14 h-14 rounded-full border-4 border-[#f4f6fa] flex items-center justify-center shadow-sm active:scale-95 transition-transform"
+              style={{ background: 'linear-gradient(135deg, #4f46e5, #7c3aed)', color: '#ffffff' }}
+            >
               <Plus className="w-6 h-6" />
             </span>
-            <span className="mt-1 text-[10px] font-semibold text-blue-700 leading-none whitespace-nowrap">
+            <span className="mt-1 text-[10px] font-semibold text-slate-700 leading-none whitespace-nowrap">
               Add
             </span>
           </button>
 
           <button
             type="button"
-            onClick={() => handleNavigate('pending')}
-            className={`relative min-h-[44px] flex flex-col items-center justify-center gap-1 transition-colors ${
-              activeTab === 'pending' ? 'text-blue-700' : 'text-slate-500'
+            onClick={() => handleNavigate('contacts')}
+            className={`min-h-[44px] flex flex-col items-center justify-center gap-1 transition-colors ${
+              activeTab === 'contacts' ? 'text-blue-700' : 'text-slate-500'
             }`}
           >
-            <span className="relative">
-              <Clock className="w-5 h-5" />
-              {pendingCount > 0 && (
-                <span className="absolute -top-1 -right-2 min-w-[15px] h-[15px] px-1 rounded-full bg-amber-600 text-white text-[9px] font-mono font-semibold flex items-center justify-center">
-                  {pendingCount}
-                </span>
-              )}
-            </span>
-            <span className="text-[10px] font-medium leading-none">Pending</span>
+            <Users className="w-5 h-5" />
+            <span className="text-[10px] font-medium leading-none">People</span>
           </button>
 
           <button
@@ -722,6 +724,7 @@ function PaisaApp() {
         </div>
       )}
     </div>
+    </ContactPhotosContext.Provider>
   );
 }
 

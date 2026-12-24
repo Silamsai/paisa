@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import {
   ArrowLeftRight,
-  Clock,
+  Bell,
   Home,
   LogOut,
   Plus,
@@ -17,7 +17,7 @@ interface SideMenuProps {
   name: string;
   email: string;
   activeTab: NavTab;
-  pendingCount: number;
+  dueCount: number;
   onNavigate: (tab: NavTab) => void;
   onAdd: () => void;
   onSignOut: () => void;
@@ -29,7 +29,7 @@ export function SideMenu({
   name,
   email,
   activeTab,
-  pendingCount,
+  dueCount,
   onNavigate,
   onAdd,
   onSignOut,
@@ -58,8 +58,8 @@ export function SideMenu({
         { label: 'Add Entry', icon: Plus, run: onAdd },
         { label: 'Home', icon: Home, tab: 'overview' as NavTab },
         { label: 'History', icon: ArrowLeftRight, tab: 'transactions' as NavTab },
-        { label: 'Pending Dues', icon: Clock, tab: 'pending' as NavTab },
-        { label: 'Contacts', icon: Users, tab: 'contacts' as NavTab },
+        { label: 'Reminders', icon: Bell, tab: 'pending' as NavTab },
+        { label: 'People', icon: Users, tab: 'contacts' as NavTab },
       ],
     },
     {
@@ -122,8 +122,8 @@ export function SideMenu({
                   >
                     <Icon className="w-5 h-5 shrink-0" />
                     <span className="flex-1">{item.label}</span>
-                    {tab === 'pending' && pendingCount > 0 && (
-                      <span className="font-mono text-xs text-amber-700 tabular-nums">{pendingCount}</span>
+                    {tab === 'pending' && dueCount > 0 && (
+                      <span className="font-mono text-xs text-amber-700 tabular-nums">{dueCount}</span>
                     )}
                   </button>
                 );

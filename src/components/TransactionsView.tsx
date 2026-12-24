@@ -8,7 +8,9 @@ import {
   Search,
   Trash2,
 } from 'lucide-react';
-import { exportTransactionsCsv, formatDisplayDate, formatINR } from '../lib/upi';
+import { CategoryIcon } from './CategoryIcon';
+import { PersonAvatar } from './PersonAvatar';
+import { exportTransactionsCsv, formatEntryDateTime, formatINR } from '../lib/upi';
 import {
   CATEGORIES,
   PAYMENT_METHOD_LABELS,
@@ -52,7 +54,12 @@ export function TransactionsView({
         }
         return true;
       })
-      .sort((a, b) => (a.date === b.date ? b.id.localeCompare(a.id) : b.date.localeCompare(a.date)));
+      .sort(
+        (a, b) =>
+          b.date.localeCompare(a.date) ||
+          (b.createdAt?.toMillis() ?? Infinity) - (a.createdAt?.toMillis() ?? Infinity) ||
+          b.id.localeCompare(a.id),
+      );
   }, [transactions, search, directionFilter, statusFilter, categoryFilter]);
 
   const totals = useMemo(() => {
@@ -214,11 +221,13 @@ export function TransactionsView({
                     onClick={() => setOpenId(isOpen ? null : tx.id)}
                     className="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left active:bg-slate-50"
                   >
-                    <span className="min-w-0">
+                    <PersonAvatar name={tx.payeeName} fallback={<CategoryIcon category={tx.category} />} />
+                    <span className="flex-1 min-w-0">
                       <span className="block text-sm font-medium text-slate-900 truncate">{tx.title}</span>
                       <span className="block text-xs text-slate-500 truncate mt-0.5">
-                        {tx.payeeName} · {formatDisplayDate(tx.date)}
+                        {tx.title === tx.payeeName ? tx.category : tx.payeeName}
                       </span>
+                      <span className="block text-xs text-slate-500 mt-0.5">{formatEntryDateTime(tx)}</span>
                     </span>
                     <span className="text-right shrink-0">
                       <span
@@ -293,7 +302,7 @@ export function TransactionsView({
                 {filtered.map((tx) => (
                   <tr key={tx.id} className="hover:bg-slate-50/80 transition-colors">
                     <td className="py-3 px-4 font-mono text-xs text-slate-600 tabular-nums whitespace-nowrap align-top">
-                      {formatDisplayDate(tx.date)}
+                      {formatEntryDateTime(tx)}
                     </td>
                     <td className="py-3 px-4 align-top max-w-[280px]">
                       <p className="font-medium text-slate-900 truncate">{tx.title}</p>

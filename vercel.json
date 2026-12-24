@@ -3,6 +3,22 @@
   "framework": "vite",
   "buildCommand": "vite build",
   "outputDirectory": "dist",
+  "crons": [
+    {
+      "path": "/api/send-reminders",
+      "schedule": "30 2 * * *"
+    },
+    {
+      "path": "/api/send-report",
+      "schedule": "0 3 1 * *"
+    }
+  ],
+  "functions": {
+    "api/send-*.js": {
+      "includeFiles": "{firebase-applet-config.json,public/pwa-192x192.png,api/_assets/*.ttf}",
+      "maxDuration": 60
+    }
+  },
   "headers": [
     {
       "source": "/(.*)",

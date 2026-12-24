@@ -61,11 +61,6 @@
   from { transform: translateX(-100%); }
 }
 
-.hide-amounts :is(.tabular-nums, .recharts-wrapper) {
-  filter: blur(8px);
-  user-select: none;
-}
-
 /* Dark mode: the slate scale is flipped, so surfaces, borders and text follow.
    Screen only, so printed reports stay black on white. */
 @media screen {

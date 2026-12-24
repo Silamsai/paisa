@@ -2,10 +2,15 @@ import { useEffect, useState } from 'react';
 
 export type Theme = 'light' | 'dark' | 'system';
 
+/** The three money boxes on Home. */
+export const HOME_BOXES = ['in', 'out', 'balance'] as const;
+export type HomeBox = (typeof HOME_BOXES)[number];
+
 /** Preferences kept on this device only. */
 export interface AppSettings {
   theme: Theme;
-  hideAmounts: boolean;
+  /** Boxes on Home that show stars instead of the amount. */
+  hiddenBoxes: HomeBox[];
 }
 
 // index.html reads the same key to avoid a white flash before the app loads
@@ -13,7 +18,7 @@ const SETTINGS_KEY = 'paisa_settings';
 
 const DEFAULT_SETTINGS: AppSettings = {
   theme: 'light',
-  hideAmounts: false,
+  hiddenBoxes: [],
 };
 
 function readSettings(): AppSettings {
@@ -21,7 +26,7 @@ function readSettings(): AppSettings {
     const saved = JSON.parse(window.localStorage.getItem(SETTINGS_KEY) || '{}') as Partial<AppSettings>;
     return {
       theme: saved.theme === 'dark' || saved.theme === 'system' ? saved.theme : 'light',
-      hideAmounts: saved.hideAmounts === true,
+      hiddenBoxes: HOME_BOXES.filter((box) => saved.hiddenBoxes?.includes(box)),
     };
   } catch {
     return DEFAULT_SETTINGS;

@@ -28,21 +28,21 @@ export function formatCompactINR(amount: number): string {
   return `${sign}₹${Math.round(abs)}`;
 }
 
-export function todayIso(): string {
-  const now = new Date();
-  const y = now.getFullYear();
-  const m = String(now.getMonth() + 1).padStart(2, '0');
-  const d = String(now.getDate()).padStart(2, '0');
+function toIsoDate(dt: Date): string {
+  const y = dt.getFullYear();
+  const m = String(dt.getMonth() + 1).padStart(2, '0');
+  const d = String(dt.getDate()).padStart(2, '0');
   return `${y}-${m}-${d}`;
+}
+
+export function todayIso(): string {
+  return toIsoDate(new Date());
 }
 
 export function offsetDaysIso(offsetDays: number): string {
   const dt = new Date();
   dt.setDate(dt.getDate() + offsetDays);
-  const y = dt.getFullYear();
-  const m = String(dt.getMonth() + 1).padStart(2, '0');
-  const d = String(dt.getDate()).padStart(2, '0');
-  return `${y}-${m}-${d}`;
+  return toIsoDate(dt);
 }
 
 export function formatDisplayDate(isoDate: string): string {
@@ -54,6 +54,14 @@ export function formatDisplayDate(isoDate: string): string {
     month: 'short',
     year: dt.getFullYear() === new Date().getFullYear() ? undefined : 'numeric',
   });
+}
+
+/** Adds the time it was saved, unless the entry is for another day than it was saved on. */
+export function formatEntryDateTime({ date, createdAt }: Transaction): string {
+  const day = formatDisplayDate(date);
+  const saved = createdAt?.toDate();
+  if (!saved || toIsoDate(saved) !== date) return day;
+  return `${day}, ${saved.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true })}`;
 }
 
 export function currentMonthKey(): string {

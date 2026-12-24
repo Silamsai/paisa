@@ -1,23 +1,17 @@
 import { useMemo, useState } from 'react';
 import {
-  Bar,
-  BarChart,
-  CartesianGrid,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from 'recharts';
-import { ArrowDownLeft, ArrowUpRight, Check, Database, Pencil, Plus, X } from 'lucide-react';
+  ArrowDownLeft,
+  ArrowUpRight,
+  Eye,
+  EyeOff,
+  type LucideIcon,
+  Wallet,
+} from 'lucide-react';
+import { CategoryIcon, categoryColor } from './CategoryIcon';
 import { PayAppsCard } from './PayAppsCard';
 import type { PayApp } from '../lib/payApps';
-import {
-  currentMonthKey,
-  formatCompactINR,
-  formatDisplayDate,
-  formatINR,
-  todayIso,
-} from '../lib/upi';
+import { currentMonthKey, formatINR, todayIso } from '../lib/upi';
+import { HOME_BOXES, type HomeBox } from '../lib/settings';
 import type { NavTab, Transaction } from '../types/finance';
 
 interface OverviewViewProps {
@@ -26,11 +20,11 @@ interface OverviewViewProps {
   onOpenPayApp: (app: PayApp) => void;
   onEnterDetails: () => void;
   monthlyBudget: number;
-  hideAmounts: boolean;
+  hiddenBoxes: HomeBox[];
+  onToggleBox: (box: HomeBox) => void;
   loading: boolean;
   onNavigate: (tab: NavTab) => void;
   onOpenNewTransaction: (defaults?: Partial<Transaction>) => void;
-  onUpdateBudget: (budget: number) => Promise<void>;
   onSeedSampleData: () => Promise<void>;
 }
 
@@ -42,19 +36,63 @@ const PERIODS: Array<{ id: Period; label: string }> = [
   { id: 'all', label: 'Overall' },
 ];
 
-const CATEGORY_BAR_COLORS = [
-  'bg-blue-700',
-  'bg-slate-700',
-  'bg-blue-500',
-  'bg-slate-500',
-  'bg-amber-600',
-  'bg-slate-400',
-];
+// White text stays readable on every shade used here, in light and dark mode
+const GRADIENTS = {
+  in: 'linear-gradient(120deg, #0f766e, #15803d)',
+  out: 'linear-gradient(120deg, #dc2626, #db2777)',
+  balance: 'linear-gradient(120deg, #4f46e5, #7c3aed)',
+};
+
+const STARS = '₹ *****';
 
 function lastMonthKey(): string {
   const now = new Date();
   const dt = new Date(now.getFullYear(), now.getMonth() - 1, 1);
   return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}`;
+}
+
+function MoneyCard({
+  label,
+  amount,
+  note,
+  background,
+  icon: Icon,
+  hidden,
+  onToggle,
+}: {
+  label: string;
+  amount: number;
+  note: string;
+  background: string;
+  icon: LucideIcon;
+  hidden: boolean;
+  onToggle: () => void;
+}) {
+  const EyeIcon = hidden ? EyeOff : Eye;
+  return (
+    <div
+      className="relative overflow-hidden rounded-3xl px-5 py-4 sm:py-6"
+      style={{ background, color: '#ffffff' }}
+    >
+      <Icon
+        aria-hidden="true"
+        className="absolute right-10 top-1/2 -translate-y-1/2 w-24 h-24 opacity-20"
+      />
+      <button
+        type="button"
+        onClick={onToggle}
+        aria-label={`${hidden ? 'Show' : 'Hide'} ${label}`}
+        className="absolute right-2 top-2 w-11 h-11 flex items-center justify-center rounded-full"
+      >
+        <EyeIcon className="w-5 h-5" />
+      </button>
+      <p className="text-sm font-medium">{label}</p>
+      <p className="mt-0.5 font-display text-3xl font-bold tabular-nums break-words">
+        {hidden ? STARS : formatINR(amount)}
+      </p>
+      <p className="mt-0.5 text-xs">{note}</p>
+    </div>
+  );
 }
 
 export function OverviewView({
@@ -63,153 +101,62 @@ export function OverviewView({
   onOpenPayApp,
   onEnterDetails,
   monthlyBudget,
-  hideAmounts,
+  hiddenBoxes,
+  onToggleBox,
   loading,
   onNavigate,
   onOpenNewTransaction,
-  onUpdateBudget,
   onSeedSampleData,
 }: OverviewViewProps) {
   const [period, setPeriod] = useState<Period>('month');
   const [seeding, setSeeding] = useState(false);
-  const [editingBudget, setEditingBudget] = useState(false);
-  const [budgetDraft, setBudgetDraft] = useState(String(monthlyBudget || ''));
-  const [savingBudget, setSavingBudget] = useState(false);
 
   const monthKey = currentMonthKey();
   const today = todayIso();
-  const periodLabel = PERIODS.find((p) => p.id === period)?.label ?? '';
 
-  // Dues and the budget don't depend on the chosen period
-  const metrics = useMemo(() => {
-    const totals = {
-      sentThisMonth: 0,
-      pendingToPay: 0,
-      pendingToPayCount: 0,
-      overdueCount: 0,
-      pendingToReceive: 0,
-      pendingToReceiveCount: 0,
-    };
+  const dues = useMemo(() => {
+    const totals = { owe: 0, oweCount: 0, late: 0, owed: 0, owedCount: 0 };
     for (const tx of transactions) {
-      if (tx.status === 'completed') {
-        if (tx.direction === 'sent' && tx.date.startsWith(monthKey)) totals.sentThisMonth += tx.amount;
-      } else if (tx.direction === 'sent') {
-        totals.pendingToPay += tx.amount;
-        totals.pendingToPayCount += 1;
-        if (tx.dueDate && tx.dueDate < today) totals.overdueCount += 1;
+      if (tx.status !== 'pending') continue;
+      if (tx.direction === 'sent') {
+        totals.owe += tx.amount;
+        totals.oweCount += 1;
+        if (tx.dueDate && tx.dueDate < today) totals.late += 1;
       } else {
-        totals.pendingToReceive += tx.amount;
-        totals.pendingToReceiveCount += 1;
+        totals.owed += tx.amount;
+        totals.owedCount += 1;
       }
     }
     return totals;
-  }, [transactions, monthKey, today]);
+  }, [transactions, today]);
 
   const report = useMemo(() => {
     const prefix = period === 'month' ? monthKey : period === 'last' ? lastMonthKey() : '';
-    let cameIn = 0;
-    let goneOut = 0;
-    let count = 0;
-    const categories = new Map<string, number>();
-    const people = new Map<
-      string,
-      Pick<Transaction, 'payeeName' | 'payeeUpiId' | 'contactId' | 'category'> & {
-        totalSent: number;
-        count: number;
-        lastDate: string;
-      }
-    >();
-
+    const totals = { moneyIn: 0, inCount: 0, moneyOut: 0, outCount: 0 };
+    const byCategory = new Map<string, number>();
     for (const tx of transactions) {
       if (tx.status !== 'completed' || !tx.date.startsWith(prefix)) continue;
-      count += 1;
       if (tx.direction === 'received') {
-        cameIn += tx.amount;
-        continue;
-      }
-      goneOut += tx.amount;
-      categories.set(tx.category, (categories.get(tx.category) || 0) + tx.amount);
-
-      const key = tx.payeeName.trim().toLowerCase();
-      const person = people.get(key);
-      if (!person) {
-        people.set(key, {
-          payeeName: tx.payeeName,
-          payeeUpiId: tx.payeeUpiId,
-          contactId: tx.contactId,
-          category: tx.category,
-          totalSent: tx.amount,
-          count: 1,
-          lastDate: tx.date,
-        });
-        continue;
-      }
-      person.totalSent += tx.amount;
-      person.count += 1;
-      person.payeeUpiId ||= tx.payeeUpiId;
-      person.contactId ||= tx.contactId;
-      if (tx.date > person.lastDate) {
-        person.lastDate = tx.date;
-        person.category = tx.category;
+        totals.moneyIn += tx.amount;
+        totals.inCount += 1;
+      } else {
+        totals.moneyOut += tx.amount;
+        totals.outCount += 1;
+        byCategory.set(tx.category, (byCategory.get(tx.category) || 0) + tx.amount);
       }
     }
-
     return {
-      cameIn,
-      goneOut,
-      left: cameIn - goneOut,
-      count,
-      categories: Array.from(categories.entries())
-        .sort((a, b) => b[1] - a[1])
-        .slice(0, 6)
-        .map(([category, amount]) => ({
-          category,
-          amount,
-          share: goneOut > 0 ? Math.round((amount / goneOut) * 100) : 0,
-        })),
-      people: Array.from(people.values())
-        .sort((a, b) => b.totalSent - a.totalSent)
+      ...totals,
+      balance: totals.moneyIn - totals.moneyOut,
+      categories: Array.from(byCategory, ([category, amount]) => ({
+        category,
+        amount,
+        share: Math.round((amount / totals.moneyOut) * 100),
+      }))
+        .sort((a, b) => b.amount - a.amount)
         .slice(0, 5),
     };
   }, [transactions, period, monthKey]);
-
-  const monthlySeries = useMemo(() => {
-    const now = new Date();
-    const buckets: Array<{ key: string; label: string; sent: number; received: number }> = [];
-    for (let i = 5; i >= 0; i -= 1) {
-      const dt = new Date(now.getFullYear(), now.getMonth() - i, 1);
-      const key = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}`;
-      const label = dt.toLocaleDateString('en-IN', { month: 'short' });
-      buckets.push({ key, label, sent: 0, received: 0 });
-    }
-    const map = new Map(buckets.map((b) => [b.key, b]));
-    for (const tx of transactions) {
-      if (tx.status !== 'completed') continue;
-      const bucket = map.get(tx.date.slice(0, 7));
-      if (!bucket) continue;
-      if (tx.direction === 'sent') bucket.sent += tx.amount;
-      else bucket.received += tx.amount;
-    }
-    return buckets;
-  }, [transactions]);
-
-  const recentActivity = useMemo(() => {
-    return [...transactions]
-      .sort((a, b) => (a.date === b.date ? b.id.localeCompare(a.id) : b.date.localeCompare(a.date)))
-      .slice(0, 6);
-  }, [transactions]);
-
-  const handleSaveBudget = async () => {
-    const num = Number(budgetDraft);
-    if (!Number.isFinite(num) || num < 0) return;
-    setSavingBudget(true);
-    try {
-      await onUpdateBudget(num);
-      setEditingBudget(false);
-    } finally {
-      setSavingBudget(false);
-    }
-  };
 
   const handleSeed = async () => {
     setSeeding(true);
@@ -222,421 +169,164 @@ export function OverviewView({
 
   if (loading) {
     return (
-      <div className="space-y-5 animate-pulse">
-        <div className="h-52 bg-white border border-slate-200 rounded-2xl" />
-        <div className="h-36 bg-white border border-slate-200 rounded-2xl" />
-        <div className="h-24 bg-white border border-slate-200 rounded-2xl" />
+      <div className="space-y-3 animate-pulse">
+        {[1, 2, 3].map((k) => (
+          <div key={k} className="h-28 bg-white border border-slate-200 rounded-3xl" />
+        ))}
       </div>
     );
   }
 
-  const payCard = (
-    <PayAppsCard waitingFor={payingWith} onOpenApp={onOpenPayApp} onEnterDetails={onEnterDetails} />
-  );
+  const entries = (count: number) => `${count} ${count === 1 ? 'entry' : 'entries'}`;
 
-  if (transactions.length === 0) {
-    return (
-      <div className="space-y-4">
-        <div className="bg-white border border-slate-200 rounded-2xl p-6 sm:p-12 text-center">
-          <h2 className="font-display text-xl sm:text-2xl font-semibold text-slate-900">
-            Start tracking your money
-          </h2>
-          <p className="mt-2 text-sm text-slate-600 leading-relaxed max-w-md mx-auto">
-            Add your first entry and your monthly report appears here.
-          </p>
-          <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
-            <button
-              type="button"
-              onClick={() => onOpenNewTransaction()}
-              className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-medium text-white bg-blue-700 hover:bg-blue-800 rounded-xl transition-colors whitespace-nowrap"
-            >
-              <Plus className="w-4 h-4" />
-              Add First Entry
-            </button>
-            <button
-              type="button"
-              onClick={handleSeed}
-              disabled={seeding}
-              className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-medium text-blue-800 border border-blue-200 bg-blue-50 hover:bg-blue-100 disabled:opacity-60 rounded-xl transition-colors whitespace-nowrap"
-            >
-              <Database className="w-4 h-4" />
-              {seeding ? 'Loading...' : 'Load Sample Data'}
-            </button>
-          </div>
-        </div>
-        {payCard}
-      </div>
-    );
+  let outNote = entries(report.outCount);
+  if (period === 'month' && monthlyBudget > 0 && !hiddenBoxes.includes('out')) {
+    const left = monthlyBudget - report.moneyOut;
+    outNote = left >= 0 ? `${formatINR(left)} left in your budget` : `${formatINR(-left)} over your budget`;
   }
 
-  const budgetPct =
-    monthlyBudget > 0 ? Math.min(100, Math.round((metrics.sentThisMonth / monthlyBudget) * 100)) : 0;
+  const box = (id: HomeBox) => ({ hidden: hiddenBoxes.includes(id), onToggle: () => onToggleBox(id) });
+  const allHidden = hiddenBoxes.length === HOME_BOXES.length;
 
   return (
-    <div className={`${hideAmounts ? 'hide-amounts' : ''} flex flex-col gap-4 sm:gap-6`}>
-      <section aria-label="Report" className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-6">
-        <div className="grid grid-cols-3 p-1 bg-slate-100 rounded-xl sm:max-w-sm">
-          {PERIODS.map((p) => (
-            <button
-              key={p.id}
-              type="button"
-              aria-pressed={period === p.id}
-              onClick={() => setPeriod(p.id)}
-              className={`py-2 text-xs font-medium rounded-lg transition-colors whitespace-nowrap ${
-                period === p.id ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'
-              }`}
-            >
-              {p.label}
-            </button>
-          ))}
-        </div>
-
-        <div className="mt-5 grid grid-cols-2 gap-4">
-          <div className="min-w-0">
-            <p className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500">
-              <ArrowDownLeft className="w-4 h-4 text-emerald-700" />
-              Came in
-            </p>
-            <p className="mt-1 font-mono text-xl sm:text-3xl font-semibold text-emerald-700 tabular-nums break-words">
-              {formatINR(report.cameIn)}
-            </p>
-          </div>
-          <div className="min-w-0">
-            <p className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500">
-              <ArrowUpRight className="w-4 h-4 text-red-700" />
-              Gone out
-            </p>
-            <p className="mt-1 font-mono text-xl sm:text-3xl font-semibold text-slate-900 tabular-nums break-words">
-              {formatINR(report.goneOut)}
-            </p>
-          </div>
-        </div>
-
-        <div className="mt-4 pt-4 border-t border-slate-100 flex items-baseline justify-between gap-3">
-          <p className="text-sm font-medium text-slate-900">
-            {report.left >= 0 ? 'Left over' : 'Spent more than came in'}
-          </p>
-          <p
-            className={`font-mono text-lg font-semibold tabular-nums ${
-              report.left >= 0 ? 'text-emerald-700' : 'text-red-700'
-            }`}
+    <div className="max-w-3xl mx-auto flex flex-col gap-4">
+      <div className="grid grid-cols-3 p-1 bg-white border border-slate-200 rounded-2xl">
+        {PERIODS.map((p) => (
+          <button
+            key={p.id}
+            type="button"
+            aria-pressed={period === p.id}
+            onClick={() => setPeriod(p.id)}
+            className="py-2 text-xs font-semibold rounded-xl transition-colors whitespace-nowrap text-slate-600"
+            style={period === p.id ? { background: '#5b43e6', color: '#ffffff' } : undefined}
           >
-            {formatINR(Math.abs(report.left))}
-          </p>
-        </div>
-        <p className="mt-1 text-xs text-slate-500">
-          {report.count} {report.count === 1 ? 'entry' : 'entries'}
-        </p>
+            {p.label}
+          </button>
+        ))}
+      </div>
+
+      <section aria-label="Report" className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <MoneyCard
+          label="Money in"
+          amount={report.moneyIn}
+          note={entries(report.inCount)}
+          background={GRADIENTS.in}
+          icon={ArrowDownLeft}
+          {...box('in')}
+        />
+        <MoneyCard
+          label="Money out"
+          amount={report.moneyOut}
+          note={outNote}
+          background={GRADIENTS.out}
+          icon={ArrowUpRight}
+          {...box('out')}
+        />
+        <MoneyCard
+          label="Balance"
+          amount={report.balance}
+          note={report.balance >= 0 ? 'What you have left' : 'More went out than came in'}
+          background={GRADIENTS.balance}
+          icon={Wallet}
+          {...box('balance')}
+        />
       </section>
 
-      {payCard}
-
-      {metrics.pendingToPayCount + metrics.pendingToReceiveCount > 0 && (
-        <section
-          aria-label="Pending dues"
-          className="grid grid-cols-2 gap-px bg-slate-200 border border-slate-200 rounded-2xl overflow-hidden"
+      <div className="grid grid-cols-2 gap-3">
+        <button
+          type="button"
+          onClick={() => onOpenNewTransaction({ direction: 'received' })}
+          className="py-3.5 inline-flex items-center justify-center gap-2 text-sm font-semibold rounded-2xl bg-emerald-50 text-emerald-700 active:scale-[0.98] transition-transform"
         >
-          <button type="button" onClick={() => onNavigate('pending')} className="bg-white p-4 text-left">
-            <span className="block text-xs font-medium text-slate-500">You owe</span>
-            <span className="block mt-1 font-mono text-lg font-semibold text-amber-700 tabular-nums">
-              {formatINR(metrics.pendingToPay)}
-            </span>
-            <span className="block mt-0.5 text-[11px] text-slate-500">
-              {metrics.pendingToPayCount} pending
-              {metrics.overdueCount > 0 ? ` · ${metrics.overdueCount} late` : ''}
-            </span>
+          <ArrowDownLeft className="w-5 h-5" />
+          Add money in
+        </button>
+        <button
+          type="button"
+          onClick={() => onOpenNewTransaction({ direction: 'sent' })}
+          className="py-3.5 inline-flex items-center justify-center gap-2 text-sm font-semibold rounded-2xl bg-red-50 text-red-700 active:scale-[0.98] transition-transform"
+        >
+          <ArrowUpRight className="w-5 h-5" />
+          Add money out
+        </button>
+      </div>
+
+      <PayAppsCard waitingFor={payingWith} onOpenApp={onOpenPayApp} onEnterDetails={onEnterDetails} />
+
+      {transactions.length === 0 && (
+        <div className="bg-white border border-slate-200 rounded-3xl p-6 text-center">
+          <p className="text-sm font-semibold text-slate-900">Nothing saved yet</p>
+          <p className="mt-1 text-xs text-slate-500">
+            Add money that came in or went out, and the cards above fill up.
+          </p>
+          <button
+            type="button"
+            onClick={handleSeed}
+            disabled={seeding}
+            className="mt-2 px-3 text-xs font-semibold text-blue-700 disabled:opacity-60"
+          >
+            {seeding ? 'Loading...' : 'Try it with sample data'}
           </button>
-          <button type="button" onClick={() => onNavigate('pending')} className="bg-white p-4 text-left">
-            <span className="block text-xs font-medium text-slate-500">Owed to you</span>
-            <span className="block mt-1 font-mono text-lg font-semibold text-blue-700 tabular-nums">
-              {formatINR(metrics.pendingToReceive)}
+        </div>
+      )}
+
+      {dues.oweCount + dues.owedCount > 0 && (
+        <section aria-label="Reminders" className="grid grid-cols-2 gap-3">
+          <button
+            type="button"
+            onClick={() => onNavigate('pending')}
+            className="p-4 rounded-2xl bg-amber-50 text-left"
+          >
+            <span className="block text-xs font-medium text-slate-600">You owe</span>
+            <span className="block mt-0.5 font-display text-lg font-bold text-amber-700 tabular-nums">
+              {allHidden ? STARS : formatINR(dues.owe)}
             </span>
-            <span className="block mt-0.5 text-[11px] text-slate-500">
-              {metrics.pendingToReceiveCount} pending
+            {dues.late > 0 && (
+              <span className="block text-xs font-medium text-red-700">{dues.late} late</span>
+            )}
+          </button>
+          <button
+            type="button"
+            onClick={() => onNavigate('pending')}
+            className="p-4 rounded-2xl bg-blue-50 text-left"
+          >
+            <span className="block text-xs font-medium text-slate-600">Owed to you</span>
+            <span className="block mt-0.5 font-display text-lg font-bold text-blue-700 tabular-nums">
+              {allHidden ? STARS : formatINR(dues.owed)}
             </span>
           </button>
         </section>
       )}
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 items-start">
-        <section className="lg:col-span-7 bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 flex flex-col">
-          <div className="mb-5">
-            <h2 className="font-display text-base font-semibold text-slate-900">
-              Where it went
-            </h2>
-            <p className="text-xs text-slate-500 mt-0.5">
-              {periodLabel}, by category
-            </p>
-          </div>
-
-          {report.categories.length === 0 ? (
-            <div className="flex-1 flex items-center justify-center text-sm text-slate-500 py-8">
-              Nothing spent in this period.
-            </div>
-          ) : (
-            <div className="space-y-4">
-              {report.categories.map((item, idx) => (
-                <div key={item.category}>
-                  <div className="flex items-baseline justify-between gap-3 text-sm">
-                    <span className="font-medium text-slate-800 truncate">{item.category}</span>
-                    <span className="font-mono text-xs text-slate-700 tabular-nums whitespace-nowrap shrink-0">
-                      {formatINR(item.amount)} · {item.share}%
+      {report.categories.length > 0 && (
+        <section className="bg-white border border-slate-200 rounded-3xl p-5">
+          <h2 className="font-display text-base font-semibold text-slate-900">Where it went</h2>
+          <ul className="mt-4 space-y-4">
+            {report.categories.map((item) => (
+              <li key={item.category} className="flex items-center gap-3">
+                <CategoryIcon category={item.category} />
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-baseline justify-between gap-3">
+                    <span className="text-sm font-medium text-slate-900 truncate">{item.category}</span>
+                    <span className="text-sm font-semibold text-slate-900 tabular-nums whitespace-nowrap">
+                      {hiddenBoxes.includes('out') ? STARS : formatINR(item.amount)}
                     </span>
                   </div>
-                  <div className="mt-1.5 h-2 w-full bg-slate-100 rounded-full overflow-hidden">
+                  <div className="mt-1.5 h-2 bg-slate-100 rounded-full overflow-hidden">
                     <div
-                      className={`h-full rounded-full ${CATEGORY_BAR_COLORS[idx % CATEGORY_BAR_COLORS.length]}`}
-                      style={{ width: `${Math.max(4, item.share)}%` }}
+                      className="h-full rounded-full"
+                      style={{
+                        width: `${Math.max(4, item.share)}%`,
+                        background: categoryColor(item.category),
+                      }}
                     />
                   </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </section>
-
-        <section className="lg:col-span-5 bg-white border border-slate-200 rounded-2xl overflow-hidden">
-          <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between gap-4">
-            <h2 className="font-display text-base font-semibold text-slate-900">
-              Who got it
-            </h2>
-            <button
-              type="button"
-              onClick={() => onNavigate('contacts')}
-              className="text-xs font-medium text-blue-700 hover:text-blue-800 whitespace-nowrap shrink-0"
-            >
-              View all
-            </button>
-          </div>
-          {report.people.length === 0 ? (
-            <p className="p-6 text-sm text-slate-500">
-              No one paid in this period.
-            </p>
-          ) : (
-            <ul className="divide-y divide-slate-100">
-              {report.people.map((p) => (
-                <li
-                  key={p.payeeName}
-                  className="px-5 py-3.5 flex items-center justify-between gap-4 hover:bg-slate-50 transition-colors"
-                >
-                  <div className="min-w-0">
-                    <p className="text-sm font-medium text-slate-900 truncate">{p.payeeName}</p>
-                    <p className="text-xs text-slate-500 truncate mt-0.5">
-                      {p.count} {p.count === 1 ? 'payment' : 'payments'} · {formatDisplayDate(p.lastDate)}
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-3 shrink-0">
-                    <span className="font-mono text-sm font-medium text-slate-900 tabular-nums">
-                      {formatINR(p.totalSent)}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        onOpenNewTransaction({
-                          payeeName: p.payeeName,
-                          payeeUpiId: p.payeeUpiId,
-                          category: p.category,
-                          contactId: p.contactId,
-                        })
-                      }
-                      className="px-2.5 py-1 text-xs font-medium text-blue-700 hover:text-blue-800 bg-blue-50 hover:bg-blue-100 rounded-lg transition-colors whitespace-nowrap shrink-0"
-                    >
-                      Add
-                    </button>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-      </div>
-
-      {/* Monthly budget bar */}
-      <section className="bg-white border border-slate-200 rounded-2xl px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="flex-1 min-w-0">
-          <div className="flex items-center justify-between gap-3">
-            <span className="text-sm font-medium text-slate-900">Monthly spending budget</span>
-            {!editingBudget ? (
-              <button
-                type="button"
-                onClick={() => {
-                  setBudgetDraft(String(monthlyBudget || ''));
-                  setEditingBudget(true);
-                }}
-                className="inline-flex items-center gap-1.5 text-xs font-medium text-blue-700 hover:text-blue-800 whitespace-nowrap shrink-0"
-              >
-                <Pencil className="w-3.5 h-3.5" />
-                {monthlyBudget > 0 ? 'Edit limit' : 'Set limit'}
-              </button>
-            ) : (
-              <div className="flex items-center gap-2">
-                <input
-                  type="number"
-                  inputMode="decimal"
-                  min="0"
-                  step="100"
-                  value={budgetDraft}
-                  onChange={(e) => setBudgetDraft(e.target.value)}
-                  placeholder="e.g. 40000"
-                  className="w-28 px-2.5 py-1 text-xs font-mono border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-600 tabular-nums"
-                />
-                <button
-                  type="button"
-                  onClick={handleSaveBudget}
-                  disabled={savingBudget}
-                  aria-label="Save budget"
-                  className="p-1.5 text-white bg-blue-700 hover:bg-blue-800 rounded-md"
-                >
-                  <Check className="w-3.5 h-3.5" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setEditingBudget(false)}
-                  aria-label="Cancel budget edit"
-                  className="p-1.5 text-slate-600 hover:bg-slate-100 rounded-md"
-                >
-                  <X className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            )}
-          </div>
-          {monthlyBudget > 0 ? (
-            <>
-              <div className="mt-2.5 h-2 w-full bg-slate-100 rounded-full overflow-hidden">
-                <div
-                  className={`h-full rounded-full transition-all duration-300 ${
-                    metrics.sentThisMonth > monthlyBudget ? 'bg-red-600' : 'bg-blue-700'
-                  }`}
-                  style={{ width: `${budgetPct}%` }}
-                />
-              </div>
-              <p className="mt-1.5 text-xs text-slate-500 tabular-nums">
-                {formatINR(metrics.sentThisMonth)} spent of {formatINR(monthlyBudget)} ({budgetPct}%)
-                {metrics.sentThisMonth > monthlyBudget
-                  ? ` · Over by ${formatINR(metrics.sentThisMonth - monthlyBudget)}`
-                  : ` · ${formatINR(monthlyBudget - metrics.sentThisMonth)} left`}
-              </p>
-            </>
-          ) : (
-            <p className="mt-1 text-xs text-slate-500">
-              Set a monthly limit to track spending pace.
-            </p>
-          )}
-        </div>
-      </section>
-
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 items-start">
-        <section className="lg:col-span-5 bg-white border border-slate-200 rounded-2xl overflow-hidden">
-          <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between gap-4">
-            <h2 className="font-display text-base font-semibold text-slate-900">
-              Recent activity
-            </h2>
-            <button
-              type="button"
-              onClick={() => onNavigate('transactions')}
-              className="text-xs font-medium text-blue-700 hover:text-blue-800 whitespace-nowrap shrink-0"
-            >
-              History
-            </button>
-          </div>
-          <ul className="divide-y divide-slate-100">
-            {recentActivity.map((tx) => (
-              <li
-                key={tx.id}
-                className="px-5 py-3.5 flex items-center justify-between gap-4 hover:bg-slate-50 transition-colors"
-              >
-                <div className="min-w-0">
-                  <p className="text-sm font-medium text-slate-900 truncate">{tx.title}</p>
-                  <p className="text-xs text-slate-500 truncate mt-0.5">
-                    {tx.title === tx.payeeName ? '' : `${tx.payeeName} · `}
-                    {tx.category} · {formatDisplayDate(tx.date)}
-                  </p>
-                </div>
-                <div className="text-right shrink-0">
-                  <p
-                    className={`font-mono text-sm font-medium tabular-nums ${
-                      tx.direction === 'received' ? 'text-emerald-700' : 'text-slate-900'
-                    }`}
-                  >
-                    {tx.direction === 'received' ? '+' : '-'}
-                    {formatINR(tx.amount)}
-                  </p>
-                  <p
-                    className={`text-xs mt-0.5 ${
-                      tx.status === 'pending' ? 'text-amber-700 font-medium' : 'text-slate-500'
-                    }`}
-                  >
-                    {tx.status === 'pending'
-                      ? tx.direction === 'sent'
-                        ? 'Pending to pay'
-                        : 'Pending to receive'
-                      : 'Completed'}
-                  </p>
                 </div>
               </li>
             ))}
           </ul>
         </section>
-
-        <section className="lg:col-span-7 bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 flex flex-col">
-          <div className="flex items-center justify-between gap-4 mb-5">
-            <div>
-              <h2 className="font-display text-base font-semibold text-slate-900">
-                Cashflow (last 6 months)
-              </h2>
-              <p className="text-xs text-slate-500 mt-0.5">
-                Money in and out each month
-              </p>
-            </div>
-            <div className="flex items-center gap-3 text-xs text-slate-600 shrink-0">
-              <span className="inline-flex items-center gap-1.5">
-                <span className="w-2.5 h-2.5 rounded-sm bg-blue-700" aria-hidden="true" />
-                Came in
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <span className="w-2.5 h-2.5 rounded-sm bg-slate-400" aria-hidden="true" />
-                Gone out
-              </span>
-            </div>
-          </div>
-
-          <div className="h-[240px] w-full mt-auto">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart
-                data={monthlySeries}
-                margin={{ top: 8, right: 8, left: -12, bottom: 0 }}
-                barGap={6}
-              >
-                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
-                <XAxis
-                  dataKey="label"
-                  axisLine={false}
-                  tickLine={false}
-                  tick={{ fill: '#64748b', fontSize: 12 }}
-                />
-                <YAxis
-                  axisLine={false}
-                  tickLine={false}
-                  tick={{ fill: '#64748b', fontSize: 11 }}
-                  tickFormatter={(v) => formatCompactINR(Number(v))}
-                />
-                <Tooltip
-                  cursor={{ fill: '#f1f5f9' }}
-                  formatter={(value) => formatINR(Number(value))}
-                  contentStyle={{
-                    borderRadius: '10px',
-                    border: '1px solid #e2e8f0',
-                    boxShadow: 'none',
-                    fontSize: '12px',
-                  }}
-                />
-                <Bar dataKey="received" name="Came in" fill="#1d4ed8" radius={[4, 4, 0, 0]} maxBarSize={28} />
-                <Bar dataKey="sent" name="Gone out" fill="#94a3b8" radius={[4, 4, 0, 0]} maxBarSize={28} />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-        </section>
-      </div>
+      )}
     </div>
   );
 }

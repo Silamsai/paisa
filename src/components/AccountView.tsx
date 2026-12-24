@@ -8,6 +8,7 @@ import {
   exportTransactionsCsv,
   formatINR,
 } from '../lib/upi';
+import { CashflowCard } from './CashflowCard';
 import { UPI_ID_REGEX } from '../lib/validation';
 import type { Transaction, UserProfile } from '../types/finance';
 
@@ -538,6 +539,8 @@ export function AccountView({
           </div>
         </div>
       </section>
+
+      <CashflowCard transactions={transactions} />
 
       {/* Reset / Clear Test Data */}
       <section className="bg-white border border-slate-200 rounded-xl p-6 space-y-4 print:hidden">

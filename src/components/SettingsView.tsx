@@ -1,11 +1,13 @@
-import type { ReactNode } from 'react';
-import { ChevronRight, LogOut, Monitor, Moon, Sun, UserCircle } from 'lucide-react';
+import { useState, type ReactNode } from 'react';
+import { ChevronRight, KeyRound, LogOut, Monitor, Moon, Sun, UserCircle } from 'lucide-react';
 import { PWAInstallButton } from './PWAInstallButton';
-import type { AppSettings } from '../lib/settings';
+import { HOME_BOXES, type AppSettings } from '../lib/settings';
 
 interface SettingsViewProps {
   settings: AppSettings;
   onChange: (change: Partial<AppSettings>) => void;
+  /** Lets the email jobs in api/ read this account's entries. */
+  emailKey: string;
   onOpenAccount: () => void;
   onSignOut: () => void;
 }
@@ -64,7 +66,24 @@ function SwitchRow({
   );
 }
 
-export function SettingsView({ settings, onChange, onOpenAccount, onSignOut }: SettingsViewProps) {
+export function SettingsView({
+  settings,
+  onChange,
+  emailKey,
+  onOpenAccount,
+  onSignOut,
+}: SettingsViewProps) {
+  const [copyResult, setCopyResult] = useState('');
+
+  const copyEmailKey = async () => {
+    try {
+      await navigator.clipboard.writeText(emailKey);
+      setCopyResult('Copied. Paste it into Vercel as PAISA_KEY.');
+    } catch {
+      setCopyResult("Couldn't copy. Allow clipboard access and try again.");
+    }
+  };
+
   return (
     <div className="max-w-xl space-y-6">
       <Section title="Appearance">
@@ -95,10 +114,30 @@ export function SettingsView({ settings, onChange, onOpenAccount, onSignOut }: S
       <Section title="Privacy">
         <SwitchRow
           label="Hide amounts on Home"
-          hint="Blurs your money when others can see your screen"
-          checked={settings.hideAmounts}
-          onToggle={() => onChange({ hideAmounts: !settings.hideAmounts })}
+          hint="Shows stars instead. On Home, the eye on each box hides just that one"
+          checked={settings.hiddenBoxes.length === HOME_BOXES.length}
+          onToggle={() =>
+            onChange({
+              hiddenBoxes: settings.hiddenBoxes.length === HOME_BOXES.length ? [] : [...HOME_BOXES],
+            })
+          }
         />
+      </Section>
+
+      <Section title="Reminder and monthly report emails">
+        <button
+          type="button"
+          onClick={copyEmailKey}
+          className="w-full px-4 py-3.5 flex items-center gap-3 text-left"
+        >
+          <KeyRound className="w-5 h-5 text-slate-500 shrink-0" />
+          <span className="flex-1 min-w-0">
+            <span className="block text-sm font-medium text-slate-900">Copy email key</span>
+            <span className="block mt-0.5 text-xs text-slate-500" role="status">
+              {copyResult || 'Needed once in Vercel. Keep it secret: it opens your Paisa data.'}
+            </span>
+          </span>
+        </button>
       </Section>
 
       <Section title="Account">

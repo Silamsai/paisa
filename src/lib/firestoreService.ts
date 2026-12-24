@@ -162,35 +162,35 @@ export async function deleteContact(uid: string, contactId: string): Promise<voi
   }
 }
 
+// The database accepts at most 500 writes at a time
+const IMPORT_BATCH = 400;
+
 export async function importContactsBatch(
   uid: string,
   items: ContactInput[],
 ): Promise<number> {
-  const validItems = items
-    .filter((item) => validateContactInput(item).valid)
-    .slice(0, 25);
-  if (validItems.length === 0) return 0;
+  const validItems = items.filter((item) => validateContactInput(item).valid);
 
   const path = `users/${uid}/contacts`;
-  const batch = writeBatch(db);
   const now = serverTimestamp();
 
-  for (const input of validItems) {
-    const contactId = generateDocId('cnt');
-    batch.set(doc(db, 'users', uid, 'contacts', contactId), {
-      ownerId: uid,
-      name: sanitizeText(input.name, FIELD_LIMITS.payeeNameMax),
-      upiId: sanitizeUpiId(input.upiId),
-      type: input.type,
-      category: sanitizeText(input.category, FIELD_LIMITS.categoryMax),
-      notes: sanitizeText(input.notes, FIELD_LIMITS.notesMax),
-      createdAt: now,
-      updatedAt: now,
-    });
-  }
-
   try {
-    await batch.commit();
+    for (let start = 0; start < validItems.length; start += IMPORT_BATCH) {
+      const batch = writeBatch(db);
+      for (const input of validItems.slice(start, start + IMPORT_BATCH)) {
+        batch.set(doc(db, 'users', uid, 'contacts', generateDocId('cnt')), {
+          ownerId: uid,
+          name: sanitizeText(input.name, FIELD_LIMITS.payeeNameMax),
+          upiId: sanitizeUpiId(input.upiId),
+          type: input.type,
+          category: sanitizeText(input.category, FIELD_LIMITS.categoryMax),
+          notes: sanitizeText(input.notes, FIELD_LIMITS.notesMax),
+          createdAt: now,
+          updatedAt: now,
+        });
+      }
+      await batch.commit();
+    }
     return validItems.length;
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, path);

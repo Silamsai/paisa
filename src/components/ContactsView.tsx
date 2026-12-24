@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useContext, useMemo, useRef, useState } from 'react';
 import {
   Contact as ContactIcon,
   Pencil,
@@ -8,6 +8,9 @@ import {
   Upload,
   X,
 } from 'lucide-react';
+import { PersonAvatar } from './PersonAvatar';
+import { canPickContacts, parseVcf, pickPhoneContacts, type ImportedPerson } from '../lib/contactImport';
+import { ContactPhotosContext, personKey, shrinkPhoto, type ContactPhotos } from '../lib/contactPhotos';
 import { formatDisplayDate, formatINR } from '../lib/upi';
 import {
   CATEGORIES,
@@ -25,6 +28,7 @@ interface ContactsViewProps {
   onUpdateContact: (id: string, input: ContactInput) => Promise<void>;
   onDeleteContact: (id: string) => Promise<void>;
   onImportContacts: (items: ContactInput[]) => Promise<number>;
+  onSavePhotos: (changes: ContactPhotos) => void;
   onOpenNew: (defaults?: Partial<Transaction>) => void;
 }
 
@@ -36,43 +40,12 @@ const EMPTY_FORM: ContactInput = {
   notes: '',
 };
 
-interface ContactPickerNavigator {
-  contacts?: {
-    select: (
-      properties: Array<'name' | 'tel'>,
-      options?: { multiple?: boolean },
-    ) => Promise<Array<{ name?: string[]; tel?: string[] }>>;
-  };
-}
-
 function cleanPhoneNumber(raw: string): string {
   const digits = raw.replace(/\D/g, '');
   if (digits.length === 12 && digits.startsWith('91')) {
     return digits.slice(2);
   }
   return digits.slice(-10);
-}
-
-function parseVcfContacts(vcfText: string): ContactInput[] {
-  const cards = vcfText.split(/BEGIN:VCARD/i).slice(1);
-  const results: ContactInput[] = [];
-  for (const card of cards) {
-    const fnMatch = card.match(/^FN[^:]*:(.+)$/im);
-    const telMatch = card.match(/^TEL[^:]*:(.+)$/im);
-    const name = fnMatch?.[1]?.trim().slice(0, 80) || '';
-    const phone = telMatch?.[1]?.trim() || '';
-    if (!name) continue;
-    const digits = cleanPhoneNumber(phone);
-    results.push({
-      name,
-      upiId: '',
-      type: 'person',
-      category: 'Family & Friends',
-      notes: digits.length === 10 ? `Phone: +91 ${digits}` : phone ? `Phone: ${phone}` : '',
-    });
-    if (results.length >= 25) break;
-  }
-  return results;
 }
 
 function extractPhoneFromNotes(notes: string): string {
@@ -88,9 +61,12 @@ export function ContactsView({
   onUpdateContact,
   onDeleteContact,
   onImportContacts,
+  onSavePhotos,
   onOpenNew,
 }: ContactsViewProps) {
   const vcfInputRef = useRef<HTMLInputElement | null>(null);
+  const photoInputRef = useRef<HTMLInputElement | null>(null);
+  const photos = useContext(ContactPhotosContext);
 
   const [search, setSearch] = useState('');
   const [typeFilter, setTypeFilter] = useState<'all' | ContactType>('all');
@@ -98,14 +74,13 @@ export function ContactsView({
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState<ContactInput>(EMPTY_FORM);
   const [phoneInput, setPhoneInput] = useState('');
+  const [photo, setPhoto] = useState('');
   const [formError, setFormError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [importNotice, setImportNotice] = useState<string | null>(null);
   const [importing, setImporting] = useState(false);
 
-  const supportsContactPicker =
-    typeof navigator !== 'undefined' &&
-    Boolean((navigator as ContactPickerNavigator).contacts?.select);
+  const supportsContactPicker = canPickContacts();
 
   const statsByContact = useMemo(() => {
     const map = new Map<
@@ -149,48 +124,57 @@ export function ContactsView({
       .sort((a, b) => a.name.localeCompare(b.name));
   }, [contacts, search, typeFilter]);
 
-  const handlePhoneContactsImport = async () => {
-    setImportNotice(null);
-    const picker = (navigator as ContactPickerNavigator).contacts;
-    if (!picker?.select) {
-      setImportNotice(
-        'Your browser does not support direct phone contact picking (Android Chrome supports it). Use "Import .vcf" to load exported phone contacts or add a number manually.',
-      );
-      return;
+  /** Saves new people, and adds photos to the ones already here. */
+  const importPeople = async (people: ImportedPerson[]) => {
+    const known = new Set(contacts.map((c) => personKey(c.name)));
+    const newItems: ContactInput[] = [];
+    const newPhotos: ContactPhotos = {};
+    for (const person of people) {
+      const name = person.name.trim().slice(0, 80);
+      const key = personKey(name);
+      if (!key) continue;
+      if (person.photo && !newPhotos[key]) {
+        try {
+          newPhotos[key] =
+            typeof person.photo === 'string' ? person.photo : await shrinkPhoto(person.photo);
+        } catch {
+          // A picture this browser can't read: the person is still imported
+        }
+      }
+      if (known.has(key)) continue;
+      known.add(key);
+      const digits = cleanPhoneNumber(person.phone);
+      newItems.push({
+        ...EMPTY_FORM,
+        name,
+        notes: digits.length === 10 ? `Phone: +91 ${digits}` : person.phone ? `Phone: ${person.phone}` : '',
+      });
     }
 
+    const photoCount = Object.keys(newPhotos).length;
+    if (newItems.length === 0 && photoCount === 0) {
+      setImportNotice('Nothing new to add. These people are already in Paisa.');
+      return;
+    }
+    const added = newItems.length > 0 ? await onImportContacts(newItems) : 0;
+    let photoText = `${photoCount} ${photoCount === 1 ? 'photo' : 'photos'} found.`;
+    try {
+      onSavePhotos(newPhotos);
+    } catch {
+      photoText = "This device is out of space, so the photos weren't saved.";
+    }
+    setImportNotice(`${added} new ${added === 1 ? 'person' : 'people'} added. ${photoText}`);
+  };
+
+  const runImport = async (getPeople: () => Promise<ImportedPerson[]>, failure: string) => {
+    setImportNotice(null);
     setImporting(true);
     try {
-      const selected = await picker.select(['name', 'tel'], { multiple: true });
-      if (!selected || selected.length === 0) return;
-
-      const existingNames = new Set(contacts.map((c) => c.name.toLowerCase()));
-      const newItems: ContactInput[] = [];
-      for (const entry of selected) {
-        const name = (entry.name?.[0] || '').trim().slice(0, 80);
-        const rawPhone = (entry.tel?.[0] || '').trim();
-        if (!name || existingNames.has(name.toLowerCase())) continue;
-        const tenDigit = cleanPhoneNumber(rawPhone);
-        newItems.push({
-          name,
-          upiId: '',
-          type: 'person',
-          category: 'Family & Friends',
-          notes: tenDigit.length === 10 ? `Phone: +91 ${tenDigit}` : rawPhone ? `Phone: ${rawPhone}` : '',
-        });
-        existingNames.add(name.toLowerCase());
-      }
-
-      if (newItems.length === 0) {
-        setImportNotice('Selected contacts are already saved in Paisa.');
-        return;
-      }
-
-      const added = await onImportContacts(newItems);
-      setImportNotice(`Imported ${added} ${added === 1 ? 'contact' : 'contacts'} from your phone.`);
+      const people = await getPeople();
+      if (people.length > 0) await importPeople(people);
     } catch (err) {
-      if (err instanceof Error && err.name === 'AbortError') return;
-      setImportNotice('Could not open phone contacts. You can upload a .vcf file instead.');
+      console.error('Contact import failed:', err);
+      setImportNotice(failure);
     } finally {
       setImporting(false);
     }
@@ -200,32 +184,30 @@ export function ContactsView({
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
-    setImportNotice(null);
+    void runImport(async () => {
+      const people = parseVcf(await file.text());
+      if (people.length === 0) setImportNotice('No contacts found in that file.');
+      return people;
+    }, "Couldn't import that file. Please try again.");
+  };
 
-    const reader = new FileReader();
-    reader.onload = async () => {
-      const parsed = parseVcfContacts(String(reader.result || ''));
-      const existingNames = new Set(contacts.map((c) => c.name.toLowerCase()));
-      const unique = parsed.filter((item) => !existingNames.has(item.name.toLowerCase()));
-      if (unique.length === 0) {
-        setImportNotice('No new contacts found in that .vcf file.');
-        return;
-      }
-      setImporting(true);
-      try {
-        const added = await onImportContacts(unique);
-        setImportNotice(`Imported ${added} ${added === 1 ? 'contact' : 'contacts'} (up to 25 per import).`);
-      } finally {
-        setImporting(false);
-      }
-    };
-    reader.readAsText(file);
+  const handlePhotoFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setFormError(null);
+    try {
+      setPhoto(await shrinkPhoto(file));
+    } catch {
+      setFormError("Couldn't open that photo. Try another one.");
+    }
   };
 
   const openAdd = () => {
     setEditingId(null);
     setForm(EMPTY_FORM);
     setPhoneInput('');
+    setPhoto('');
     setFormError(null);
     setShowForm(true);
   };
@@ -240,6 +222,7 @@ export function ContactsView({
       notes: contact.notes,
     });
     setPhoneInput(extractPhoneFromNotes(contact.notes));
+    setPhoto(photos[personKey(contact.name)] ?? '');
     setFormError(null);
     setShowForm(true);
   };
@@ -259,6 +242,15 @@ export function ContactsView({
         await onUpdateContact(editingId, payload);
       } else {
         await onCreateContact(payload);
+      }
+      const oldName = contacts.find((c) => c.id === editingId)?.name;
+      try {
+        onSavePhotos({
+          ...(oldName ? { [personKey(oldName)]: '' } : {}),
+          ...(photo || oldName ? { [personKey(form.name)]: photo } : {}),
+        });
+      } catch {
+        setImportNotice("This device is out of space, so the photo wasn't saved.");
       }
       setShowForm(false);
       setEditingId(null);
@@ -283,22 +275,26 @@ export function ContactsView({
           <p className="font-display text-sm font-semibold text-slate-900">
             Import phone contacts
           </p>
-          <p className="hidden sm:block mt-0.5 text-xs text-slate-500 leading-relaxed">
+          <p className="mt-0.5 text-xs text-slate-500 leading-relaxed">
             {supportsContactPicker
-              ? 'Select friends or family from your phone contact book to save them in Paisa.'
-              : 'Direct contact picking works in Android Chrome. On iPhone or desktop, upload a .vcf file exported from Contacts.'}
+              ? 'Pick people from your phone. Their photos come too, if your phone has them.'
+              : "This browser can't open your contacts. In your phone's Contacts app, export them as a .vcf file and choose it here, or open Paisa in Chrome on Android."}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2 shrink-0">
-          <button
-            type="button"
-            onClick={handlePhoneContactsImport}
-            disabled={importing}
-            className="inline-flex items-center gap-2 px-4 py-2 text-xs font-medium text-white bg-blue-700 hover:bg-blue-800 disabled:opacity-60 rounded-lg transition-colors whitespace-nowrap shrink-0"
-          >
-            <ContactIcon className="w-3.5 h-3.5" />
-            {importing ? 'Importing...' : 'Continue with Contacts'}
-          </button>
+          {supportsContactPicker && (
+            <button
+              type="button"
+              onClick={() =>
+                runImport(pickPhoneContacts, "Couldn't open your contacts. You can import a .vcf file instead.")
+              }
+              disabled={importing}
+              className="inline-flex items-center gap-2 px-4 py-2 text-xs font-medium text-white bg-blue-700 hover:bg-blue-800 disabled:opacity-60 rounded-lg transition-colors whitespace-nowrap shrink-0"
+            >
+              <ContactIcon className="w-3.5 h-3.5" />
+              {importing ? 'Importing...' : 'Choose from phone'}
+            </button>
+          )}
           <button
             type="button"
             onClick={() => vcfInputRef.current?.click()}
@@ -306,12 +302,12 @@ export function ContactsView({
             className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-700 border border-slate-200 hover:bg-slate-50 rounded-lg transition-colors whitespace-nowrap shrink-0"
           >
             <Upload className="w-3.5 h-3.5" />
-            Import .vcf
+            {importing && !supportsContactPicker ? 'Importing...' : 'Import .vcf file'}
           </button>
           <input
             ref={vcfInputRef}
             type="file"
-            accept=".vcf,text/vcard"
+            accept=".vcf,text/vcard,text/x-vcard"
             onChange={handleVcfFile}
             className="hidden"
           />
@@ -385,6 +381,34 @@ export function ContactsView({
             >
               <X className="w-4 h-4" />
             </button>
+          </div>
+
+          <div className="flex items-center gap-3">
+            <PersonAvatar name={form.name} photo={photo} />
+            <button
+              type="button"
+              onClick={() => photoInputRef.current?.click()}
+              className="px-3 py-2 text-xs font-medium text-blue-700 bg-blue-50 rounded-lg"
+            >
+              {photo ? 'Change photo' : 'Add photo'}
+            </button>
+            {photo && (
+              <button
+                type="button"
+                onClick={() => setPhoto('')}
+                className="px-3 py-2 text-xs font-medium text-slate-600"
+              >
+                Remove
+              </button>
+            )}
+            <input
+              ref={photoInputRef}
+              type="file"
+              accept="image/*"
+              aria-label="Photo"
+              onChange={handlePhotoFile}
+              className="hidden"
+            />
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -563,8 +587,10 @@ export function ContactsView({
                   key={contact.id}
                   className="p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4 hover:bg-slate-50/70 transition-colors"
                 >
-                  <div className="min-w-0 flex-1">
-                    <p className="text-sm font-semibold text-slate-900">{contact.name}</p>
+                  <div className="min-w-0 flex-1 flex items-center gap-3">
+                    <PersonAvatar name={contact.name} />
+                    <div className="min-w-0">
+                    <p className="text-sm font-semibold text-slate-900 break-words">{contact.name}</p>
                     <p className="text-xs text-slate-500 mt-0.5">
                       {CONTACT_TYPE_LABELS[contact.type]} · {contact.category}
                       {contact.upiId ? ` · ${contact.upiId}` : savedPhone ? ` · +91 ${savedPhone}` : ''}
@@ -572,6 +598,7 @@ export function ContactsView({
                     {contact.notes && !contact.notes.startsWith('Phone:') && (
                       <p className="text-xs text-slate-600 mt-1">{contact.notes}</p>
                     )}
+                    </div>
                   </div>
 
                   <div className="flex flex-wrap items-center justify-between sm:justify-start gap-x-6 gap-y-3 shrink-0">

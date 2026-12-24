@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { ChevronDown, X } from 'lucide-react';
-import { todayIso } from '../lib/upi';
+import { offsetDaysIso, todayIso } from '../lib/upi';
 import {
   CATEGORIES,
   PAYMENT_METHOD_LABELS,
@@ -11,6 +11,13 @@ import {
   type TransactionStatus,
 } from '../types/finance';
 import type { TransactionInput } from '../lib/firestoreService';
+
+const INCOME_CATEGORIES = ['Salary & Income', 'Freelance', 'Repayment', 'Family & Friends', 'Other'];
+const SPENDING_CATEGORIES = CATEGORIES.filter((c) => c !== 'Salary & Income' && c !== 'Freelance');
+
+function categoriesFor(direction: TransactionDirection): string[] {
+  return [...(direction === 'received' ? INCOME_CATEGORIES : SPENDING_CATEGORIES)];
+}
 
 interface TransactionModalProps {
   open: boolean;
@@ -74,13 +81,16 @@ export function TransactionModal({
     setPaymentMethod(initial?.paymentMethod || 'upi');
     setUpiRef(initial?.upiRef || '');
     setDate(mode === 'settle' ? todayIso() : initial?.date || todayIso());
-    setDueDate(initial?.dueDate || '');
+    setDueDate(initial?.dueDate || (mode === 'create' && initial?.status === 'pending' ? offsetDaysIso(1) : ''));
     setNotes(initial?.notes || '');
-    setShowMore(mode === 'edit' || initial?.status === 'pending');
+    setShowMore(mode === 'edit' && initial?.status !== 'pending');
     setError(null);
   }, [open, mode, initial]);
 
   if (!open) return null;
+
+  // A pending entry is a reminder for its due date
+  const isReminder = status === 'pending';
 
   const names = Array.from(
     new Map(
@@ -111,8 +121,8 @@ export function TransactionModal({
 
   const handleDirectionChange = (next: TransactionDirection) => {
     setDirection(next);
-    if (next === 'received' && category === 'Food & Dining') setCategory('Salary & Income');
-    if (next === 'sent' && category === 'Salary & Income') setCategory('Food & Dining');
+    const options = categoriesFor(next);
+    if (!options.includes(category)) setCategory(options[0]);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -173,14 +183,24 @@ export function TransactionModal({
     }
   };
 
+  // Older entries may hold a category that isn't offered for this direction
+  const categoryOptions = categoriesFor(direction);
+  if (category && !categoryOptions.includes(category)) categoryOptions.push(category);
+
   const heading =
     mode === 'settle'
       ? initial?.direction === 'received'
-        ? 'Mark as received'
-        : 'Mark as paid'
+        ? 'Money received'
+        : 'Money sent'
       : mode === 'edit'
-        ? 'Edit entry'
-        : 'Add entry';
+        ? isReminder
+          ? 'Edit reminder'
+          : 'Edit entry'
+        : isReminder
+          ? 'New reminder'
+          : direction === 'received'
+          ? 'Add money in'
+          : 'Add money out';
 
   return (
     <div
@@ -216,7 +236,7 @@ export function TransactionModal({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-medium text-slate-700 mb-1">
-                    Settled date
+                    Date
                   </label>
                   <input
                     type="date"
@@ -269,17 +289,26 @@ export function TransactionModal({
           ) : (
             <>
               <div className="grid grid-cols-2 p-1 bg-slate-100 rounded-lg">
-                {(['sent', 'received'] as const).map((d) => (
+                {(['received', 'sent'] as const).map((d) => (
                   <button
                     key={d}
                     type="button"
                     aria-pressed={direction === d}
                     onClick={() => handleDirectionChange(d)}
-                    className={`px-3 py-2 text-sm font-medium rounded-md transition-colors whitespace-nowrap ${
-                      direction === d ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'
-                    }`}
+                    className="px-3 py-2 text-sm font-semibold rounded-md transition-colors whitespace-nowrap text-slate-600"
+                    style={
+                      direction === d
+                        ? { background: d === 'sent' ? '#dc2626' : '#0f766e', color: '#ffffff' }
+                        : undefined
+                    }
                   >
-                    {d === 'sent' ? 'Gone out' : 'Came in'}
+                    {isReminder
+                      ? d === 'sent'
+                        ? 'To send'
+                        : 'Coming to me'
+                      : d === 'sent'
+                        ? 'Money out'
+                        : 'Money in'}
                   </button>
                 ))}
               </div>
@@ -305,7 +334,13 @@ export function TransactionModal({
 
               <div>
                 <label htmlFor="tx-name" className="block text-xs font-medium text-slate-700 mb-1">
-                  {direction === 'sent' ? 'Paid to' : 'Came from'}
+                  {isReminder
+                    ? direction === 'sent'
+                      ? 'Send to'
+                      : 'Coming from'
+                    : direction === 'sent'
+                      ? 'Paid to'
+                      : 'Came from'}
                 </label>
                 <input
                   id="tx-name"
@@ -334,7 +369,7 @@ export function TransactionModal({
                     onChange={(e) => setCategory(e.target.value)}
                     className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-blue-600"
                   >
-                    {CATEGORIES.map((cat) => (
+                    {categoryOptions.map((cat) => (
                       <option key={cat} value={cat}>
                         {cat}
                       </option>
@@ -343,17 +378,30 @@ export function TransactionModal({
                 </div>
                 <div className="min-w-0">
                   <label htmlFor="tx-date" className="block text-xs font-medium text-slate-700 mb-1">
-                    Date
+                    {isReminder ? 'Remind me on' : 'Date'}
                   </label>
                   <input
                     id="tx-date"
                     type="date"
-                    required
-                    value={date}
-                    onChange={(e) => setDate(e.target.value)}
+                    required={!isReminder || mode === 'create'}
+                    value={isReminder ? dueDate : date}
+                    onChange={(e) => (isReminder ? setDueDate : setDate)(e.target.value)}
                     className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600"
                   />
                 </div>
+              </div>
+
+              <div>
+                <label htmlFor="tx-notes" className="block text-xs font-medium text-slate-700 mb-1">Note (optional)</label>
+                <input
+                  id="tx-notes"
+                  type="text"
+                  maxLength={400}
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
+                  placeholder="Type anything to remember"
+                  className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600"
+                />
               </div>
 
               <button
@@ -374,14 +422,17 @@ export function TransactionModal({
                         key={s}
                         type="button"
                         disabled={mode === 'edit'}
-                        onClick={() => setStatus(s)}
+                        onClick={() => {
+                          setStatus(s);
+                          if (s === 'pending' && !dueDate) setDueDate(offsetDaysIso(1));
+                        }}
                         className={`flex-1 px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap disabled:opacity-60 ${
                           status === s
                             ? 'bg-white text-slate-900 shadow-xs'
                             : 'text-slate-600 hover:text-slate-900'
                         }`}
                       >
-                        {s === 'completed' ? 'Done' : 'Pending'}
+                        {s === 'completed' ? 'Already done' : 'Remind me later'}
                       </button>
                     ))}
                   </div>
@@ -413,19 +464,7 @@ export function TransactionModal({
                         ))}
                       </select>
                     </div>
-                    {status === 'pending' ? (
-                      <div>
-                        <label className="block text-xs font-medium text-slate-700 mb-1">
-                          Due date (optional)
-                        </label>
-                        <input
-                          type="date"
-                          value={dueDate}
-                          onChange={(e) => setDueDate(e.target.value)}
-                          className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600"
-                        />
-                      </div>
-                    ) : (
+                    {!isReminder && (
                       <div>
                         <label className="block text-xs font-medium text-slate-700 mb-1">
                           UPI Ref / UTR (optional)
@@ -459,17 +498,6 @@ export function TransactionModal({
                     />
                   </div>
 
-                  <div>
-                    <label className="block text-xs font-medium text-slate-700 mb-1">Notes</label>
-                    <input
-                      type="text"
-                      maxLength={400}
-                      value={notes}
-                      onChange={(e) => setNotes(e.target.value)}
-                      placeholder="Optional details"
-                      className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600"
-                    />
-                  </div>
                 </>
               )}
             </>
@@ -497,10 +525,12 @@ export function TransactionModal({
               {saving
                 ? 'Saving...'
                 : mode === 'settle'
-                  ? 'Confirm Settled'
+                  ? 'Save'
                   : mode === 'edit'
                     ? 'Save Changes'
-                    : 'Save Entry'}
+                    : isReminder
+                      ? 'Save Reminder'
+                      : 'Save Entry'}
             </button>
           </div>
         </form>
