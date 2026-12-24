@@ -249,13 +249,29 @@ export function buildUpiLinks(params: UpiLinkParams) {
   };
 }
 
+export const UPI_APPS = [
+  { name: 'GPay', link: 'gpay', scheme: 'tez', androidPackage: 'com.google.android.apps.nbu.paisa.user' },
+  { name: 'PhonePe', link: 'phonepe', scheme: 'phonepe', androidPackage: 'com.phonepe.app' },
+  { name: 'Paytm', link: 'paytm', scheme: 'paytmmp', androidPackage: 'net.one97.paytm' },
+] as const;
+
+/**
+ * Opens a UPI app without payment details. UPI apps often decline payments to
+ * personal IDs that are started by a website, so the user pastes the ID instead.
+ */
+export function buildOpenAppLink(app: (typeof UPI_APPS)[number], isAndroid: boolean): string {
+  return isAndroid
+    ? `intent://#Intent;scheme=${app.scheme};package=${app.androidPackage};end`
+    : `${app.scheme}://`;
+}
+
 export interface ParsedUpiQr {
   /** Preserves original case from the scanned QR (important for merchant VPAs & signatures). */
   payeeUpiId: string;
   payeeName: string;
   amount: string;
   note: string;
-  /** True when the QR carried merchant/NPCI parameters like mc, mode, orgid, mid, or sign. */
+  /** True only for shop QRs (real merchant category code or merchant ID). */
   isMerchantQr: boolean;
   /** Preserved NPCI extra fields from the original QR. */
   extraParams: Record<string, string>;
@@ -300,15 +316,13 @@ export function parseUpiQrPayload(raw: string): ParsedUpiQr | null {
       if (paramMap[key]) extraParams[key] = paramMap[key];
     }
 
+    // Personal QRs also carry mode/orgid/sign and mc=0000, so only a real
+    // merchant category code or merchant ID marks a shop QR.
     const isMerchantQr = Boolean(
-      extraParams.mc ||
+      (extraParams.mc && !/^0*$/.test(extraParams.mc)) ||
         extraParams.mid ||
         extraParams.msid ||
-        extraParams.mtid ||
-        extraParams.tid ||
-        extraParams.orgid ||
-        extraParams.sign ||
-        extraParams.mode,
+        extraParams.mtid,
     );
 
     return {

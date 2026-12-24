@@ -34,11 +34,13 @@ export function UpiReturnModal({
   const [utr, setUtr] = useState('');
   const [busy, setBusy] = useState<'confirm' | 'retry' | 'cancel' | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
 
   useEffect(() => {
     setUtr('');
     setError(null);
     setBusy(null);
+    setCopied(false);
   }, [attempt?.transactionId]);
 
   if (!attempt) return null;
@@ -76,6 +78,15 @@ export function UpiReturnModal({
       setError(err instanceof Error ? err.message : 'Could not remove pending entry.');
     } finally {
       setBusy(null);
+    }
+  };
+
+  const handleCopyId = async () => {
+    try {
+      await navigator.clipboard.writeText(attempt.payeeUpiId);
+      setCopied(true);
+    } catch {
+      setError('Could not copy the UPI ID.');
     }
   };
 
@@ -117,6 +128,15 @@ export function UpiReturnModal({
                 {formatINR(attempt.amount, true)}
               </p>
             </div>
+            {attempt.payeeUpiId && (
+              <button
+                type="button"
+                onClick={handleCopyId}
+                className="mt-1 text-xs font-medium text-blue-700"
+              >
+                {copied ? 'UPI ID copied' : 'Copy UPI ID again'}
+              </button>
+            )}
           </div>
 
           <div>

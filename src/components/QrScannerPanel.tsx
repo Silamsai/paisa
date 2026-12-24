@@ -7,6 +7,15 @@ interface QrScannerPanelProps {
   onScanned: (data: ParsedUpiQr) => void;
 }
 
+async function readCameraPermission(): Promise<PermissionState> {
+  try {
+    const status = await navigator.permissions.query({ name: 'camera' as PermissionName });
+    return status.state;
+  } catch {
+    return 'prompt'; // Some browsers can't report camera permission
+  }
+}
+
 export function QrScannerPanel({ onScanned }: QrScannerPanelProps) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -19,6 +28,7 @@ export function QrScannerPanel({ onScanned }: QrScannerPanelProps) {
   const [scanning, setScanning] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [manualRaw, setManualRaw] = useState('');
+  const [camera, setCamera] = useState<'checking' | 'ask' | 'blocked' | 'allowed'>('checking');
 
   const stopCamera = useCallback(() => {
     if (rafRef.current !== null) {
@@ -82,6 +92,7 @@ export function QrScannerPanel({ onScanned }: QrScannerPanelProps) {
       }
 
       streamRef.current = stream;
+      setCamera('allowed');
       setScanning(true);
 
       const video = videoRef.current;
@@ -117,17 +128,28 @@ export function QrScannerPanel({ onScanned }: QrScannerPanelProps) {
       rafRef.current = requestAnimationFrame(tick);
     } catch (err) {
       stopCamera();
-      const msg =
-        err instanceof DOMException && err.name === 'NotAllowedError'
-          ? 'Camera permission was denied. Allow camera access or upload a QR photo.'
-          : 'Could not start the camera. Try uploading a screenshot or photo of the QR code.';
+      const msg = 'Could not start the camera. Try uploading a screenshot or photo of the QR code.';
+      if (err instanceof DOMException && err.name === 'NotAllowedError') {
+        // Closing the prompt also lands here, so ask the browser if it is really blocked
+        const state = await readCameraPermission();
+        if (mountedRef.current) setCamera(state === 'denied' ? 'blocked' : 'ask');
+        return;
+      }
       setError(msg);
     }
   };
 
-  // Tapping Scan should go straight to the camera
+  // Start at once if the camera is already allowed; otherwise explain before the browser asks
   useEffect(() => {
-    void startCamera();
+    void readCameraPermission().then((state) => {
+      if (!mountedRef.current) return;
+      if (state === 'granted') {
+        setCamera('allowed');
+        void startCamera();
+      } else {
+        setCamera(state === 'denied' ? 'blocked' : 'ask');
+      }
+    });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -199,19 +221,45 @@ export function QrScannerPanel({ onScanned }: QrScannerPanelProps) {
             <div className="w-48 h-48 sm:w-56 sm:h-56 rounded-2xl border-2 border-blue-400 bg-transparent shadow-[0_0_0_9999px_rgba(15,23,42,0.45)]" />
           </div>
         ) : (
-          <div className="px-6 text-center text-white/90">
-            <ScanLine className="w-10 h-10 text-blue-400 mx-auto mb-3" />
-            <p className="text-sm font-medium">Ready to scan</p>
-            <p className="mt-1 text-xs text-slate-300">
-              Start your camera or upload a QR image from your phone
-            </p>
+          <div className="px-6 text-center text-white">
+            <span className="w-16 h-16 mx-auto mb-4 rounded-2xl bg-blue-700 flex items-center justify-center">
+              {camera === 'blocked' ? <CameraOff className="w-7 h-7" /> : <ScanLine className="w-7 h-7" />}
+            </span>
+            {camera === 'ask' && (
+              <>
+                <p className="font-display text-base font-semibold">Allow camera to scan</p>
+                <p className="mt-1.5 text-xs text-slate-300 leading-relaxed">
+                  Used only to read QR codes. No photo or video is saved. Choose
+                  &ldquo;Allow while visiting the site&rdquo; so you aren&rsquo;t asked every time.
+                </p>
+                <button
+                  type="button"
+                  onClick={startCamera}
+                  className="mt-4 px-6 py-2.5 text-sm font-semibold text-slate-900 bg-white rounded-xl"
+                >
+                  Continue
+                </button>
+              </>
+            )}
+            {camera === 'blocked' && (
+              <>
+                <p className="font-display text-base font-semibold">Camera is blocked</p>
+                <p className="mt-1.5 text-xs text-slate-300 leading-relaxed">
+                  Tap the icon beside the web address, open Permissions, allow Camera, then reload.
+                  You can also upload a QR photo below.
+                </p>
+              </>
+            )}
+            {(camera === 'checking' || camera === 'allowed') && (
+              <p className="text-sm font-medium">{camera === 'checking' ? 'Starting camera...' : 'Ready to scan'}</p>
+            )}
           </div>
         )}
       </div>
 
       {/* Action buttons */}
-      <div className="grid grid-cols-2 sm:flex items-center gap-3">
-        {!scanning ? (
+      <div className={`${scanning || camera === 'allowed' ? 'grid-cols-2' : 'grid-cols-1'} grid sm:flex items-center gap-3`}>
+        {!scanning && camera !== 'allowed' ? null : !scanning ? (
           <button
             type="button"
             onClick={startCamera}
