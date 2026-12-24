@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Download, Smartphone, X } from 'lucide-react';
+import { useBackToClose } from '../lib/pages';
 import { usePWAInstall } from '../hooks/usePWAInstall';
 
 interface PWAInstallButtonProps {
@@ -9,6 +10,7 @@ interface PWAInstallButtonProps {
 export function PWAInstallButton({ compact = false }: PWAInstallButtonProps) {
   const { isInstallable, isInstalled, isIOS, install } = usePWAInstall();
   const [showGuide, setShowGuide] = useState(false);
+  useBackToClose(() => setShowGuide(false), showGuide);
 
   if (isInstalled) {
     return null;
@@ -30,7 +32,7 @@ export function PWAInstallButton({ compact = false }: PWAInstallButtonProps) {
         className={
           compact
             ? 'w-full inline-flex items-center justify-center gap-2 px-3 py-2 text-xs font-medium text-brand bg-brand-soft hover:bg-brand-soft-hover rounded-lg transition-colors whitespace-nowrap shrink-0'
-            : 'inline-flex items-center gap-2 px-4 py-2 text-xs font-medium text-brand bg-brand-soft hover:bg-brand-soft-hover rounded-lg transition-colors whitespace-nowrap shrink-0'
+            : 'inline-flex items-center justify-center gap-2 px-4 py-2 text-xs font-medium text-brand bg-brand-soft hover:bg-brand-soft-hover rounded-lg transition-colors whitespace-nowrap shrink-0'
         }
       >
         {isInstallable ? <Download className="w-3.5 h-3.5" /> : <Smartphone className="w-3.5 h-3.5" />}

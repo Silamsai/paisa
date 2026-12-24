@@ -9,7 +9,7 @@ export interface AlertPhone {
   endpoint: string;
 }
 
-const PHONE_CATEGORY = 'Phone alerts';
+export const PHONE_CATEGORY = 'Phone alerts';
 // The address of this phone, kept while notifications are on here
 const ENDPOINT_KEY = 'paisa_alerts';
 

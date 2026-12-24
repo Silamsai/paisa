@@ -2,7 +2,8 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import fs from 'fs';
 import path from 'path';
-import { defineConfig } from 'vite';
+import { pathToFileURL } from 'url';
+import { defineConfig, loadEnv, type Connect, type Plugin } from 'vite';
 import { VitePWA, type ManifestOptions } from 'vite-plugin-pwa';
 
 const MANIFEST: Partial<ManifestOptions> = {
@@ -41,11 +42,57 @@ const MANIFEST: Partial<ManifestOptions> = {
 // Same app, but the phone's opening screen is light. index.html and settings.ts pick one.
 const LIGHT_MANIFEST = { ...MANIFEST, theme_color: '#000000', background_color: '#ffffff' };
 
+/** Runs the files in api/ on `npm run dev`, as Vercel does, with the keys from .env.local. */
+function localApi(): Plugin {
+  return {
+    name: 'local-api',
+    apply: 'serve',
+    configureServer(server) {
+      const env = loadEnv('development', __dirname, '');
+      for (const key of ['GROQ_API_KEY', 'PAISA_KEY', 'GMAIL_USER', 'GMAIL_APP_PASSWORD', 'CRON_SECRET']) {
+        if (env[key]) process.env[key] ??= env[key];
+      }
+      const handle: Connect.NextHandleFunction = async (req, res, next) => {
+        const name = (req.url ?? '').slice(1).split('?')[0];
+        const file = path.resolve(__dirname, 'api', `${name}.js`);
+        // Files starting with _ are shared code, not addresses
+        if (!/^[a-z][a-z-]*$/.test(name) || !fs.existsSync(file)) return next();
+        try {
+          const chunks: Buffer[] = [];
+          for await (const chunk of req) chunks.push(chunk);
+          const text = Buffer.concat(chunks).toString('utf8');
+          const reply = Object.assign(res, {
+            status(code: number) {
+              res.statusCode = code;
+              return reply;
+            },
+            json(data: unknown) {
+              res.setHeader('Content-Type', 'application/json');
+              res.end(JSON.stringify(data));
+              return reply;
+            },
+            send(data: string | Buffer) {
+              res.end(data);
+              return reply;
+            },
+          });
+          const { default: handler } = await import(pathToFileURL(file).href);
+          await handler(Object.assign(req, { body: text ? JSON.parse(text) : undefined }), reply);
+        } catch (error) {
+          next(error);
+        }
+      };
+      server.middlewares.use('/api', handle);
+    },
+  };
+}
+
 export default defineConfig(() => {
   return {
     plugins: [
       react(),
       tailwindcss(),
+      localApi(),
       VitePWA({
         registerType: 'autoUpdate',
         includeAssets: ['icon.svg', 'apple-touch-icon.png', 'pwa-192x192.png', 'pwa-512x512.png', 'pwa-maskable-512x512.png'],

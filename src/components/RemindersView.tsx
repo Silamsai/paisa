@@ -3,6 +3,7 @@ import { CategoryIcon } from './CategoryIcon';
 import { PersonAvatar } from './PersonAvatar';
 import { FILL } from '../lib/moneyColors';
 import { formatDisplayDate, formatINR, todayIso } from '../lib/upi';
+import type { Note } from '../lib/notes';
 import type { Owed } from '../lib/owed';
 import type { Transaction } from '../types/finance';
 
@@ -11,6 +12,10 @@ interface RemindersViewProps {
   /** EMIs, loans and card bills due today or late. */
   duePayments: Owed[];
   onOpenPayment: (item: Owed) => void;
+  /** Notes with a day to be reminded. */
+  notes: Note[];
+  onOpenNotes: () => void;
+  onNoteDone: (note: Note) => Promise<void>;
   onOpenNew: (defaults?: Partial<Transaction>) => void;
   onEdit: (tx: Transaction) => void;
   onSettle: (tx: Transaction) => void;
@@ -22,12 +27,16 @@ export function RemindersView({
   transactions,
   duePayments,
   onOpenPayment,
+  notes,
+  onOpenNotes,
+  onNoteDone,
   onOpenNew,
   onEdit,
   onSettle,
   onDelete,
 }: RemindersViewProps) {
   const today = todayIso();
+  const noteReminders = notes.filter((note) => note.remindOn).sort((a, b) => a.remindOn.localeCompare(b.remindOn));
   const reminders = transactions
     .filter((t) => t.status === 'pending')
     .sort((a, b) => (a.dueDate || '9999').localeCompare(b.dueDate || '9999'));
@@ -93,7 +102,35 @@ export function RemindersView({
         </section>
       )}
 
-      {groups.length === 0 && duePayments.length === 0 && (
+      {noteReminders.length > 0 && (
+        <section>
+          <h2 className="mb-2 px-1 font-display text-sm font-semibold text-neutral-700">Notes</h2>
+          <ul className="bg-white border border-neutral-200 rounded-3xl divide-y divide-neutral-100 overflow-hidden">
+            {noteReminders.map((note) => (
+              <li key={note.id} className="p-4 flex items-center gap-3">
+                <button type="button" onClick={onOpenNotes} className="flex-1 min-w-0 text-left">
+                  <span className="block text-sm font-semibold text-neutral-900 truncate">{note.title}</span>
+                  <span className={`block text-xs ${note.remindOn <= today ? 'text-red-700' : 'text-neutral-500'}`}>
+                    {note.remindOn < today && 'Late, was for '}
+                    {note.remindOn === today ? 'Today' : formatDisplayDate(note.remindOn)}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onNoteDone(note)}
+                  aria-label={`${note.title} is done`}
+                  className="px-4 py-2 inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 bg-emerald-50 rounded-xl"
+                >
+                  <Check className="w-4 h-4" />
+                  Done
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {groups.length === 0 && duePayments.length === 0 && noteReminders.length === 0 && (
         <div className="bg-white border border-neutral-200 rounded-3xl p-8 text-center">
           <p className="text-sm font-semibold text-neutral-900">No reminders</p>
           <p className="mt-1 text-xs text-neutral-500">

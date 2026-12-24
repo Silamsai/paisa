@@ -1,11 +1,13 @@
 import { useState, type ReactNode } from 'react';
-import { BellRing, ChevronRight, EyeOff, KeyRound, LogOut, MessageCircle, Monitor, Moon, Sun, UserCircle } from 'lucide-react';
+import { BellRing, ChevronRight, EyeOff, KeyRound, LogOut, MessageCircle, Mic, Monitor, Moon, Sun, UserCircle } from 'lucide-react';
+import { BackupSection } from './BackupSection';
 import { IconTile } from './IconTile';
 import { PWAInstallButton } from './PWAInstallButton';
 import { SwitchRow } from './SwitchRow';
 import { FILL } from '../lib/moneyColors';
 import type { PhoneAlerts } from '../lib/phoneAlerts';
 import { HOME_BOXES, type AppSettings } from '../lib/settings';
+import { VOICE_LANGUAGES } from '../lib/voice';
 
 interface SettingsViewProps {
   settings: AppSettings;
@@ -15,6 +17,8 @@ interface SettingsViewProps {
   emailKey: string;
   onOpenAccount: () => void;
   onSignOut: () => void;
+  onBackup: () => void;
+  onRestore: (text: string) => Promise<string>;
 }
 
 const THEMES = [
@@ -41,6 +45,8 @@ export function SettingsView({
   emailKey,
   onOpenAccount,
   onSignOut,
+  onBackup,
+  onRestore,
 }: SettingsViewProps) {
   const [copyResult, setCopyResult] = useState('');
 
@@ -85,7 +91,7 @@ export function SettingsView({
           label="Notifications on this phone"
           icon={BellRing}
           fill={FILL.out}
-          hint="Money and EMIs due today or late, every morning. They also show as a number on the app icon"
+          hint="Money, notes and EMIs due today or late, every morning, and what you spent last week on Mondays. They also show as a number on the app icon"
           checked={alerts.on}
           disabled={alerts.busy}
           onToggle={alerts.on ? alerts.turnOff : alerts.turnOn}
@@ -117,6 +123,21 @@ export function SettingsView({
           checked={settings.chatButton}
           onToggle={() => onChange({ chatButton: !settings.chatButton })}
         />
+        <label className="px-4 py-3 flex flex-wrap items-center gap-3">
+          <IconTile icon={Mic} fill={FILL.cards} />
+          <span className="flex-1 text-sm font-medium text-neutral-900">Voice language</span>
+          <select
+            value={settings.voiceLang}
+            onChange={(e) => onChange({ voiceLang: e.target.value })}
+            className="px-3 py-2 text-sm bg-white border border-neutral-200 rounded-lg"
+          >
+            {VOICE_LANGUAGES.map(({ id, label }) => (
+              <option key={id} value={id}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </label>
       </Section>
 
       <Section title="Privacy">
@@ -148,6 +169,10 @@ export function SettingsView({
             </span>
           </span>
         </button>
+      </Section>
+
+      <Section title="Backup">
+        <BackupSection onBackup={onBackup} onRestore={onRestore} />
       </Section>
 
       <Section title="Account">

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { X } from 'lucide-react';
+import { useBackToClose } from '../lib/pages';
 import { BankPicker } from './BankPicker';
 import { countPastDue, emiTotals, type Emi, type EmiInput } from '../lib/emi';
 import { formatDisplayDate, formatINR, todayIso } from '../lib/upi';
@@ -27,6 +28,7 @@ export function EmiForm({ emi, startKind, startAmount, onSave, onClose }: EmiFor
   const [firstDate, setFirstDate] = useState(emi?.firstDate ?? todayIso());
   // Until it is typed, this follows how many EMI dates have passed
   const [typedPaid, setTypedPaid] = useState<string | null>(emi ? String(emi.paid) : null);
+  useBackToClose(onClose);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 

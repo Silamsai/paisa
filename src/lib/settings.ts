@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { VOICE_LANGUAGES } from './voice';
 
 export type Theme = 'light' | 'dark' | 'system';
 
@@ -13,6 +14,8 @@ export interface AppSettings {
   hiddenBoxes: HomeBox[];
   /** The round chat button on Home. */
   chatButton: boolean;
+  /** What the voice assistant listens for and speaks, such as "en-IN". */
+  voiceLang: string;
   /** The welcome card was answered. */
   welcomed: boolean;
 }
@@ -24,6 +27,7 @@ const DEFAULT_SETTINGS: AppSettings = {
   theme: 'light',
   hiddenBoxes: [],
   chatButton: true,
+  voiceLang: 'en-IN',
   welcomed: false,
 };
 
@@ -34,6 +38,7 @@ function readSettings(): AppSettings {
       theme: saved.theme === 'dark' || saved.theme === 'system' ? saved.theme : 'light',
       hiddenBoxes: HOME_BOXES.filter((box) => saved.hiddenBoxes?.includes(box)),
       chatButton: saved.chatButton !== false,
+      voiceLang: VOICE_LANGUAGES.find(({ id }) => id === saved.voiceLang)?.id ?? 'en-IN',
       welcomed: saved.welcomed === true,
     };
   } catch {

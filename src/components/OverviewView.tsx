@@ -9,9 +9,13 @@ import {
   Wallet,
 } from 'lucide-react';
 import { CategoryIcon } from './CategoryIcon';
+import { LiveIcon, type IconMove } from './LiveIcon';
 import { OwedCard } from './OwedCard';
 import { PayAppsCard } from './PayAppsCard';
+import { QuickAddCard, type QuickAddCardProps } from './QuickAddCard';
 import { SplitIcon } from './SplitIcon';
+import { limitText } from './CategoryLimits';
+import type { LimitUse } from '../lib/categoryLimits';
 import { FILL } from '../lib/moneyColors';
 import type { PayApp } from '../lib/payApps';
 import type { CreditCard } from '../lib/cards';
@@ -31,6 +35,8 @@ interface OverviewViewProps {
   cards: CreditCard[];
   owed: Owed[];
   onPlan: () => void;
+  quickAdd: QuickAddCardProps;
+  categoryLimits: LimitUse[];
   hiddenBoxes: HomeBox[];
   onToggleBox: (box: HomeBox) => void;
   spentThisMonth: number;
@@ -53,7 +59,9 @@ function MoneyCard({
   amount,
   note,
   background,
-  icon: Icon,
+  icon,
+  move,
+  order,
   hidden,
   onToggle,
 }: {
@@ -62,6 +70,8 @@ function MoneyCard({
   note: string;
   background: string;
   icon: LucideIcon;
+  move: IconMove;
+  order: number;
   hidden: boolean;
   onToggle: () => void;
 }) {
@@ -71,10 +81,10 @@ function MoneyCard({
       className="relative overflow-hidden rounded-3xl px-5 py-4 sm:py-6"
       style={{ background, color: '#ffffff' }}
     >
-      <Icon
-        aria-hidden="true"
-        className="absolute right-10 top-1/2 -translate-y-1/2 w-24 h-24 opacity-20"
-      />
+      {/* On its own element, because GSAP moves the parts of the icon */}
+      <span aria-hidden="true" className="absolute right-10 top-1/2 -translate-y-1/2 opacity-35">
+        <LiveIcon icon={icon} move={move} order={order} loop className="w-24 h-24 sm:w-20 sm:h-20" />
+      </span>
       <button
         type="button"
         onClick={onToggle}
@@ -83,11 +93,11 @@ function MoneyCard({
       >
         <EyeIcon className="w-5 h-5" />
       </button>
-      <p className="text-sm font-medium">{label}</p>
-      <p className="mt-0.5 font-display text-3xl font-bold tabular-nums break-words">
+      <p className="relative text-sm font-medium">{label}</p>
+      <p className="relative mt-0.5 font-display text-3xl font-bold tabular-nums break-words">
         {hidden ? STARS : formatINR(amount)}
       </p>
-      <p className="mt-0.5 text-xs">{note}</p>
+      <p className="relative mt-0.5 text-xs">{note}</p>
     </div>
   );
 }
@@ -102,6 +112,8 @@ export function OverviewView({
   cards,
   owed,
   onPlan,
+  quickAdd,
+  categoryLimits,
   hiddenBoxes,
   onToggleBox,
   spentThisMonth,
@@ -255,6 +267,8 @@ export function OverviewView({
           note={entries(report.inCount)}
           background={FILL.in}
           icon={ArrowDownLeft}
+          move="in"
+          order={2}
           {...box('in')}
         />
         <MoneyCard
@@ -263,6 +277,8 @@ export function OverviewView({
           note={outNote}
           background={FILL.out}
           icon={ArrowUpRight}
+          move="out"
+          order={6}
           {...box('out')}
         />
         <MoneyCard
@@ -271,6 +287,8 @@ export function OverviewView({
           note={report.balance >= 0 ? 'What you have left' : 'More went out than came in'}
           background={FILL.balance}
           icon={Wallet}
+          move="balance"
+          order={10}
           {...box('balance')}
         />
       </section>
@@ -289,6 +307,21 @@ export function OverviewView({
         </button>
       )}
 
+      {categoryLimits
+        .filter((use) => use.state !== 'ok')
+        .map((use) => (
+          <button
+            key={use.id}
+            type="button"
+            onClick={() => onNavigate('limit')}
+            className={`px-4 py-3 rounded-2xl text-left text-sm font-semibold ${
+              use.state === 'over' ? 'bg-red-50 text-red-700' : 'bg-amber-50 text-amber-700'
+            }`}
+          >
+            {use.category}: {hiddenBoxes.includes('out') ? STARS : limitText(use)}
+          </button>
+        ))}
+
       <div className="grid grid-cols-2 gap-3">
         <button
           type="button"
@@ -296,7 +329,7 @@ export function OverviewView({
           className="py-3.5 inline-flex items-center justify-center gap-2 text-sm font-semibold rounded-2xl text-emerald-700 bg-emerald-50 border border-current/25 active:scale-[0.98] transition-transform"
         >
           <span className="w-7 h-7 rounded-full flex items-center justify-center" style={{ background: FILL.in, color: '#ffffff' }}>
-            <ArrowDownLeft className="w-4 h-4" />
+            <LiveIcon icon={ArrowDownLeft} move="in" order={2} loop className="w-4 h-4" />
           </span>
           Add money in
         </button>
@@ -306,11 +339,13 @@ export function OverviewView({
           className="py-3.5 inline-flex items-center justify-center gap-2 text-sm font-semibold rounded-2xl text-red-700 bg-red-50 border border-current/25 active:scale-[0.98] transition-transform"
         >
           <span className="w-7 h-7 rounded-full flex items-center justify-center" style={{ background: FILL.out, color: '#ffffff' }}>
-            <ArrowUpRight className="w-4 h-4" />
+            <LiveIcon icon={ArrowUpRight} move="out" order={6} loop className="w-4 h-4" />
           </span>
           Add money out
         </button>
       </div>
+
+      <QuickAddCard {...quickAdd} />
 
       <button
         type="button"

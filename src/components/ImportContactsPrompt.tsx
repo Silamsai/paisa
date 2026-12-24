@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Users } from 'lucide-react';
+import { useBackToClose } from '../lib/pages';
 import { canPickContacts, pickPhoneContacts, type ImportedPerson } from '../lib/contactImport';
 
 interface ImportContactsPromptProps {
@@ -11,6 +12,7 @@ interface ImportContactsPromptProps {
 
 /** Offered once after each sign-in. The browser opens its contact list only after a tap. */
 export function ImportContactsPrompt({ onImport, onImportAll, onClose }: ImportContactsPromptProps) {
+  useBackToClose(onClose);
   const [importing, setImporting] = useState(false);
   const [error, setError] = useState('');
   const canPick = canPickContacts();

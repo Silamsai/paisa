@@ -1,6 +1,25 @@
-import type { Transaction } from '../types/finance';
+import { CATEGORIES, type Transaction, type TransactionDirection } from '../types/finance';
 import { readPaidWith } from './paidWith';
 import { formatDisplayDate, formatMonth } from './upi';
+
+const INCOME_CATEGORIES = ['Salary & Income', 'Freelance', 'Repayment', 'Debt', 'Family & Friends', 'Other'];
+const SPENDING_CATEGORIES = CATEGORIES.filter((c) => c !== 'Salary & Income' && c !== 'Freelance');
+
+export function categoriesFor(direction: TransactionDirection): string[] {
+  return [...(direction === 'received' ? INCOME_CATEGORIES : SPENDING_CATEGORIES)];
+}
+
+/** How the newest entry was paid. */
+export function lastPaidWith(transactions: Transaction[]): string {
+  const latest = transactions
+    .filter((t) => t.status === 'completed')
+    .reduce<Transaction | null>(
+      (last, t) =>
+        !last || (t.createdAt?.toMillis() ?? 0) > (last.createdAt?.toMillis() ?? 0) ? t : last,
+      null,
+    );
+  return latest ? readPaidWith(latest).paidWith : 'Other UPI';
+}
 
 /** True when every typed word is somewhere in the text. An empty search matches everything. */
 export function matchesSearch(text: string, search: string): boolean {

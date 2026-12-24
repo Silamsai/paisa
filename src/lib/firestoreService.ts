@@ -15,6 +15,8 @@ import {
   writeBatch,
 } from 'firebase/firestore';
 import type { User } from 'firebase/auth';
+import { repeatedEntryId, repeatingToContact, toEntry, type Repeating } from './savedEntries';
+import { NOTE_CATEGORY, NOTE_MAX, NOTE_PART_CATEGORY, notePartId, splitNote, type Note, type NoteInput } from './notes';
 import { db, handleFirestoreError, OperationType } from './firebase';
 import { offsetDaysIso, todayIso } from './upi';
 import {
@@ -233,6 +235,48 @@ export async function deleteContact(uid: string, contactId: string): Promise<voi
   }
 }
 
+/** Saves a new note, or changes `note`. All its pieces are saved together. */
+export async function saveNote(uid: string, note: Pick<Note, 'id' | 'parts'> | null, input: NoteInput): Promise<void> {
+  const id = note?.id ?? generateDocId('note');
+  const path = `users/${uid}/contacts/${id}`;
+  const text = input.text.trim().slice(0, NOTE_MAX);
+  const title = sanitizeText(input.title || text.split('\n')[0] || 'Note', FIELD_LIMITS.payeeNameMax);
+  const pieces = splitNote(text);
+  const before = note?.parts ?? 0;
+  const batch = writeBatch(db);
+  const put = (part: number, name: string, category: string, notes: string) => {
+    const ref = doc(db, 'users', uid, 'contacts', part === 1 ? id : notePartId(id, part));
+    const updatedAt = serverTimestamp();
+    if (part <= before) batch.update(ref, { name, notes, updatedAt });
+    else batch.set(ref, { ownerId: uid, name, upiId: '', type: 'bill', category, notes, createdAt: updatedAt, updatedAt });
+  };
+  put(1, title, NOTE_CATEGORY, JSON.stringify({ text: pieces[0], remindOn: input.remindOn, parts: pieces.length }));
+  for (let part = 2; part <= pieces.length; part += 1) {
+    put(part, title, NOTE_PART_CATEGORY, JSON.stringify(pieces[part - 1]));
+  }
+  for (let part = pieces.length + 1; part <= before; part += 1) {
+    batch.delete(doc(db, 'users', uid, 'contacts', notePartId(id, part)));
+  }
+  try {
+    await batch.commit();
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+export async function deleteNote(uid: string, { id, parts }: Note): Promise<void> {
+  const batch = writeBatch(db);
+  batch.delete(doc(db, 'users', uid, 'contacts', id));
+  for (let part = 2; part <= parts; part += 1) {
+    batch.delete(doc(db, 'users', uid, 'contacts', notePartId(id, part)));
+  }
+  try {
+    await batch.commit();
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, `users/${uid}/contacts/${id}`);
+  }
+}
+
 // The database accepts at most 500 writes at a time
 const IMPORT_BATCH = 400;
 
@@ -282,6 +326,77 @@ export interface TransactionInput {
   date: string;
   dueDate: string;
   notes: string;
+}
+
+/** Adds a repeating entry for each of its due dates and counts them, both or neither. */
+export async function addRepeated(uid: string, item: Repeating, dates: string[], savedIds: Set<string>, cardIds: string[]): Promise<void> {
+  const { id: contactId, ...input } = item;
+  const batch = writeBatch(db);
+  for (const date of dates) {
+    const id = repeatedEntryId(contactId, date);
+    // Already there after restoring an older backup
+    if (savedIds.has(id)) continue;
+    const entry = toEntry(input, date, cardIds);
+    batch.set(doc(db, 'users', uid, 'transactions', id), {
+      ...entry,
+      ownerId: uid,
+      amount: toStoredAmount(entry.amount),
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+  }
+  batch.update(doc(db, 'users', uid, 'contacts', contactId), {
+    notes: repeatingToContact({ ...input, done: input.done + dates.length }).notes,
+    updatedAt: serverTimestamp(),
+  });
+  try {
+    await batch.commit();
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, `users/${uid}/contacts/${contactId}`);
+  }
+}
+
+// The database looks up the person or card of each entry, and allows 20 lookups at a time
+const RESTORE_LINKS = 15;
+
+/** Saves items from a backup under their old ids. `items` must not be in the database now. */
+export async function restoreItems(
+  uid: string,
+  items: {
+    contacts: Array<{ id: string } & ContactInput>;
+    transactions: Array<{ id: string } & TransactionInput>;
+  },
+): Promise<void> {
+  const times = { createdAt: serverTimestamp(), updatedAt: serverTimestamp() };
+  const path = `users/${uid}`;
+  try {
+    // Contacts first, because entries point at them
+    for (let start = 0; start < items.contacts.length; start += IMPORT_BATCH) {
+      const batch = writeBatch(db);
+      for (const { id, ...contact } of items.contacts.slice(start, start + IMPORT_BATCH)) {
+        batch.set(doc(db, 'users', uid, 'contacts', id), { ...contact, ownerId: uid, ...times });
+      }
+      await batch.commit();
+    }
+    let batch = writeBatch(db);
+    let size = 0;
+    let links = new Set<string>();
+    for (const { id, ...entry } of items.transactions) {
+      const newLink = entry.contactId !== '' && !links.has(entry.contactId);
+      if (size === IMPORT_BATCH || (newLink && links.size === RESTORE_LINKS)) {
+        await batch.commit();
+        batch = writeBatch(db);
+        size = 0;
+        links = new Set();
+      }
+      batch.set(doc(db, 'users', uid, 'transactions', id), { ...entry, ownerId: uid, ...times });
+      size += 1;
+      if (entry.contactId) links.add(entry.contactId);
+    }
+    if (size > 0) await batch.commit();
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
 }
 
 export async function createTransaction(uid: string, input: TransactionInput): Promise<string> {

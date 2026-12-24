@@ -1,6 +1,6 @@
 import { createECDH, createHmac } from 'node:crypto';
 import webpush from 'web-push';
-import { indiaDate, showDay } from './_format.js';
+import { indiaDate, money, showDay } from './_format.js';
 import { describe, details } from './_reminderEmail.js';
 
 const MAX_NOTICES = 15;
@@ -33,6 +33,42 @@ export function dueNotices(items, now, limitText = '') {
     }));
   if (limitText) due.unshift({ tag: 'limit', title: 'You crossed your monthly limit', body: limitText });
   return due;
+}
+
+/** On Mondays: what was spent last week, Monday to Sunday. Otherwise, or when nothing was spent, an empty list. */
+export function weekNotice(entries, now) {
+  if (new Date(`${indiaDate(now)}T00:00:00Z`).getUTCDay() !== 1) return [];
+  const between = (from, to) =>
+    entries.filter(
+      (e) =>
+        e.status === 'completed' &&
+        e.direction === 'sent' &&
+        e.date >= indiaDate(now, from) &&
+        e.date <= indiaDate(now, to),
+    );
+  const sum = (list) => Math.round(list.reduce((total, e) => total + e.amount, 0));
+  const week = between(-7, -1);
+  const spent = sum(week);
+  if (!spent) return [];
+
+  const categories = new Map();
+  for (const e of week) categories.set(e.category, (categories.get(e.category) ?? 0) + e.amount);
+  const [name, amount] = [...categories].sort((a, b) => b[1] - a[1])[0];
+  const before = sum(between(-14, -8));
+  const change = spent - before;
+  return [
+    {
+      tag: 'week',
+      open: 'history',
+      title: `You spent ${money(spent)} last week`,
+      body: [
+        `Mostly on ${name}, ${money(Math.round(amount))}`,
+        before > 0 && change !== 0 && `${money(Math.abs(change))} ${change > 0 ? 'more' : 'less'} than the week before`,
+      ]
+        .filter(Boolean)
+        .join('. '),
+    },
+  ];
 }
 
 /** Sends to every phone where notifications were turned on. Returns how many got it. */

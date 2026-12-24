@@ -7,10 +7,11 @@ self.addEventListener('push', (event) => {
       if (!tags.includes(old.tag)) old.close();
     }
     await Promise.all(
-      notices.map(({ tag, title, body }) =>
+      notices.map(({ tag, title, body, open }) =>
         self.registration.showNotification(title, {
           tag,
           body,
+          data: open,
           icon: '/pwa-192x192.png',
           badge: '/badge-96x96.png',
         }),
@@ -24,10 +25,11 @@ self.addEventListener('push', (event) => {
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
+  const history = event.notification.data === 'history';
   const open = async () => {
     const [app] = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-    if (!app) return self.clients.openWindow('/?open=reminders');
-    app.postMessage('open-reminders');
+    if (!app) return self.clients.openWindow(history ? '/#transactions' : '/?open=reminders');
+    app.postMessage(history ? 'open-history' : 'open-reminders');
     return app.focus();
   };
   event.waitUntil(open());

@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react';
+import { CategoryLimits } from './CategoryLimits';
+import type { LimitUse } from '../lib/categoryLimits';
 import { FILL } from '../lib/moneyColors';
 import { formatINR } from '../lib/upi';
 
@@ -7,10 +9,12 @@ interface LimitViewProps {
   limit: number;
   spent: number;
   onSave: (limit: number) => Promise<void>;
+  categories: LimitUse[];
+  onSaveCategory: (category: string, limit: number) => Promise<void>;
 }
 
-/** Optional spending limit for each month. */
-export function LimitView({ limit, spent, onSave }: LimitViewProps) {
+/** Optional spending limits for each month, for everything together and for each category. */
+export function LimitView({ limit, spent, onSave, categories, onSaveCategory }: LimitViewProps) {
   const [amount, setAmount] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -113,6 +117,8 @@ export function LimitView({ limit, spent, onSave }: LimitViewProps) {
           </button>
         )}
       </form>
+
+      <CategoryLimits uses={categories} onSave={onSaveCategory} />
     </div>
   );
 }

@@ -167,6 +167,16 @@ export const BANK_NAMES = [...BANKS.map(([name]) => name), ...LENDERS];
 
 const LOGOS = new Map(BANKS.map(([name, logo]) => [name.toLowerCase(), `/banks/${logo}.png`]));
 
+/** The full name for a short one like "sbi" or "hdfc", or the same words when it isn't in the list. */
+export function findBank(typed: string): string {
+  const name = typed.trim();
+  const lower = name.toLowerCase();
+  const exact = BANK_NAMES.find((bank) => bank.toLowerCase() === lower);
+  const short = BANKS.find(([, logo]) => logo === lower || logo === `${lower}india`)?.[0];
+  const starts = /^bank( of)?$/.test(lower) ? undefined : BANK_NAMES.find((bank) => bank.toLowerCase().startsWith(`${lower} `));
+  return exact ?? short ?? (lower && starts) ?? name;
+}
+
 /** Undefined for a name that was typed in, or a lender without a logo. */
 export function bankLogo(name: string): string | undefined {
   return LOGOS.get(name.trim().toLowerCase());

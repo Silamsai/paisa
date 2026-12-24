@@ -3,6 +3,9 @@ import { openDebts } from './debts';
 import { cardName, cardTotals, type CreditCard } from './cards';
 import { emiTotals, type Emi } from './emi';
 import { monthPlan, owedItems, sumOf } from './owed';
+import { limitUses, type CategoryLimit } from './categoryLimits';
+import type { Note } from './notes';
+import { nextDate, type Repeating } from './savedEntries';
 import { currentMonthKey, formatMonth, todayIso } from './upi';
 
 const MONTHS = 6;
@@ -16,7 +19,23 @@ const sum = (items: Transaction[]) => items.reduce((total, t) => total + t.amoun
  * What the AI chat is told. Totals are worked out here because AI models make mistakes with
  * long sums. Kept short to fit the free limits. Phone numbers and UPI IDs are left out.
  */
-export function buildAiData(transactions: Transaction[], emis: Emi[], cards: CreditCard[], limit: number): string {
+export function buildAiData({
+  transactions,
+  emis,
+  cards,
+  notes,
+  repeating,
+  categoryLimits,
+  limit,
+}: {
+  transactions: Transaction[];
+  emis: Emi[];
+  cards: CreditCard[];
+  notes: Note[];
+  repeating: Repeating[];
+  categoryLimits: CategoryLimit[];
+  limit: number;
+}): string {
   const month = currentMonthKey();
   const done = transactions.filter((t) => t.status === 'completed');
   const inOut = (items: Transaction[]) => {
@@ -31,7 +50,7 @@ export function buildAiData(transactions: Transaction[], emis: Emi[], cards: Cre
   const thisMonth = inOut(done.filter((t) => t.date.startsWith(month)));
   const running = emis.filter((emi) => !emiTotals(emi).finished);
   const owed = owedItems(emis, cards, transactions);
-  const plan = monthPlan(transactions, owed, month);
+  const plan = monthPlan(transactions, owed, repeating, month);
   const cardOwed = sumOf(owed.filter((item) => item.kind === 'card'), (item) => item.left);
   const cardNotCounted = sumOf(owed.filter((item) => item.kind === 'card'), (item) => item.notCounted);
   const emiLeft = running.reduce((total, emi) => total + emiTotals(emi).left, 0);
@@ -60,13 +79,13 @@ export function buildAiData(transactions: Transaction[], emis: Emi[], cards: Cre
   const section = (title: string, lines: string[]) => `${title}:\n${lines.join('\n') || 'none'}`;
 
   return [
-    `Today: ${todayIso()}`,
+    `Today: ${todayIso()}, ${new Date().toLocaleDateString('en-IN', { weekday: 'long' })}`,
     `This month: ${line(thisMonth)}`,
     `All time: ${line(all)}`,
     `Monthly spending limit: ${limit > 0 ? `${rupees(limit)}, ${rupees(limit - thisMonth.moneyOut)} left` : 'not set'}`,
     `EMIs and loans still to pay this month: ${rupees(plan.loans)}`,
     `This month's balance after those: ${rupees(thisMonth.balance - plan.loans)}`,
-    `FREE TO PLAN THIS MONTH: ${rupees(plan.free)} (EMIs and loans ${rupees(plan.loans)}, card bills not counted yet ${rupees(plan.cards)}, debts ${rupees(plan.debts)} and reminders to send ${rupees(plan.reminders)} are already taken off)`,
+    `FREE TO PLAN THIS MONTH: ${rupees(plan.free)} (EMIs and loans ${rupees(plan.loans)}, card bills not counted yet ${rupees(plan.cards)}, debts ${rupees(plan.debts)}, reminders to send ${rupees(plan.reminders)} and monthly ones still to come ${rupees(plan.repeats)} are already taken off)`,
     `All-time balance after this month's EMIs and loans: ${rupees(all.balance - plan.loans)}`,
     `Left to pay on all EMIs and loans until they end: ${rupees(emiLeft)}`,
     `LEFT AFTER ALL EMIs ARE GONE (all-time balance minus every EMI, debts not taken off): ${rupees(all.balance - emiLeft)}`,
@@ -89,6 +108,19 @@ export function buildAiData(transactions: Transaction[], emis: Emi[], cards: Cre
       }),
     ),
     section(
+      'Added by itself every month',
+      repeating.map(
+        (r) => `${r.name} ${r.direction === 'sent' ? 'out' : 'in'} ${rupees(r.amount)} (${r.category}), next ${nextDate(r)}`,
+      ),
+    ),
+    section(
+      'Limits for categories this month',
+      limitUses(categoryLimits, transactions, month).map((l) => {
+        const left = l.limit - l.spent;
+        return `${l.category}: spent ${rupees(l.spent)} of ${rupees(l.limit)}, ${left < 0 ? `${rupees(-left)} over` : `${rupees(left)} left`}`;
+      }),
+    ),
+    section(
       'Debts',
       debts.map(
         (d) =>
@@ -103,6 +135,12 @@ export function buildAiData(transactions: Transaction[], emis: Emi[], cards: Cre
           (r) =>
             `${r.direction === 'sent' ? 'Send to' : 'Coming from'} ${r.payeeName} ${r.amount ? rupees(r.amount) : 'amount not set'}${r.dueDate ? ` on ${r.dueDate}` : ''}`,
         ),
+    ),
+    section(
+      'Notes',
+      notes
+        .slice(0, 15)
+        .map((n) => `${n.title}: ${n.text.replace(/\s+/g, ' ').slice(0, 100)}${n.remindOn ? ` (remind on ${n.remindOn})` : ''}`),
     ),
     section('Months', byMonth),
     section(

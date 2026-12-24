@@ -10,20 +10,25 @@ import {
   Home,
   LogOut,
   MessageCircleMore,
+  NotebookPen,
   Plus,
+  Repeat,
   Search,
   Settings,
   UserCircle,
   Users,
   X,
 } from 'lucide-react';
+import { useBackToClose } from '../lib/pages';
 import { LiveIcon } from './LiveIcon';
 import { PaisaLogo } from './PaisaLogo';
+import { UserAvatar } from './UserAvatar';
 import type { NavTab } from '../types/finance';
 
 interface SideMenuProps {
   name: string;
   email: string;
+  photo: string | null;
   activeTab: NavTab;
   dueCount: number;
   onNavigate: (tab: NavTab) => void;
@@ -36,6 +41,7 @@ interface SideMenuProps {
 export function SideMenu({
   name,
   email,
+  photo,
   activeTab,
   dueCount,
   onNavigate,
@@ -43,6 +49,7 @@ export function SideMenu({
   onSignOut,
   onClose,
 }: SideMenuProps) {
+  useBackToClose(onClose);
   const closeRef = useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => {
@@ -69,13 +76,15 @@ export function SideMenu({
         { label: 'Search', icon: Search, tab: 'search' as NavTab },
         { label: 'History', icon: ArrowLeftRight, tab: 'transactions' as NavTab },
         { label: 'Reminders', icon: Bell, tab: 'pending' as NavTab },
+        { label: 'Notepad', icon: NotebookPen, tab: 'notes' as NavTab },
         { label: 'People', icon: Users, tab: 'contacts' as NavTab },
       ],
     },
     {
       title: 'More',
       items: [
-        { label: 'Monthly limit', icon: Gauge, tab: 'limit' as NavTab },
+        { label: 'Monthly limits', icon: Gauge, tab: 'limit' as NavTab },
+        { label: 'Repeating', icon: Repeat, tab: 'repeat' as NavTab },
         { label: 'EMI and loans', icon: CalendarClock, tab: 'emi' as NavTab },
         { label: 'Credit cards', icon: CreditCard, tab: 'cards' as NavTab },
         { label: 'Debts', icon: HandCoins, tab: 'debts' as NavTab },
@@ -111,9 +120,7 @@ export function SideMenu({
         </div>
 
         <div className="px-4 py-4 flex items-center gap-3 shrink-0">
-          <span className="w-11 h-11 rounded-full bg-brand text-on-brand font-display font-semibold flex items-center justify-center shrink-0">
-            {(name || email || 'U').slice(0, 1).toUpperCase()}
-          </span>
+          <UserAvatar photo={photo} name={name || email} className="w-12 h-12" />
           <span className="min-w-0">
             <span className="block text-sm font-semibold text-neutral-900 truncate">{name}</span>
             <span className="block text-xs text-neutral-500 truncate">{email}</span>

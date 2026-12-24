@@ -1,12 +1,13 @@
 import { useEffect, useState, type CSSProperties } from 'react';
 import { ArrowDownLeft, ArrowUpRight, ChevronDown, X } from 'lucide-react';
-import { PaidWithPicker } from './PaidWith';
-import { cardName, type CreditCard } from '../lib/cards';
+import { useBackToClose } from '../lib/pages';
+import { CardPicker, PaidWithPicker } from './PaidWith';
+import type { CreditCard } from '../lib/cards';
 import { readPaidWith, storePaidWith } from '../lib/paidWith';
+import { categoriesFor, lastPaidWith } from '../lib/entries';
 import { directionFill, FILL } from '../lib/moneyColors';
 import { formatINR, offsetDaysIso, todayIso } from '../lib/upi';
 import {
-  CATEGORIES,
   type Contact,
   type PaymentMethod,
   type Transaction,
@@ -14,24 +15,6 @@ import {
   type TransactionStatus,
 } from '../types/finance';
 import type { TransactionInput } from '../lib/firestoreService';
-
-const INCOME_CATEGORIES = ['Salary & Income', 'Freelance', 'Repayment', 'Debt', 'Family & Friends', 'Other'];
-const SPENDING_CATEGORIES = CATEGORIES.filter((c) => c !== 'Salary & Income' && c !== 'Freelance');
-
-function categoriesFor(direction: TransactionDirection): string[] {
-  return [...(direction === 'received' ? INCOME_CATEGORIES : SPENDING_CATEGORIES)];
-}
-
-function lastPaidWith(transactions: Transaction[]): string {
-  const latest = transactions
-    .filter((t) => t.status === 'completed')
-    .reduce<Transaction | null>(
-      (last, t) =>
-        !last || (t.createdAt?.toMillis() ?? 0) > (last.createdAt?.toMillis() ?? 0) ? t : last,
-      null,
-    );
-  return latest ? readPaidWith(latest).paidWith : 'Other UPI';
-}
 
 interface TransactionModalProps {
   open: boolean;
@@ -42,7 +25,8 @@ interface TransactionModalProps {
   /** Past entries, used to suggest names and their usual category. */
   transactions: Transaction[];
   onClose: () => void;
-  onSaveCreate: (input: TransactionInput) => Promise<void>;
+  /** `repeat` says to add it again every month. */
+  onSaveCreate: (input: TransactionInput, repeat: { paidWith: string; cardId: string } | null) => Promise<void>;
   onSaveEdit: (
     id: string,
     input: Omit<TransactionInput, 'status'>,
@@ -69,6 +53,7 @@ export function TransactionModal({
   onSaveEdit,
   onConfirmSettle,
 }: TransactionModalProps) {
+  useBackToClose(onClose, open);
   const [title, setTitle] = useState('');
   const [payeeName, setPayeeName] = useState('');
   const [payeeUpiId, setPayeeUpiId] = useState('');
@@ -88,6 +73,7 @@ export function TransactionModal({
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [showMore, setShowMore] = useState(false);
+  const [repeats, setRepeats] = useState(false);
 
   useEffect(() => {
     if (!open) return;
@@ -113,6 +99,7 @@ export function TransactionModal({
     setDueDate(initial?.dueDate || (mode === 'create' && initial?.status === 'pending' ? offsetDaysIso(1) : ''));
     setNotes(saved.note);
     setShowMore(mode === 'edit' && initial?.status !== 'pending');
+    setRepeats(false);
     setError(null);
     // Only when the form opens, so new data arriving doesn't reset what is being typed
   }, [open, mode, initial]);
@@ -202,20 +189,23 @@ export function TransactionModal({
           initial.status,
         );
       } else {
-        await onSaveCreate({
-          title: savedTitle,
-          payeeName,
-          payeeUpiId,
-          contactId: linkedTo,
-          direction,
-          status,
-          amount: Number(amount),
-          category,
-          ...payment,
-          upiRef,
-          date,
-          dueDate: status === 'pending' ? dueDate : '',
-        });
+        await onSaveCreate(
+          {
+            title: savedTitle,
+            payeeName,
+            payeeUpiId,
+            contactId: linkedTo,
+            direction,
+            status,
+            amount: Number(amount),
+            category,
+            ...payment,
+            upiRef,
+            date,
+            dueDate: status === 'pending' ? dueDate : '',
+          },
+          repeats && !isReminder ? { paidWith, cardId } : null,
+        );
       }
       onClose();
     } catch (err) {
@@ -432,25 +422,7 @@ export function TransactionModal({
               )}
 
               {!isReminder && paidWith === 'Card' && cards.length > 0 && (
-                <div role="group" aria-label="Which card">
-                  <p className="mb-1 text-xs font-medium text-neutral-700">Which card</p>
-                  <div className="flex flex-wrap gap-1.5">
-                    {[...cards.map((card) => ({ id: card.id, name: cardName(card) })), { id: '', name: 'Debit card' }].map(
-                      ({ id, name }) => (
-                        <button
-                          key={id}
-                          type="button"
-                          aria-pressed={cardId === id}
-                          onClick={() => setCardId(id)}
-                          className="max-w-full px-3 py-2 text-xs font-semibold rounded-xl bg-neutral-100 text-neutral-700 truncate"
-                          style={cardId === id ? { background: 'var(--color-brand)', color: 'var(--color-on-brand)' } : undefined}
-                        >
-                          {name}
-                        </button>
-                      ),
-                    )}
-                  </div>
-                </div>
+                <CardPicker cards={cards} value={cardId} onChange={setCardId} />
               )}
 
               <div className="grid grid-cols-2 gap-3">
@@ -496,6 +468,19 @@ export function TransactionModal({
                   className="w-full px-3 py-2 text-sm border border-neutral-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand"
                 />
               </div>
+
+              {mode === 'create' && !isReminder && (
+                <label className="flex items-center gap-2.5 text-sm font-medium text-neutral-700">
+                  <input
+                    type="checkbox"
+                    checked={repeats}
+                    onChange={(e) => setRepeats(e.target.checked)}
+                    className="w-5 h-5 shrink-0"
+                    style={{ accentColor: 'var(--color-brand)' }}
+                  />
+                  Add this by itself every month
+                </label>
+              )}
 
               <button
                 type="button"

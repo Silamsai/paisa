@@ -1,4 +1,5 @@
 import type { Transaction } from '../types/finance';
+import { downloadFile } from './download';
 import { readPaidWith } from './paidWith';
 
 /** Asks api/statement.js for a PDF of these entries and saves it on the device. */
@@ -32,13 +33,5 @@ export async function downloadStatement(
     }),
   });
   if (!response.ok) throw new Error(`/api/statement said ${response.status}`);
-  const url = URL.createObjectURL(await response.blob());
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = `Paisa-statement-${entries[0].date}-to-${entries.at(-1)?.date}.pdf`;
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  // Some phones start saving a moment after the click
-  window.setTimeout(() => URL.revokeObjectURL(url), 60000);
+  downloadFile(await response.blob(), `Paisa-statement-${entries[0].date}-to-${entries.at(-1)?.date}.pdf`);
 }

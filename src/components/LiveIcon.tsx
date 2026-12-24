@@ -6,7 +6,7 @@ import type { NavTab } from '../types/finance';
 
 gsap.registerPlugin(useGSAP);
 
-export type IconMove = NavTab | 'add' | 'signout';
+export type IconMove = NavTab | 'add' | 'signout' | 'in' | 'out' | 'balance';
 
 type Move = (tl: gsap.core.Timeline, part: (...places: number[]) => Element[]) => void;
 
@@ -49,6 +49,8 @@ const MOVES: Record<IconMove, Move> = {
       .to(part(1), { rotation: 0, duration: 0.5, ease: 'back.out(2)' }),
   // The clock hands go round once
   emi: (tl, part) => tl.fromTo(part(1), { rotation: 0, svgOrigin: '16 16' }, { rotation: 360, duration: 1.2 }),
+  // The arrows go round
+  repeat: (tl, part) => tl.fromTo(part(1, 2, 3, 4), { rotation: 0, svgOrigin: '12 12' }, { rotation: 360, duration: 1.1 }),
   // The stripe is swiped across the card
   cards: (tl, part) => tl.fromTo(part(2), { scaleX: 0, svgOrigin: '2 10' }, { scaleX: 1, duration: 0.6 }),
   // Coins are tossed over the hand
@@ -62,6 +64,30 @@ const MOVES: Record<IconMove, Move> = {
   account: (tl, part) => tl.to(part(2), { y: 1.8, duration: 0.18, repeat: 3, yoyo: true }),
   // The gear turns by one tooth and a bit more
   settings: (tl, part) => tl.fromTo(part(1), { rotation: 0, svgOrigin: '12 12' }, { rotation: 120, duration: 1 }),
+  // The pencil writes a line
+  notes: (tl, part) =>
+    tl
+      .to(part(6), { x: -2, y: 1, duration: 0.18 })
+      .to(part(6), { x: 1, y: -1, duration: 0.18, repeat: 3, yoyo: true })
+      .to(part(6), { x: 0, y: 0, duration: 0.25 }),
+  // Money drops in from outside and lands
+  in: (tl, part) =>
+    tl
+      .to(part(1, 2), { x: -24, y: 24, duration: 0.4, ease: 'power2.in' })
+      .set(part(1, 2), { x: 24, y: -24 })
+      .to(part(1, 2), { x: 0, y: 0, duration: 0.7, ease: 'bounce.out' }),
+  // Money flies away, and the next one follows
+  out: (tl, part) =>
+    tl
+      .to(part(1, 2), { x: -2, y: 2, duration: 0.25 })
+      .to(part(1, 2), { x: 24, y: -24, duration: 0.45, ease: 'power2.in' })
+      .set(part(1, 2), { x: -24, y: 24 })
+      .to(part(1, 2), { x: 0, y: 0, duration: 0.5, ease: 'power2.out' }),
+  // The wallet opens a little and claps shut
+  balance: (tl, part) =>
+    tl
+      .to(part(1), { y: -2.5, rotation: -8, svgOrigin: '3 5', duration: 0.35 })
+      .to(part(1), { y: 0, rotation: 0, duration: 0.5, ease: 'bounce.out' }, '+=0.2'),
   // The arrow leaves through the door
   signout: (tl, part) => tl.to(part(1, 2), { x: 3, duration: 0.25, repeat: 3, yoyo: true }),
 };

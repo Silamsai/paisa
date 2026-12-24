@@ -15,10 +15,14 @@ export default async function handler(req, res) {
     const paisa = await openPaisa(PAISA_KEY);
     if (uid !== paisa.uid) return res.status(403).json({ error: 'Not allowed' });
 
-    const [entries, emis] = await Promise.all([paisa.readEntries(), paisa.readNextEmis()]);
+    const [entries, emis, notes] = await Promise.all([
+      paisa.readEntries(),
+      paisa.readNextEmis(),
+      paisa.readNoteReminders(),
+    ]);
     const bills = await paisa.readCardBills(entries);
     const pending = entries.filter((e) => e.status === 'pending');
-    const notices = dueNotices([...pending, ...emis, ...bills], new Date());
+    const notices = dueNotices([...pending, ...emis, ...bills, ...notes], new Date());
     const sent = await sendNotices(
       paisa,
       PAISA_KEY,

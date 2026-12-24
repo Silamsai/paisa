@@ -3,10 +3,14 @@ import { indiaDate, money, showDay } from './_format.js';
 
 const amountText = (item) => (item.amount ? money(item.amount) : '');
 
-export const describe = (item) =>
-  item.direction === 'received'
+export function describe(item) {
+  if (item.direction === 'note') return item.payeeName;
+  return item.direction === 'received'
     ? `${amountText(item) || 'Money'} coming from ${item.payeeName}`
     : `Send ${amountText(item) || 'money'} to ${item.payeeName}`;
+}
+
+const LABELS = { received: 'Coming to you', sent: 'To send', note: 'Note' };
 
 export const details = (item) =>
   [item.title === item.payeeName ? '' : item.title, item.notes].filter(Boolean).join(' - ');
@@ -18,7 +22,7 @@ function textLine(item) {
 
 function htmlRow(item) {
   const incoming = item.direction === 'received';
-  const small = [incoming ? 'Coming to you' : 'To send', showDay(item.dueDate), details(item)]
+  const small = [LABELS[item.direction], showDay(item.dueDate), details(item)]
     .filter(Boolean)
     .join(' · ');
   return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-bottom:8px;background:#f5f5f5;border-radius:10px"><tr>
@@ -67,7 +71,7 @@ export function buildReminderEmail(items, now, notice = '') {
   let heading = 'You crossed your monthly limit';
   if (dueToday.length > 0) heading = `${dueToday.length} due today`;
   else if (dueTomorrow.length > 0) heading = `${dueTomorrow.length} due tomorrow`;
-  const intro = [notice, dueCount > 0 && 'Here is the money you asked to be reminded about.']
+  const intro = [notice, dueCount > 0 && 'Here is what you asked to be reminded about.']
     .filter(Boolean)
     .join(' ');
   return {

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { ChevronDown, Search, X } from 'lucide-react';
+import { useBackToClose } from '../lib/pages';
 import { PersonAvatar } from './PersonAvatar';
 import { BANK_NAMES, bankLogo } from '../lib/banks';
 import { matchesSearch } from '../lib/entries';
@@ -30,6 +31,7 @@ export function BankPicker({
 }) {
   const [open, setOpen] = useState(false);
   const [text, setText] = useState('');
+  useBackToClose(() => setOpen(false), open);
   const typed = text.trim();
   const found = typed ? BANK_NAMES.filter((name) => matchesSearch(name, typed)) : BANK_NAMES;
   const isNew = typed !== '' && !BANK_NAMES.some((name) => name.toLowerCase() === typed.toLowerCase());

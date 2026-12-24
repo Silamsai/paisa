@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { X } from 'lucide-react';
+import { useBackToClose } from '../lib/pages';
 
 /** A form that slides up from the bottom on phones. Closes itself once saved. */
 export function FormSheet({
@@ -18,6 +19,7 @@ export function FormSheet({
   onClose: () => void;
   children: React.ReactNode;
 }) {
+  useBackToClose(onClose);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [tried, setTried] = useState(false);

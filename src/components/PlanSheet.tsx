@@ -34,6 +34,7 @@ export function PlanSheet({
       ['Old card bills', -plan.cards],
       ['Debts', -plan.debts],
       ['Reminders to send', -plan.reminders],
+      ['Monthly ones still to come', -plan.repeats],
     ] as const
   ).filter(([, value], index) => index === 0 || value !== 0);
 

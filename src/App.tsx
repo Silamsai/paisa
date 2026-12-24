@@ -1,4 +1,4 @@
-import { Fragment, lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
+import { Fragment, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { onAuthStateChanged, signInWithPopup, signOut, type User } from 'firebase/auth';
 import {
   collection,
@@ -18,7 +18,9 @@ import {
   Home,
   LogOut,
   MessageCircleMore,
+  NotebookPen,
   Plus,
+  Repeat,
   Search,
   Settings,
   UserCircle,
@@ -28,7 +30,7 @@ import { AiChat } from './components/AiChat';
 import type { MoneyTarget } from './components/CalculatorView';
 import { ImportContactsPrompt } from './components/ImportContactsPrompt';
 import { LiveIcon } from './components/LiveIcon';
-import { LimitWarning } from './components/LimitWarning';
+import { LimitWarning, type LimitNews } from './components/LimitWarning';
 import { WelcomeCard } from './components/WelcomeCard';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { OfflineIndicator } from './components/OfflineIndicator';
@@ -38,6 +40,7 @@ import { PlanSheet } from './components/PlanSheet';
 import { PWAInstallButton } from './components/PWAInstallButton';
 import { SideMenu } from './components/SideMenu';
 import { TransactionModal } from './components/TransactionModal';
+import { UserAvatar } from './components/UserAvatar';
 import {
   auth,
   db,
@@ -47,16 +50,20 @@ import {
   testConnection,
 } from './lib/firebase';
 import {
+  addRepeated,
   clearAllUserData,
   createContact,
   createTransaction,
   deleteContact,
+  deleteNote,
   deleteTransaction,
   ensureUserProfile,
   importContactsBatch,
   payCard,
   payEmi,
   payPartOfDebt,
+  restoreItems,
+  saveNote,
   seedSampleDataForUser,
   settlePendingTransaction,
   updateContact,
@@ -67,11 +74,31 @@ import {
 } from './lib/firestoreService';
 import type { ImportedPerson } from './lib/contactImport';
 import { mergeImported } from './lib/contactMerge';
+import { usePage } from './lib/pages';
 import { useKeyboardSpace } from './lib/keyboard';
 import { fromStoredAmount } from './lib/validation';
 import { ContactPhotosContext, personKey, useContactPhotos } from './lib/contactPhotos';
 import { rememberPayment, takeStartedPayment, type PayApp, type StartedPayment } from './lib/payApps';
+import { checkAction } from './lib/aiActions';
+import { contactsToNotes, isNoteContact, type Note, type NoteInput } from './lib/notes';
 import { buildAiData } from './lib/aiData';
+import { makeBackup, missingItems, readBackup } from './lib/backup';
+import { contactToLimit, limitToContact, limitUses, type CategoryLimit } from './lib/categoryLimits';
+import { downloadFile } from './lib/download';
+import { lastPaidWith } from './lib/entries';
+import {
+  contactToQuickAdd,
+  contactToRepeating,
+  datesToAdd,
+  quickAddToContact,
+  repeatFrom,
+  repeatingToContact,
+  toEntry,
+  type QuickAdd,
+  type QuickAddInput,
+  type Repeating,
+  type RepeatingInput,
+} from './lib/savedEntries';
 import { DEBT_CATEGORY, type DebtInput } from './lib/debts';
 import { contactToEmi, emiToContact, type Emi, type EmiInput } from './lib/emi';
 import { shouldWarnOnce, spentInMonth } from './lib/monthlyLimit';
@@ -81,7 +108,7 @@ import { monthPlan, owedItems } from './lib/owed';
 import { downloadStatement } from './lib/statement';
 import { hideSplash } from './lib/splash';
 import { closeDoneAlerts, contactToPhone, usePhoneAlerts, type AlertPhone } from './lib/phoneAlerts';
-import { currentMonthKey, formatINR, todayIso } from './lib/upi';
+import { currentMonthKey, formatDisplayDate, formatINR, todayIso } from './lib/upi';
 import type {
   Contact,
   NavTab,
@@ -96,9 +123,11 @@ const PAGES = {
   transactions: () => import('./components/TransactionsView'),
   search: () => import('./components/SearchView'),
   pending: () => import('./components/RemindersView'),
+  notes: () => import('./components/NotesView'),
   contacts: () => import('./components/ContactsView'),
   cards: () => import('./components/CardsView'),
   emi: () => import('./components/EmiView'),
+  repeat: () => import('./components/RepeatingView'),
   debts: () => import('./components/DebtsView'),
   limit: () => import('./components/LimitView'),
   calculator: () => import('./components/CalculatorView'),
@@ -108,9 +137,11 @@ const PAGES = {
 const TransactionsView = lazy(() => PAGES.transactions().then((m) => ({ default: m.TransactionsView })));
 const SearchView = lazy(() => PAGES.search().then((m) => ({ default: m.SearchView })));
 const RemindersView = lazy(() => PAGES.pending().then((m) => ({ default: m.RemindersView })));
+const NotesView = lazy(() => PAGES.notes().then((m) => ({ default: m.NotesView })));
 const ContactsView = lazy(() => PAGES.contacts().then((m) => ({ default: m.ContactsView })));
 const CardsView = lazy(() => PAGES.cards().then((m) => ({ default: m.CardsView })));
 const EmiView = lazy(() => PAGES.emi().then((m) => ({ default: m.EmiView })));
+const RepeatingView = lazy(() => PAGES.repeat().then((m) => ({ default: m.RepeatingView })));
 const DebtsView = lazy(() => PAGES.debts().then((m) => ({ default: m.DebtsView })));
 const LimitView = lazy(() => PAGES.limit().then((m) => ({ default: m.LimitView })));
 const CalculatorView = lazy(() => PAGES.calculator().then((m) => ({ default: m.CalculatorView })));
@@ -124,10 +155,12 @@ const NAV_ITEMS: Array<{ id: NavTab; label: string; icon: typeof Home }> = [
   { id: 'search', label: 'Search', icon: Search },
   { id: 'transactions', label: 'History', icon: ArrowLeftRight },
   { id: 'pending', label: 'Reminders', icon: Bell },
+  { id: 'notes', label: 'Notepad', icon: NotebookPen },
   { id: 'contacts', label: 'People', icon: Users },
   { id: 'account', label: 'Account', icon: UserCircle },
   { id: 'settings', label: 'Settings', icon: Settings },
-  { id: 'limit', label: 'Monthly limit', icon: Gauge },
+  { id: 'limit', label: 'Monthly limits', icon: Gauge },
+  { id: 'repeat', label: 'Repeating', icon: Repeat },
   { id: 'emi', label: 'EMI and loans', icon: CalendarClock },
   { id: 'cards', label: 'Credit cards', icon: CardIcon },
   { id: 'debts', label: 'Debts', icon: HandCoins },
@@ -140,10 +173,12 @@ const TAB_TITLES: Record<NavTab, string> = {
   search: 'Search',
   transactions: 'History',
   pending: 'Reminders',
+  notes: 'Notepad',
   contacts: 'People',
   account: 'Account & Reports',
   settings: 'Settings',
-  limit: 'Monthly limit',
+  limit: 'Monthly limits',
+  repeat: 'Repeating',
   emi: 'EMI and loans',
   cards: 'Credit cards',
   debts: 'Debts',
@@ -211,26 +246,29 @@ function PaisaApp() {
   const [contacts, setContacts] = useState<Contact[]>([]);
   const [emis, setEmis] = useState<Emi[]>([]);
   const [cards, setCards] = useState<CreditCard[]>([]);
+  const [notes, setNotes] = useState<Note[]>([]);
+  const [repeating, setRepeating] = useState<Repeating[]>([]);
+  const [quickAdds, setQuickAdds] = useState<QuickAdd[]>([]);
+  const [categoryLimits, setCategoryLimits] = useState<CategoryLimit[]>([]);
+  // Everything saved as a contact, for the backup
+  const allContacts = useRef<Contact[]>([]);
   const [planning, setPlanning] = useState(false);
   const [chatRequest, setChatRequest] = useState<{ question: string } | null>(null);
   // Null until the saved contacts have loaded, EMIs included
   const [alertPhones, setAlertPhones] = useState<AlertPhone[] | null>(null);
-  const [limitWarning, setLimitWarning] = useState(false);
+  const [limitNews, setLimitNews] = useState<LimitNews | null>(null);
   // Amount brought from the calculator into the EMI or debt form
   const [startAmount, setStartAmount] = useState(0);
   const [dataLoading, setDataLoading] = useState(true);
   const [askForContacts, setAskForContacts] = useState(false);
   useKeyboardSpace();
 
-  const [activeTab, setActiveTab] = useState<NavTab>(() =>
-    // Opened by tapping a notification
-    window.location.search === '?open=reminders' ? 'pending' : 'overview',
-  );
+  const [activeTab, setActiveTab] = usePage();
   const [menuOpen, setMenuOpen] = useState(false);
   const closeMenu = useCallback(() => setMenuOpen(false), []);
   const { settings, updateSettings } = useSettings();
   const [payingWith, setPayingWith] = useState<string | null>(null);
-  const [toast, setToast] = useState<string | null>(null);
+  const [toast, setToast] = useState<{ message: string; undo?: () => void } | null>(null);
 
   const [modalState, setModalState] = useState<{
     open: boolean;
@@ -238,11 +276,15 @@ function PaisaApp() {
     initial?: Partial<Transaction>;
   }>({ open: false, mode: 'create' });
 
-  const showToast = useCallback((message: string) => {
-    setToast(message);
-    window.setTimeout(() => {
-      setToast((prev) => (prev === message ? null : prev));
-    }, 3000);
+  const showToast = useCallback((message: string, undo?: () => void) => {
+    const next = { message, undo };
+    setToast(next);
+    window.setTimeout(
+      () => {
+        setToast((prev) => (prev === next ? null : prev));
+      },
+      undo ? 6000 : 3000,
+    );
   }, []);
 
   useEffect(() => {
@@ -320,10 +362,15 @@ function PaisaApp() {
         setContacts([]);
         setEmis([]);
         setCards([]);
+        setNotes([]);
+        setRepeating([]);
+        setQuickAdds([]);
+        setCategoryLimits([]);
+        allContacts.current = [];
         setPlanning(false);
         setChatRequest(null);
         setAlertPhones(null);
-        setLimitWarning(false);
+        setLimitNews(null);
         setDataLoading(false);
       }
     });
@@ -386,9 +433,22 @@ function PaisaApp() {
         setEmis(savedEmis.filter((emi) => emi !== null));
         const savedCards = items.map(contactToCard);
         setCards(savedCards.filter((card) => card !== null));
+        setNotes(contactsToNotes(items));
+        allContacts.current = items;
+        const repeats = items.map(contactToRepeating);
+        setRepeating(repeats.filter((item) => item !== null));
+        const quick = items.map(contactToQuickAdd);
+        setQuickAdds(quick.filter((item) => item !== null));
+        const limits = items.map(contactToLimit);
+        setCategoryLimits(limits.filter((item) => item !== null));
         const phones = items.map(contactToPhone);
         setAlertPhones(phones.filter((phone) => phone !== null));
-        setContacts(items.filter((_, index) => !savedEmis[index] && !savedCards[index] && !phones[index]));
+        setContacts(
+          items.filter(
+            (item, index) =>
+              ![savedEmis, savedCards, phones, repeats, quick, limits].some((found) => found[index]) && !isNoteContact(item),
+          ),
+        );
         // Waits for the saved contacts, so importing can tell who is new
         if (wantsContactsPrompt()) setAskForContacts(true);
       },
@@ -411,9 +471,27 @@ function PaisaApp() {
   const owed = useMemo(() => owedItems(emis, cards, transactions), [emis, cards, transactions]);
   // Debts are reminders already
   const duePayments = owed.filter((item) => item.kind !== 'debt' && item.nextDate <= today);
+
+  // Adds repeating entries whose day has come. Each round is tried once, until the count changes.
+  const tried = useRef(new Set<string>());
+  useEffect(() => {
+    if (!uid || dataLoading) return;
+    for (const item of repeating) {
+      const dates = datesToAdd(item, today);
+      const round = `${item.id} ${item.firstDate} ${item.done}`;
+      if (dates.length === 0 || tried.current.has(round)) continue;
+      tried.current.add(round);
+      const savedIds = new Set(transactions.map((tx) => tx.id));
+      addRepeated(uid, item, dates, savedIds, cards.map((card) => card.id))
+        .then(() => showToast(`${item.name} ${formatINR(item.amount)} was added by itself.`))
+        .catch((err) => console.error('Adding a repeating entry failed:', err));
+    }
+  }, [uid, dataLoading, repeating, transactions, cards, today, showToast]);
+
   const dueTags = [
     ...transactions.filter((t) => t.status === 'pending' && t.dueDate && t.dueDate <= today).map((t) => t.id),
     ...duePayments.map((item) => item.id),
+    ...notes.filter((note) => note.remindOn && note.remindOn <= today).map((note) => note.id),
   ];
   const dueCount = dueTags.length;
   const dueKey = dueTags.join(' ');
@@ -426,10 +504,11 @@ function PaisaApp() {
     });
   }, [dueLoaded, dueKey]);
 
+  const openPage = useRef(setActiveTab);
   useEffect(() => {
-    if (window.location.search === '?open=reminders') window.history.replaceState(null, '', '/');
     const onMessage = (event: MessageEvent) => {
-      if (event.data === 'open-reminders') setActiveTab('pending');
+      if (event.data === 'open-reminders') openPage.current('pending');
+      if (event.data === 'open-history') openPage.current('transactions');
     };
     navigator.serviceWorker?.addEventListener('message', onMessage);
     return () => navigator.serviceWorker?.removeEventListener('message', onMessage);
@@ -439,12 +518,27 @@ function PaisaApp() {
   const monthKey = currentMonthKey();
   const spentThisMonth = useMemo(() => spentInMonth(transactions, monthKey), [transactions, monthKey]);
 
+  const categoryUses = useMemo(
+    () => limitUses(categoryLimits, transactions, monthKey),
+    [categoryLimits, transactions, monthKey],
+  );
+
   // Covers every way money goes out: new entries, reminders marked done and EMIs
   useEffect(() => {
-    if (monthlyLimit > 0 && spentThisMonth > monthlyLimit && shouldWarnOnce(currentMonthKey(), monthlyLimit)) {
-      setLimitWarning(true);
+    if (dataLoading) return;
+    const lines: string[] = [];
+    const overAll = monthlyLimit > 0 && spentThisMonth > monthlyLimit && shouldWarnOnce(monthKey, `all ${monthlyLimit}`);
+    if (overAll) lines.push(`You spent ${formatINR(spentThisMonth)} this month. Your limit is ${formatINR(monthlyLimit)}.`);
+    const news = categoryUses.filter(
+      (use) => use.state !== 'ok' && shouldWarnOnce(monthKey, `${use.category} ${use.limit} ${use.state}`),
+    );
+    for (const use of news) {
+      lines.push(`${use.category}: ${formatINR(use.spent)} of your ${formatINR(use.limit)} limit.`);
     }
-  }, [monthlyLimit, spentThisMonth]);
+    if (lines.length === 0) return;
+    const over = overAll || news.some((use) => use.state === 'over');
+    setLimitNews({ over, title: over ? 'You crossed your limit' : 'You are close to your limit', lines });
+  }, [dataLoading, monthKey, monthlyLimit, spentThisMonth, categoryUses]);
 
   const handleSignIn = async () => {
     setAuthError(null);
@@ -479,10 +573,97 @@ function PaisaApp() {
     window.location.href = app.link;
   };
 
-  const handleCreateTransaction = async (input: TransactionInput) => {
+  const handleCreateTransaction = async (
+    input: TransactionInput,
+    repeat: { paidWith: string; cardId: string } | null = null,
+  ) => {
     if (!uid) return;
     await createTransaction(uid, input);
+    if (repeat) {
+      await createContact(uid, repeatingToContact(repeatFrom(input, repeat.paidWith, repeat.cardId, todayIso())));
+      showToast('Saved. Paisa adds it every month now.');
+      return;
+    }
     showToast(input.status === 'pending' ? 'Reminder saved.' : 'Entry saved.');
+  };
+
+  const handleSaveRepeating = async (id: string | null, input: RepeatingInput) => {
+    if (!uid) return;
+    if (id) await updateContact(uid, id, repeatingToContact(input));
+    else await createContact(uid, repeatingToContact(input));
+    showToast('Saved. Paisa adds it every month.');
+  };
+
+  const handleDeleteRepeating = async (item: Repeating) => {
+    if (!uid) return;
+    if (!window.confirm(`Stop adding ${item.name} every month? Entries already in History stay.`)) return;
+    await deleteContact(uid, item.id);
+    showToast('Stopped.');
+  };
+
+  const handleUseQuickAdd = async (item: QuickAdd) => {
+    if (!uid) return;
+    const id = await createTransaction(uid, toEntry(item, todayIso(), cards.map((card) => card.id)));
+    showToast(`${item.name} ${formatINR(item.amount)} saved.`, () => {
+      setToast(null);
+      deleteTransaction(uid, id).catch((err) => {
+        console.error('Undo failed:', err);
+        showToast("Couldn't undo. Delete it in History.");
+      });
+    });
+  };
+
+  const handleSaveQuickAdd = async (id: string | null, input: QuickAddInput) => {
+    if (!uid) return;
+    if (id) await updateContact(uid, id, quickAddToContact(input));
+    else await createContact(uid, quickAddToContact(input));
+    showToast('Button saved.');
+  };
+
+  const handleDeleteQuickAdd = async (item: QuickAdd) => {
+    if (!uid) return;
+    await deleteContact(uid, item.id);
+    showToast('Button deleted.');
+  };
+
+  const handleSaveCategoryLimit = async (category: string, limit: number) => {
+    if (!uid) return;
+    const saved = categoryLimits.find((item) => item.category === category);
+    if (limit === 0) {
+      if (saved) await deleteContact(uid, saved.id);
+    } else if (saved) await updateContact(uid, saved.id, limitToContact({ category, limit }));
+    else await createContact(uid, limitToContact({ category, limit }));
+    showToast(limit > 0 ? 'Limit saved.' : 'Limit removed.');
+  };
+
+  const handleBackup = () => {
+    const backup = makeBackup(todayIso(), profile, allContacts.current, transactions, photos);
+    downloadFile(new Blob([JSON.stringify(backup)], { type: 'application/json' }), `Paisa-backup-${backup.savedOn}.json`);
+    showToast('Backup saved. Look in your downloads.');
+  };
+
+  const handleRestore = async (text: string): Promise<string> => {
+    if (!uid) return '';
+    const backup = readBackup(text);
+    const missing = missingItems(backup, allContacts.current, transactions, todayIso());
+    const entries = missing.transactions.length;
+    const others = missing.contacts.length;
+    const newPhotos = Object.fromEntries(Object.entries(backup.photos).filter(([key]) => !photos[key]));
+    const lostLimit = !monthlyLimit && backup.profile.monthlyBudget > 0;
+    if (entries + others + Object.keys(newPhotos).length === 0 && !lostLimit) {
+      return 'Nothing is missing. Everything in this backup is already in Paisa.';
+    }
+    const from = backup.savedOn ? ` from ${formatDisplayDate(backup.savedOn)}` : '';
+    const question = `Put back ${entries} missing ${entries === 1 ? 'entry' : 'entries'} and ${others} other saved ${others === 1 ? 'thing' : 'things'}${from}? Things you deleted on purpose come back too.`;
+    if (!window.confirm(question)) return '';
+    await restoreItems(uid, missing);
+    if (lostLimit && profile) await handleSaveLimit(backup.profile.monthlyBudget);
+    try {
+      savePhotos(newPhotos);
+    } catch {
+      // Photos are only extra, and this device may be full
+    }
+    return `Done. ${entries} ${entries === 1 ? 'entry' : 'entries'} and ${others} other ${others === 1 ? 'thing' : 'things'} are back.`;
   };
 
   const handleUpdateTransaction = async (
@@ -605,6 +786,25 @@ function PaisaApp() {
     if (!window.confirm(`Delete the ${card.bank} card? What you spent with it stays in History.`)) return;
     await deleteContact(uid, card.id);
     showToast('Card deleted.');
+  };
+
+  const handleSaveNote = async (note: Note | null, input: NoteInput) => {
+    if (!uid) return;
+    await saveNote(uid, note, input);
+    showToast(input.remindOn ? 'Note and reminder saved.' : 'Note saved.');
+  };
+
+  const handleNoteDone = async (note: Note) => {
+    if (!uid) return;
+    await saveNote(uid, note, { ...note, remindOn: '' });
+    showToast('Done. The note stays in Notepad.');
+  };
+
+  const handleDeleteNote = async (note: Note) => {
+    if (!uid) return;
+    if (!window.confirm(`Delete "${note.title}"? This can't be undone.`)) return;
+    await deleteNote(uid, note);
+    showToast('Note deleted.');
   };
 
   const handleExportPdf = async (entries: Transaction[], filter: string) => {
@@ -769,18 +969,7 @@ function PaisaApp() {
 
         <div className="p-4 border-t border-neutral-200">
           <div className="flex items-center gap-3 mb-3">
-            {user.photoURL ? (
-              <img
-                src={user.photoURL}
-                alt={user.displayName || 'Account'}
-                referrerPolicy="no-referrer"
-                className="w-8 h-8 rounded-full object-cover border border-neutral-200 shrink-0"
-              />
-            ) : (
-              <div className="w-8 h-8 rounded-full bg-brand text-on-brand text-xs font-semibold flex items-center justify-center shrink-0">
-                {(user.displayName || user.email || 'U').slice(0, 1).toUpperCase()}
-              </div>
-            )}
+            <UserAvatar photo={user.photoURL} name={user.displayName || user.email || ''} className="w-10 h-10 text-sm" />
             <div className="min-w-0 flex-1">
               <p className="text-xs font-medium text-neutral-900 truncate">
                 {user.displayName || 'Account'}
@@ -869,6 +1058,15 @@ function PaisaApp() {
               cards={cards}
               owed={owed}
               onPlan={() => setPlanning(true)}
+              quickAdd={{
+                items: quickAdds,
+                cards,
+                lastPaidWith: lastPaidWith(transactions),
+                onUse: handleUseQuickAdd,
+                onSave: handleSaveQuickAdd,
+                onDelete: handleDeleteQuickAdd,
+              }}
+              categoryLimits={categoryUses}
               hiddenBoxes={settings.hiddenBoxes}
               onToggleBox={(box) =>
                 updateSettings({
@@ -914,6 +1112,9 @@ function PaisaApp() {
               transactions={transactions}
               duePayments={duePayments}
               onOpenPayment={(item) => handleNavigate(item.tab)}
+              notes={notes}
+              onOpenNotes={() => handleNavigate('notes')}
+              onNoteDone={handleNoteDone}
               onOpenNew={(defaults) =>
                 setModalState({ open: true, mode: 'create', initial: defaults })
               }
@@ -921,6 +1122,10 @@ function PaisaApp() {
               onSettle={(tx) => setModalState({ open: true, mode: 'settle', initial: tx })}
               onDelete={handleDeleteTransaction}
             />
+          )}
+
+          {activeTab === 'notes' && (
+            <NotesView notes={notes} onSave={handleSaveNote} onDelete={handleDeleteNote} onReminded={handleNoteDone} />
           )}
 
           {activeTab === 'contacts' && (
@@ -964,7 +1169,23 @@ function PaisaApp() {
           )}
 
           {activeTab === 'limit' && (
-            <LimitView limit={monthlyLimit} spent={spentThisMonth} onSave={handleSaveLimit} />
+            <LimitView
+              limit={monthlyLimit}
+              spent={spentThisMonth}
+              onSave={handleSaveLimit}
+              categories={categoryUses}
+              onSaveCategory={handleSaveCategoryLimit}
+            />
+          )}
+
+          {activeTab === 'repeat' && (
+            <RepeatingView
+              items={repeating}
+              cards={cards}
+              lastPaidWith={lastPaidWith(transactions)}
+              onSave={handleSaveRepeating}
+              onDelete={handleDeleteRepeating}
+            />
           )}
 
           {activeTab === 'emi' && (
@@ -1016,6 +1237,8 @@ function PaisaApp() {
               emailKey={user.refreshToken}
               onOpenAccount={() => handleNavigate('account')}
               onSignOut={handleSignOut}
+              onBackup={handleBackup}
+              onRestore={handleRestore}
             />
           )}
           </Suspense>
@@ -1026,6 +1249,7 @@ function PaisaApp() {
         <SideMenu
           name={profile?.displayName || user.displayName || 'Account'}
           email={user.email || ''}
+          photo={user.photoURL}
           activeTab={activeTab}
           dueCount={dueCount}
           onNavigate={handleNavigate}
@@ -1049,19 +1273,18 @@ function PaisaApp() {
         onConfirmSettle={handleConfirmSettle}
       />
 
-      {limitWarning && settings.welcomed && !modalState.open && (
+      {limitNews && settings.welcomed && !modalState.open && (
         <LimitWarning
-          limit={monthlyLimit}
-          spent={spentThisMonth}
+          news={limitNews}
           onOpenLimit={() => {
-            setLimitWarning(false);
+            setLimitNews(null);
             handleNavigate('limit');
           }}
-          onClose={() => setLimitWarning(false)}
+          onClose={() => setLimitNews(null)}
         />
       )}
 
-      {askForContacts && settings.welcomed && !limitWarning && !modalState.open && (
+      {askForContacts && settings.welcomed && !limitNews && !modalState.open && (
         <ImportContactsPrompt
           onImport={async (people) => {
             const message = await handleImportPeople(people);
@@ -1078,20 +1301,46 @@ function PaisaApp() {
 
       {planning && (
         <PlanSheet
-          plan={monthPlan(transactions, owed, currentMonthKey())}
+          plan={monthPlan(transactions, owed, repeating, monthKey)}
           onAsk={(question) => setChatRequest({ question })}
           onClose={() => setPlanning(false)}
         />
       )}
 
       <AiChat
-        getData={() => buildAiData(transactions, emis, cards, monthlyLimit)}
+        getData={() => buildAiData({ transactions, emis, cards, notes, repeating, categoryLimits, limit: monthlyLimit })}
         request={chatRequest}
         asPage={activeTab === 'chat'}
         onHome={activeTab === 'overview'}
         chatButton={settings.chatButton}
         onChatButton={(chatButton) => updateSettings({ chatButton })}
         getIdToken={() => user.getIdToken()}
+        voiceLang={settings.voiceLang}
+        onOpenPage={handleNavigate}
+        // The chat says so itself, and the message would cover the typing box
+        onSaved={() => setToast(null)}
+        checkAction={(action) =>
+          checkAction(
+            action,
+            { emis, cards, transactions },
+            {
+              saveEmi: (input) => handleSaveEmi(null, input),
+              saveCard: (input) => handleSaveCard(null, input),
+              saveEntry: handleCreateTransaction,
+              saveNote: (input) => handleSaveNote(null, input),
+              saveDebt: handleAddDebt,
+              savePerson: handleCreateContact,
+              saveLimit: handleSaveLimit,
+              payEmi: (emi) => payEmi(user.uid, emi, todayIso()),
+              finish: (reminder, addedAmount) =>
+                settlePendingTransaction(user.uid, reminder.id, {
+                  addedAmount,
+                  paymentMethod: reminder.paymentMethod,
+                  notes: reminder.notes,
+                }),
+            },
+          )
+        }
       />
 
       {!settings.welcomed && (
@@ -1143,7 +1392,12 @@ function PaisaApp() {
           role="status"
           className="fixed bottom-[calc(6rem+env(safe-area-inset-bottom))] left-4 right-4 text-center lg:left-auto lg:bottom-5 lg:right-5 z-50 px-4 py-2.5 text-xs font-medium text-white bg-neutral-900 rounded-lg border border-neutral-700"
         >
-          {toast}
+          {toast.message}
+          {toast.undo && (
+            <button type="button" onClick={toast.undo} className="ml-3 px-2 text-xs font-bold underline">
+              Undo
+            </button>
+          )}
         </div>
       )}
     </div>

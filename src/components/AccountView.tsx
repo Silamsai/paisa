@@ -8,6 +8,7 @@ import {
   formatINR,
 } from '../lib/upi';
 import { CashflowCard } from './CashflowCard';
+import { UserAvatar } from './UserAvatar';
 import { UPI_ID_REGEX } from '../lib/validation';
 import type { Transaction, UserProfile } from '../types/finance';
 
@@ -200,18 +201,7 @@ export function AccountView({
           className="lg:col-span-8 bg-white border border-neutral-200 rounded-xl p-4 sm:p-6 space-y-5"
         >
           <div className="flex items-center gap-4 pb-5 border-b border-neutral-100">
-            {user.photoURL ? (
-              <img
-                src={user.photoURL}
-                alt={displayName || 'Account'}
-                referrerPolicy="no-referrer"
-                className="w-14 h-14 rounded-full object-cover border border-neutral-200 shrink-0"
-              />
-            ) : (
-              <div className="w-14 h-14 rounded-full bg-brand text-on-brand text-xl font-semibold flex items-center justify-center shrink-0">
-                {(displayName || user.email || 'U').slice(0, 1).toUpperCase()}
-              </div>
-            )}
+            <UserAvatar photo={user.photoURL} name={displayName || user.email || ''} className="w-14 h-14 text-xl" />
             <div className="min-w-0">
               <h2 className="font-display text-lg font-semibold text-neutral-900 truncate">
                 {displayName || 'Your Account'}

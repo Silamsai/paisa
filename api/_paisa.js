@@ -1,7 +1,7 @@
 import nodemailer from 'nodemailer';
 import { logo } from './_emailLayout.js';
 import { firebase, postJson, request, signInWithKey } from './_firebase.js';
-import { addMonths, cardBill } from './_format.js';
+import { addMonths, cardBill, indiaDate } from './_format.js';
 
 const DATABASE = `https://firestore.googleapis.com/v1/projects/${firebase.projectId}/databases/${firebase.firestoreDatabaseId}/documents`;
 
@@ -11,6 +11,28 @@ const readNumber = (value) => Number(value?.doubleValue ?? value?.integerValue ?
 function readAmount(value) {
   const amount = readNumber(value);
   return amount === 0.01 ? 0 : amount;
+}
+
+/** Entries of a monthly one that are due but not saved yet. Same ids as in src/lib/savedEntries.ts. */
+function dueRepeats(id, name, item, today) {
+  const entries = [];
+  for (let count = item.done; addMonths(item.firstDate, count) <= today; count += 1) {
+    const date = addMonths(item.firstDate, count);
+    entries.push({
+      id: `rep_${id}_${date}`,
+      contactId: item.cardId,
+      title: name,
+      payeeName: name,
+      direction: item.direction,
+      status: 'completed',
+      category: item.category,
+      date,
+      dueDate: '',
+      notes: '',
+      amount: item.amount,
+    });
+  }
+  return entries;
 }
 
 /** Signs in with the owner's key, so it reads only what the database rules let them see. */
@@ -35,9 +57,13 @@ export async function openPaisa(refreshToken) {
   return {
     uid,
 
+    /** All entries, also the monthly ones that the app adds the next time it opens. */
     async readEntries() {
-      const entries = await readAll('transactions');
-      return entries.map(({ id, fields }) => ({
+      const [entries, repeating] = await Promise.all([
+        readAll('transactions'),
+        readAll('contacts', { category: 'Repeating' }),
+      ]);
+      const saved = entries.map(({ id, fields }) => ({
         id,
         contactId: fields.contactId?.stringValue ?? '',
         title: fields.title.stringValue,
@@ -50,6 +76,12 @@ export async function openPaisa(refreshToken) {
         notes: fields.notes.stringValue,
         amount: readAmount(fields.amount),
       }));
+      const savedIds = new Set(saved.map((entry) => entry.id));
+      const today = indiaDate(new Date());
+      const waiting = repeating
+        .filter(({ fields }) => fields.notes.stringValue.startsWith('{'))
+        .flatMap(({ id, fields }) => dueRepeats(id, fields.name.stringValue, JSON.parse(fields.notes.stringValue), today));
+      return [...saved, ...waiting.filter((entry) => !savedIds.has(entry.id))];
     },
 
     /** The next EMI of each unfinished loan, shaped like a reminder. Saved by src/lib/emi.ts. */
@@ -90,6 +122,19 @@ export async function openPaisa(refreshToken) {
           };
         })
         .filter((bill) => bill.amount > 0);
+    },
+
+    /** Notes with a day to be reminded, shaped like a reminder. Saved by src/lib/notes.ts. */
+    async readNoteReminders() {
+      const contacts = await readAll('contacts', { category: 'Note' });
+      return contacts
+        .filter(({ fields }) => fields.notes.stringValue.startsWith('{'))
+        .map(({ id, fields }) => {
+          const { text, remindOn } = JSON.parse(fields.notes.stringValue);
+          const title = fields.name.stringValue;
+          return { id, title, payeeName: title, direction: 'note', amount: 0, dueDate: remindOn, notes: text === title ? '' : text };
+        })
+        .filter((note) => note.dueDate);
     },
 
     /** Phones with notifications turned on. Saved by src/lib/phoneAlerts.ts. */

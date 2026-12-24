@@ -2,6 +2,7 @@ import type { NavTab, Transaction } from '../types/finance';
 import { cardName, cardTotals, type CreditCard } from './cards';
 import { openDebts } from './debts';
 import { addMonths, emiTotals, type Emi } from './emi';
+import { nextDate, type Repeating } from './savedEntries';
 
 export type OwedKind = 'emi' | 'loan' | 'card' | 'debt';
 
@@ -86,7 +87,7 @@ export const sumOf = <T>(items: T[], amount: (item: T) => number) =>
   items.reduce((total, item) => total + amount(item), 0);
 
 /** What is free to plan this month, after everything that must still be paid in it. */
-export function monthPlan(transactions: Transaction[], owed: Owed[], month: string) {
+export function monthPlan(transactions: Transaction[], owed: Owed[], repeating: Repeating[], month: string) {
   const done = transactions.filter((t) => t.status === 'completed' && t.date.startsWith(month));
   const balance = sumOf(done, (t) => (t.direction === 'received' ? t.amount : -t.amount));
   const due = (kinds: OwedKind[]) =>
@@ -116,5 +117,10 @@ export function monthPlan(transactions: Transaction[], owed: Owed[], month: stri
     ),
     (t) => t.amount,
   );
-  return { balance, loans, cards, debts, reminders, free: balance - loans - cards - debts - reminders };
+  // Rent and such that Paisa adds later this month
+  const repeats = sumOf(
+    repeating.filter((item) => item.direction === 'sent' && nextDate(item).startsWith(month)),
+    (item) => item.amount,
+  );
+  return { balance, loans, cards, debts, reminders, repeats, free: balance - loans - cards - debts - reminders - repeats };
 }
