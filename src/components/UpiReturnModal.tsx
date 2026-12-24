@@ -100,7 +100,7 @@ export function UpiReturnModal({
       <div className="w-full sm:max-w-md bg-white border border-slate-200 rounded-t-2xl sm:rounded-xl max-h-[92dvh] overflow-y-auto pb-[env(safe-area-inset-bottom)]">
         <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between gap-4">
           <h2 id="upi-return-title" className="font-display text-base font-semibold text-slate-900">
-            Confirm UPI payment
+            Did you pay?
           </h2>
           <button
             type="button"
@@ -115,7 +115,7 @@ export function UpiReturnModal({
         <div className="p-6 space-y-5">
           <div>
             <p className="text-sm text-slate-600 leading-relaxed">
-              We saved this payment to <span className="font-medium text-slate-900">Pending Dues</span> when you opened {attempt.appName}. Did your payment succeed?
+              Did this payment go through? Check that your UPI app shows success before you confirm.
             </p>
             <div className="mt-4 p-4 bg-slate-50 border border-slate-200 rounded-lg flex items-center justify-between gap-4">
               <div className="min-w-0">
@@ -171,7 +171,7 @@ export function UpiReturnModal({
               className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold text-white bg-blue-700 hover:bg-blue-800 disabled:opacity-60 rounded-lg transition-colors"
             >
               <CheckCircle2 className="w-4 h-4" />
-              {busy === 'confirm' ? 'Saving...' : 'Yes, Payment Succeeded'}
+              {busy === 'confirm' ? 'Saving...' : 'Yes, I paid'}
             </button>
 
             <button
@@ -181,7 +181,7 @@ export function UpiReturnModal({
               className="w-full inline-flex items-center justify-center gap-2 px-4 py-2 text-xs font-medium text-blue-700 bg-blue-50 hover:bg-blue-100 disabled:opacity-60 rounded-lg transition-colors"
             >
               <RotateCcw className="w-3.5 h-3.5" />
-              {busy === 'retry' ? 'Reopening...' : 'Failed? Retry in Another UPI App'}
+              {busy === 'retry' ? 'Reopening...' : 'Not paid? Try again'}
             </button>
 
             <div className="grid grid-cols-2 gap-2.5">

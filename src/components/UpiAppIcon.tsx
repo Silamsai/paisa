@@ -9,7 +9,6 @@ const MARKS: Partial<Record<UpiAppId, { color: string; path: string }>> = {
 
 // No openly licensed mark is available for these, so they get a lettered tile
 const TILES: Partial<Record<UpiAppId, { background: string; text: string }>> = {
-  supermoney: { background: '#5b21b6', text: 's.m' },
   bhim: { background: '#c2410c', text: 'BHIM' },
   cred: { background: '#111111', text: 'CRED' },
   navi: { background: '#047857', text: 'navi' },

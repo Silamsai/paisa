@@ -115,7 +115,7 @@ export function SettingsView({ settings, onChange, onOpenAccount, onSignOut }: S
 
       <Section title="UPI apps on this phone">
         <p className="px-4 py-3 text-xs text-slate-500 leading-relaxed">
-          Turn on the apps you use. They appear on the pay screen.
+          Turn on the apps you use. They appear when you pay a shop.
         </p>
         {UPI_APPS.map((app) => (
           <SwitchRow

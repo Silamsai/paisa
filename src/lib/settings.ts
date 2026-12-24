@@ -16,7 +16,7 @@ const SETTINGS_KEY = 'paisa_settings';
 const DEFAULT_SETTINGS: AppSettings = {
   theme: 'light',
   hideAmounts: false,
-  upiApps: ['gpay', 'phonepe', 'paytm', 'supermoney'],
+  upiApps: ['gpay', 'phonepe', 'paytm'],
 };
 
 function readSettings(): AppSettings {

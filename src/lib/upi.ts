@@ -249,7 +249,7 @@ export function buildUpiLinks(params: UpiLinkParams) {
   };
 }
 
-export type UpiAppId = 'gpay' | 'phonepe' | 'paytm' | 'supermoney' | 'bhim' | 'cred' | 'navi';
+export type UpiAppId = 'gpay' | 'phonepe' | 'paytm' | 'bhim' | 'cred' | 'navi';
 
 export interface UpiApp {
   id: UpiAppId;
@@ -257,12 +257,12 @@ export interface UpiApp {
   androidPackage: string;
 }
 
-// Browsers can't see which apps are installed, so the user picks theirs in Settings
+// Browsers can't see which apps are installed, so the user picks theirs in Settings.
+// super.money is left out: payment links from a browser only open its Play Store page
 export const UPI_APPS: UpiApp[] = [
   { id: 'gpay', name: 'GPay', androidPackage: 'com.google.android.apps.nbu.paisa.user' },
   { id: 'phonepe', name: 'PhonePe', androidPackage: 'com.phonepe.app' },
   { id: 'paytm', name: 'Paytm', androidPackage: 'net.one97.paytm' },
-  { id: 'supermoney', name: 'super.money', androidPackage: 'money.super.payments' },
   { id: 'bhim', name: 'BHIM', androidPackage: 'in.org.npci.upiapp' },
   { id: 'cred', name: 'CRED', androidPackage: 'com.dreamplug.androidapp' },
   { id: 'navi', name: 'Navi', androidPackage: 'com.naviapp' },

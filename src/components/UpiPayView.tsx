@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import {
-  Check,
   CheckCircle2,
   Clock,
   Copy,
@@ -98,7 +97,6 @@ export function UpiPayView({
   const [showQr, setShowQr] = useState(false);
 
   const qrWrapperRef = useRef<HTMLDivElement | null>(null);
-  const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
@@ -172,16 +170,6 @@ export function UpiPayView({
       originalNote: preserveQr ? scannedQr?.note : undefined,
     });
   }, [isReady, isShopPayment, rawUpi, payeeName, parsedAmount, note, scannedQr]);
-
-  const handleCopy = async (key: string, text: string) => {
-    try {
-      await navigator.clipboard.writeText(text);
-      setCopiedKey(key);
-      setTimeout(() => setCopiedKey(null), 1600);
-    } catch {
-      // Clipboard API unavailable
-    }
-  };
 
   const resetForm = () => {
     setSelectedContactId('');
@@ -279,11 +267,11 @@ export function UpiPayView({
     setSuccessMsg(null);
     if (!isReady) {
       setError('Enter a payee name, valid UPI ID, and amount first.');
-      return;
+      return false;
     }
     setSubmitting(true);
     try {
-      const createdId = await onInitiateUpiLaunch({
+      await onInitiateUpiLaunch({
         title: note.trim() || `UPI payment to ${payeeName.trim()}`,
         payeeName: payeeName.trim(),
         payeeUpiId: cleanUpi,
@@ -298,17 +286,17 @@ export function UpiPayView({
         deepLink,
         skipDeepLink,
       });
-      if (skipDeepLink) {
-        if (createdId) setPendingTxId(createdId);
-      } else {
-        setSuccessMsg(
-          successText ??
+      setSuccessMsg(
+        successText ??
           `Saved ${formatINR(parsedAmount)} as Pending and opened ${appName}. Confirm when you return.`,
-        );
-        resetForm();
-      }
+      );
+      // Start fresh, so the next payment gets its own entry
+      resetForm();
+      window.scrollTo(0, 0);
+      return true;
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not launch UPI app.');
+      setError(err instanceof Error ? err.message : 'Could not save this payment.');
+      return false;
     } finally {
       setSubmitting(false);
     }
@@ -335,14 +323,15 @@ export function UpiPayView({
     }
     try {
       await navigator.clipboard.writeText(rawUpi);
-      setCopiedKey('safe');
-      window.setTimeout(() => setCopiedKey(null), 2000);
     } catch {
-      // Clipboard may be unavailable; continue saving pending entry
+      setError(`Could not copy the UPI ID. Press and hold to copy it: ${rawUpi}`);
+      return;
     }
-    await handleLaunchApp('your UPI app', links.generic, true);
-    setSuccessMsg(
-      `Copied ${rawUpi} and saved ${formatINR(parsedAmount)} as Pending. Open Paytm, PhonePe, GPay, or super.money, paste the UPI ID to pay, then confirm when you return.`,
+    await handleLaunchApp(
+      'your UPI app',
+      links.generic,
+      true,
+      `UPI ID ${rawUpi} copied. Now open your UPI app, paste it and pay ${formatINR(parsedAmount)}. Come back here after paying to confirm.`,
     );
   };
 
@@ -397,14 +386,17 @@ export function UpiPayView({
       const file = new File([pngBlob], `paisa-qr-${fileSlug}.png`, { type: 'image/png' });
 
       if (navigator.canShare && navigator.canShare({ files: [file] })) {
-        await handleLaunchApp('QR scan', links.generic, true);
+        const saved = await handleLaunchApp(
+          'your UPI app',
+          links.generic,
+          true,
+          `Saved ${formatINR(parsedAmount)} as Pending. Choose your UPI app to pay, then come back here to confirm.`,
+        );
+        if (!saved) return;
         await navigator.share({
           files: [file],
           title: `Pay ${payeeName.trim()} ${formatINR(parsedAmount)}`,
         });
-        setSuccessMsg(
-          `Saved ${formatINR(parsedAmount)} as Pending. Select your UPI app to scan & pay, then confirm when you return.`,
-        );
         return;
       }
 
@@ -417,9 +409,11 @@ export function UpiPayView({
       a.click();
       document.body.removeChild(a);
       URL.revokeObjectURL(dlUrl);
-      await handleLaunchApp('QR gallery scan', links.generic, true);
-      setSuccessMsg(
-        `QR saved as ${file.name} and recorded as Pending. Open Paytm, PhonePe, GPay, or super.money → Scan from Gallery.`,
+      await handleLaunchApp(
+        'your UPI app',
+        links.generic,
+        true,
+        `QR saved as ${file.name} and recorded as Pending. In your UPI app, choose Scan from Gallery.`,
       );
     } catch (err) {
       if (err instanceof DOMException && err.name === 'AbortError') return;
@@ -470,6 +464,15 @@ export function UpiPayView({
 
   return (
     <div className="space-y-4 sm:space-y-6">
+      {successMsg && (
+        <p
+          className="p-4 text-sm font-medium text-emerald-800 bg-emerald-50 rounded-xl leading-relaxed break-words"
+          role="status"
+        >
+          {successMsg}
+        </p>
+      )}
+
       {/* Mode switcher: Enter UPI / Generate QR vs Scan & Pay */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="w-full sm:w-auto flex items-center p-1 bg-slate-200/70 rounded-lg">
@@ -661,12 +664,12 @@ export function UpiPayView({
               </div>
             </div>
 
-            <div className={showDetails ? '' : 'hidden lg:block'}>
+            <div>
               <label
                 htmlFor="upi-category"
                 className="block text-xs font-medium text-slate-700 mb-1.5"
               >
-                Category
+                What is this for?
               </label>
               <select
                 id="upi-category"
@@ -689,7 +692,7 @@ export function UpiPayView({
             onClick={() => setShowDetails((v) => !v)}
             className="lg:hidden text-xs font-medium text-blue-700"
           >
-            {showDetails ? 'Hide details' : 'Add note, category or UTR'}
+            {showDetails ? 'Hide details' : 'Add a note or UTR'}
           </button>
 
           <div className={`${showDetails ? 'grid' : 'hidden lg:grid'} grid-cols-1 sm:grid-cols-2 gap-4`}>
@@ -747,12 +750,6 @@ export function UpiPayView({
               {error}
             </p>
           )}
-          {successMsg && (
-            <p className="text-xs font-medium text-emerald-700" role="status">
-              {successMsg}
-            </p>
-          )}
-
           <div className="hidden lg:block pt-4 border-t border-slate-200">{recordButtons}</div>
         </section>
 
@@ -802,63 +799,81 @@ export function UpiPayView({
 
           {links && (
             <div className={`${showQr ? 'mt-4' : ''} w-full lg:mt-6 space-y-3`}>
-              <div className="text-left">
-                <p className="font-display text-base font-semibold text-slate-900">
-                  Pay {formatINR(parsedAmount)} with
-                </p>
-                <p className="mt-1 text-xs text-slate-600 leading-relaxed">
-                  Tap your app. The payee and amount are filled in, so just check them and enter your PIN.
-                </p>
-              </div>
+              {isShopPayment ? (
+                <>
+                  <div className="text-left">
+                    <p className="font-display text-base font-semibold text-slate-900">
+                      Pay {formatINR(parsedAmount)} with
+                    </p>
+                    <p className="mt-1 text-xs text-slate-600 leading-relaxed">
+                      The shop and amount are filled in. If your app declines it, open the app
+                      yourself and paste the UPI ID, which is already copied.
+                    </p>
+                  </div>
 
-              <div className="grid grid-cols-4 gap-x-2 gap-y-3">
-                {UPI_APPS.filter((app) => upiApps.includes(app.id)).map((app) => (
+                  <div className="grid grid-cols-4 gap-x-2 gap-y-3">
+                    {UPI_APPS.filter((app) => upiApps.includes(app.id)).map((app) => (
+                      <button
+                        key={app.id}
+                        type="button"
+                        disabled={submitting}
+                        onClick={() => handleOpenApp(app)}
+                        aria-label={`Pay with ${app.name}`}
+                        className="flex flex-col items-center gap-1.5 text-[11px] font-medium text-slate-700 disabled:opacity-60 active:scale-95 transition-transform"
+                      >
+                        <UpiAppIcon id={app.id} />
+                        {app.name}
+                      </button>
+                    ))}
+                    <button
+                      type="button"
+                      disabled={submitting}
+                      onClick={() => handleLaunchApp('your UPI app', links.generic)}
+                      aria-label="Show all UPI apps on this phone"
+                      className="flex flex-col items-center gap-1.5 text-[11px] font-medium text-slate-700 disabled:opacity-60 active:scale-95 transition-transform"
+                    >
+                      <span className="w-12 h-12 rounded-2xl bg-slate-100 border border-slate-200 text-slate-600 flex items-center justify-center">
+                        <LayoutGrid className="w-5 h-5" />
+                      </span>
+                      All apps
+                    </button>
+                  </div>
                   <button
-                    key={app.id}
+                    type="button"
+                    onClick={onEditUpiApps}
+                    className="w-full text-xs font-medium text-blue-700"
+                  >
+                    Choose which apps show here
+                  </button>
+                  <button
                     type="button"
                     disabled={submitting}
-                    onClick={() => handleOpenApp(app)}
-                    aria-label={`Pay with ${app.name}`}
-                    className="flex flex-col items-center gap-1.5 text-[11px] font-medium text-slate-700 disabled:opacity-60 active:scale-95 transition-transform"
+                    onClick={handleCopyAndPaySafely}
+                    className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-medium text-blue-700 bg-blue-50 hover:bg-blue-100 disabled:opacity-60 rounded-lg transition-colors"
                   >
-                    <UpiAppIcon id={app.id} />
-                    {app.name}
+                    <Copy className="w-4 h-4" />
+                    Copy UPI ID instead
                   </button>
-                ))}
-                <button
-                  type="button"
-                  disabled={submitting}
-                  onClick={() => handleLaunchApp('your UPI app', links.generic)}
-                  aria-label="Show all UPI apps on this phone"
-                  className="flex flex-col items-center gap-1.5 text-[11px] font-medium text-slate-700 disabled:opacity-60 active:scale-95 transition-transform"
-                >
-                  <span className="w-12 h-12 rounded-2xl bg-slate-100 border border-slate-200 text-slate-600 flex items-center justify-center">
-                    <LayoutGrid className="w-5 h-5" />
-                  </span>
-                  All apps
-                </button>
-              </div>
-              <p className="text-left text-xs text-slate-500 leading-relaxed">
-                {!isShopPayment &&
-                  'If your app declines it, the UPI ID is already copied: open the app yourself, paste it and pay. '}
-                <button
-                  type="button"
-                  onClick={onEditUpiApps}
-                  className="!min-h-0 font-medium text-blue-700 underline underline-offset-2"
-                >
-                  Choose your apps
-                </button>
-              </p>
+                </>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    disabled={submitting}
+                    onClick={handleCopyAndPaySafely}
+                    className="w-full min-h-14 inline-flex items-center justify-center gap-2 px-4 text-base font-semibold text-white bg-blue-700 hover:bg-blue-800 disabled:opacity-60 rounded-xl transition-colors"
+                  >
+                    <Copy className="w-5 h-5" />
+                    {submitting ? 'Saving...' : 'Copy UPI ID to pay'}
+                  </button>
+                  <ol className="text-left text-sm text-slate-600 leading-relaxed list-decimal list-inside space-y-1">
+                    <li>Open your UPI app and choose pay to UPI ID.</li>
+                    <li>Paste, check the name, and pay {formatINR(parsedAmount)}.</li>
+                    <li>Come back here and confirm. It&rsquo;s saved in History.</li>
+                  </ol>
+                </>
+              )}
 
-              <button
-                type="button"
-                disabled={submitting}
-                onClick={handleCopyAndPaySafely}
-                className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-medium text-blue-700 bg-blue-50 hover:bg-blue-100 disabled:opacity-60 rounded-lg transition-colors"
-              >
-                {copiedKey === 'safe' ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
-                {copiedKey === 'safe' ? 'UPI ID copied' : 'Declined? Copy UPI ID and pay yourself'}
-              </button>
               <button
                 type="button"
                 disabled={submitting}
