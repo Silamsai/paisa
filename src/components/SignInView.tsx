@@ -37,10 +37,10 @@ export function SignInView({ onSignIn, error }: SignInViewProps) {
         </button>
       </header>
 
-      <main className="flex-1 w-full max-w-[1200px] mx-auto px-6 sm:px-10 py-10 lg:py-16 flex items-center">
+      <main className="flex-1 w-full max-w-[1200px] mx-auto px-6 sm:px-10 py-6 lg:py-16 flex items-center">
         <div className="w-full grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-stretch">
           <div className="lg:col-span-6 flex flex-col justify-center">
-            <h1 className="font-display text-4xl sm:text-5xl font-bold tracking-tight text-slate-900 leading-[1.12] [text-wrap:balance]">
+            <h1 className="font-display text-3xl sm:text-5xl font-bold tracking-tight text-slate-900 leading-[1.12] [text-wrap:balance]">
               Know where every rupee goes and what stays pending.
             </h1>
             <p className="mt-5 text-base sm:text-[17px] text-slate-600 leading-relaxed max-w-xl">
@@ -52,7 +52,7 @@ export function SignInView({ onSignIn, error }: SignInViewProps) {
                 type="button"
                 onClick={handleClick}
                 disabled={signingIn}
-                className="inline-flex items-center gap-3 px-5 py-3 text-sm font-semibold text-slate-900 bg-white border border-slate-300 hover:bg-slate-50 disabled:opacity-60 rounded-lg transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2"
+                className="w-full sm:w-auto justify-center inline-flex items-center gap-3 px-5 py-3.5 text-sm font-semibold text-slate-900 bg-white border border-slate-300 hover:bg-slate-50 disabled:opacity-60 rounded-lg transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2"
               >
                 <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
                   <path
@@ -112,7 +112,7 @@ export function SignInView({ onSignIn, error }: SignInViewProps) {
             </div>
           </div>
 
-          <div className="lg:col-span-6 flex">
+          <div className="hidden sm:flex lg:col-span-6">
             <div className="relative w-full min-h-[320px] lg:min-h-[460px] rounded-xl overflow-hidden border border-slate-200 bg-slate-900">
               {!imgFailed ? (
                 <img

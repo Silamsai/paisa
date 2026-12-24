@@ -134,7 +134,12 @@ function parseRawQueryPairs(queryString: string): Array<[string, string]> {
     const eqIdx = part.indexOf('=');
     const rawKey = eqIdx === -1 ? part : part.slice(0, eqIdx);
     const rawVal = eqIdx === -1 ? '' : part.slice(eqIdx + 1);
-    const key = decodeURIComponent(rawKey.replace(/\+/g, ' ')).trim().toLowerCase();
+    let key = '';
+    try {
+      key = decodeURIComponent(rawKey.replace(/\+/g, ' ')).trim().toLowerCase();
+    } catch {
+      key = rawKey.trim().toLowerCase();
+    }
     if (!key) continue;
     let val = '';
     try {
@@ -269,7 +274,12 @@ export function parseUpiQrPayload(raw: string): ParsedUpiQr | null {
     const rawQuery = text.slice(queryStart + 1).trim();
     const pairs = parseRawQueryPairs(rawQuery);
     const paramMap: Record<string, string> = {};
+    const seenKeys = new Set<string>();
     for (const [k, v] of pairs) {
+      // Reject repeated fields: with two `pa` values we could display one payee
+      // while the UPI app pays the other.
+      if (seenKeys.has(k)) return null;
+      seenKeys.add(k);
       if (v) paramMap[k] = v;
     }
 
@@ -344,8 +354,10 @@ export function exportTransactionsCsv(transactions: Transaction[]): void {
   ];
 
   const escapeCsv = (val: string | number) => {
-    const str = String(val ?? '');
-    if (/[",\n]/.test(str)) {
+    const raw = String(val ?? '');
+    // Prefix formula-like text so spreadsheet apps treat it as plain text.
+    const str = /^\s*[=+\-@]/.test(raw) ? `'${raw}` : raw;
+    if (/[",\r\n]/.test(str)) {
       return `"${str.replace(/"/g, '""')}"`;
     }
     return str;

@@ -40,6 +40,7 @@ export function TransactionsView({
   const [categoryFilter, setCategoryFilter] = useState<string>('all');
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [openId, setOpenId] = useState<string | null>(null);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -103,12 +104,12 @@ export function TransactionsView({
             />
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center gap-2">
             <select
               aria-label="Filter by category"
               value={categoryFilter}
               onChange={(e) => setCategoryFilter(e.target.value)}
-              className="px-3 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600"
+              className="flex-1 lg:flex-none min-w-0 px-3 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600"
             >
               <option value="all">All categories</option>
               {CATEGORIES.map((cat) => (
@@ -131,7 +132,7 @@ export function TransactionsView({
             <button
               type="button"
               onClick={() => onOpenNew()}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-white bg-blue-700 hover:bg-blue-800 rounded-lg transition-colors whitespace-nowrap shrink-0"
+              className="hidden lg:inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-white bg-blue-700 hover:bg-blue-800 rounded-lg transition-colors whitespace-nowrap shrink-0"
             >
               <Plus className="w-3.5 h-3.5" />
               Add Entry
@@ -140,14 +141,14 @@ export function TransactionsView({
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="inline-flex items-center p-1 bg-slate-100 rounded-lg">
+          <div className="w-full sm:w-auto flex flex-col sm:flex-row gap-2">
+            <div className="flex items-center p-1 bg-slate-100 rounded-lg">
               {(['all', 'sent', 'received'] as const).map((dir) => (
                 <button
                   key={dir}
                   type="button"
                   onClick={() => setDirectionFilter(dir)}
-                  className={`px-3 py-1 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
+                  className={`flex-1 sm:flex-none px-3 py-1 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
                     directionFilter === dir
                       ? 'bg-white text-slate-900 shadow-xs'
                       : 'text-slate-600 hover:text-slate-900'
@@ -158,13 +159,13 @@ export function TransactionsView({
               ))}
             </div>
 
-            <div className="inline-flex items-center p-1 bg-slate-100 rounded-lg">
+            <div className="flex items-center p-1 bg-slate-100 rounded-lg">
               {(['all', 'completed', 'pending'] as const).map((st) => (
                 <button
                   key={st}
                   type="button"
                   onClick={() => setStatusFilter(st)}
-                  className={`px-3 py-1 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
+                  className={`flex-1 sm:flex-none px-3 py-1 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
                     statusFilter === st
                       ? 'bg-white text-slate-900 shadow-xs'
                       : 'text-slate-600 hover:text-slate-900'
@@ -205,7 +206,100 @@ export function TransactionsView({
             </button>
           </div>
         ) : (
-          <div className="overflow-x-auto">
+          <>
+          <ul className="md:hidden divide-y divide-slate-100">
+            {filtered.map((tx) => {
+              const isOpen = openId === tx.id;
+              return (
+                <li key={tx.id}>
+                  <button
+                    type="button"
+                    aria-expanded={isOpen}
+                    onClick={() => setOpenId(isOpen ? null : tx.id)}
+                    className="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left active:bg-slate-50"
+                  >
+                    <span className="min-w-0">
+                      <span className="block text-sm font-medium text-slate-900 truncate">{tx.title}</span>
+                      <span className="block text-xs text-slate-500 truncate mt-0.5">
+                        {tx.payeeName} · {formatDisplayDate(tx.date)}
+                      </span>
+                    </span>
+                    <span className="text-right shrink-0">
+                      <span
+                        className={`block font-mono text-sm font-semibold tabular-nums ${
+                          tx.direction === 'received' ? 'text-emerald-700' : 'text-slate-900'
+                        }`}
+                      >
+                        {tx.direction === 'received' ? '+' : '-'}
+                        {formatINR(tx.amount)}
+                      </span>
+                      {tx.status === 'pending' && (
+                        <span className="block text-xs font-medium text-amber-700 mt-0.5">
+                          {tx.direction === 'sent' ? 'To Pay' : 'To Receive'}
+                        </span>
+                      )}
+                    </span>
+                  </button>
+                  {isOpen && (
+                    <div className="px-4 pb-4 space-y-3">
+                      <p className="text-xs text-slate-500 break-words">
+                        {tx.category} · {PAYMENT_METHOD_LABELS[tx.paymentMethod]}
+                        {tx.payeeUpiId ? ` · ${tx.payeeUpiId}` : ''}
+                        {tx.upiRef ? ` · Ref ${tx.upiRef}` : ''}
+                        {tx.notes ? ` · ${tx.notes}` : ''}
+                      </p>
+                      <div className="flex gap-2">
+                        {tx.status === 'pending' && tx.direction === 'sent' && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              onStartUpiPay({
+                                payeeName: tx.payeeName,
+                                payeeUpiId: tx.payeeUpiId,
+                                amount: String(tx.amount),
+                                note: tx.title,
+                                category: tx.category,
+                                contactId: tx.contactId,
+                                pendingTransactionId: tx.id,
+                              })
+                            }
+                            className="flex-1 text-xs font-medium text-white bg-blue-700 rounded-lg"
+                          >
+                            Pay
+                          </button>
+                        )}
+                        {tx.status === 'pending' && (
+                          <button
+                            type="button"
+                            onClick={() => onSettle(tx)}
+                            className="flex-1 text-xs font-medium text-emerald-800 bg-emerald-50 rounded-lg"
+                          >
+                            Settle
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => onEdit(tx)}
+                          className="flex-1 text-xs font-medium text-slate-700 bg-slate-100 rounded-lg"
+                        >
+                          Edit
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDelete(tx)}
+                          disabled={deletingId === tx.id}
+                          className="flex-1 text-xs font-medium text-red-700 bg-red-50 disabled:opacity-40 rounded-lg"
+                        >
+                          Delete
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+          <div className="hidden md:block overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="border-b border-slate-200 bg-slate-50/70 text-xs font-medium text-slate-500">
@@ -337,6 +431,7 @@ export function TransactionsView({
               </tbody>
             </table>
           </div>
+          </>
         )}
       </div>
     </div>

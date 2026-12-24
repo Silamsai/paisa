@@ -81,12 +81,12 @@ export function UpiReturnModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-slate-950/50 flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 bg-slate-950/50 flex items-end sm:items-center justify-center sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="upi-return-title"
     >
-      <div className="w-full max-w-md bg-white border border-slate-200 rounded-xl overflow-hidden">
+      <div className="w-full sm:max-w-md bg-white border border-slate-200 rounded-t-2xl sm:rounded-xl max-h-[92dvh] overflow-y-auto pb-[env(safe-area-inset-bottom)]">
         <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between gap-4">
           <h2 id="upi-return-title" className="font-display text-base font-semibold text-slate-900">
             Confirm UPI payment

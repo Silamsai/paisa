@@ -16,6 +16,40 @@
   }
 }
 
+/* Phone ergonomics */
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  button, a, select, label {
+    touch-action: manipulation;
+  }
+
+  @media (pointer: coarse) {
+    button {
+      min-height: 40px;
+      min-width: 40px;
+    }
+  }
+}
+
+/* Unlayered so it beats text-sm/text-xs: iOS zooms the page when a focused field is under 16px */
+@media (max-width: 1023px) {
+  input:not([type='checkbox']), select, textarea {
+    font-size: 16px;
+    min-height: 44px;
+  }
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
 .tabular-nums {
   font-variant-numeric: tabular-nums;
 }

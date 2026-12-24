@@ -152,12 +152,12 @@ export function TransactionModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-slate-950/45 flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 bg-slate-950/45 flex items-end sm:items-center justify-center sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="tx-modal-title"
     >
-      <div className="w-full max-w-lg bg-white border border-slate-200 rounded-xl overflow-hidden max-h-[92vh] flex flex-col">
+      <div className="w-full sm:max-w-lg bg-white border border-slate-200 rounded-t-2xl sm:rounded-xl overflow-hidden max-h-[92dvh] flex flex-col">
         <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between gap-4 shrink-0">
           <h2 id="tx-modal-title" className="font-display text-base font-semibold text-slate-900">
             {heading}
@@ -172,7 +172,7 @@ export function TransactionModal({
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-6 space-y-4 overflow-y-auto">
+        <form onSubmit={handleSubmit} className="px-5 pt-5 sm:px-6 space-y-4 overflow-y-auto">
           {mode === 'settle' ? (
             <>
               <div className="p-4 bg-slate-50 border border-slate-200 rounded-lg">
@@ -236,7 +236,7 @@ export function TransactionModal({
             </>
           ) : (
             <>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="inline-flex items-center p-1 bg-slate-100 rounded-lg">
                   {(['sent', 'received'] as const).map((d) => (
                     <button
@@ -328,6 +328,7 @@ export function TransactionModal({
                   </label>
                   <input
                     type="number"
+                    inputMode="decimal"
                     required
                     min="0.01"
                     step="0.01"
@@ -419,6 +420,9 @@ export function TransactionModal({
                 <input
                   type="text"
                   maxLength={100}
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
                   value={payeeUpiId}
                   onChange={(e) => setPayeeUpiId(e.target.value)}
                   placeholder="name@okaxis"
@@ -446,7 +450,7 @@ export function TransactionModal({
             </p>
           )}
 
-          <div className="pt-3 border-t border-slate-200 flex items-center justify-end gap-2">
+          <div className="sticky bottom-0 -mx-5 sm:-mx-6 px-5 sm:px-6 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] bg-white border-t border-slate-200 flex items-center justify-end gap-2">
             <button
               type="button"
               onClick={onClose}
@@ -457,7 +461,7 @@ export function TransactionModal({
             <button
               type="submit"
               disabled={saving}
-              className="px-5 py-2 text-sm font-medium text-white bg-blue-700 hover:bg-blue-800 disabled:opacity-60 rounded-lg transition-colors whitespace-nowrap shrink-0"
+              className="flex-1 sm:flex-none px-5 py-2.5 text-sm font-medium text-white bg-blue-700 hover:bg-blue-800 disabled:opacity-60 rounded-lg transition-colors whitespace-nowrap shrink-0"
             >
               {saving
                 ? 'Saving...'

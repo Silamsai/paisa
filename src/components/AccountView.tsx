@@ -209,7 +209,7 @@ export function AccountView({
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         <form
           onSubmit={handleSubmit}
-          className="lg:col-span-8 bg-white border border-slate-200 rounded-xl p-6 space-y-5"
+          className="lg:col-span-8 bg-white border border-slate-200 rounded-xl p-4 sm:p-6 space-y-5"
         >
           <div className="flex items-center gap-4 pb-5 border-b border-slate-100">
             {user.photoURL ? (
@@ -285,6 +285,9 @@ export function AccountView({
                 id="acc-upi"
                 type="text"
                 maxLength={100}
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
                 value={defaultUpiId}
                 onChange={(e) => setDefaultUpiId(e.target.value)}
                 placeholder="e.g. yourname@okaxis"
@@ -304,6 +307,7 @@ export function AccountView({
               <input
                 id="acc-budget"
                 type="number"
+                inputMode="decimal"
                 min="0"
                 step="100"
                 value={monthlyBudget}
@@ -329,7 +333,7 @@ export function AccountView({
             <button
               type="submit"
               disabled={saving}
-              className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-medium text-white bg-blue-700 hover:bg-blue-800 disabled:opacity-60 rounded-lg transition-colors whitespace-nowrap shrink-0"
+              className="w-full sm:w-auto justify-center inline-flex items-center gap-2 px-5 py-2.5 text-sm font-medium text-white bg-blue-700 hover:bg-blue-800 disabled:opacity-60 rounded-lg transition-colors whitespace-nowrap shrink-0"
             >
               <Save className="w-4 h-4" />
               {saving ? 'Saving...' : 'Save Account Details'}
@@ -357,7 +361,7 @@ export function AccountView({
               />
             ) : (
               <div className="w-[168px] h-[168px] bg-slate-50 rounded-lg flex items-center justify-center px-4 text-xs text-slate-500 leading-relaxed">
-                Add your UPI ID on the left and save to display your personal QR code.
+                Add your UPI ID above and save to display your personal QR code.
               </div>
             )}
           </div>
@@ -468,7 +472,7 @@ export function AccountView({
 
         {/* Breakdown tables */}
         <div className="grid grid-cols-1 lg:grid-cols-2 divide-y lg:divide-y-0 lg:divide-x divide-slate-200">
-          <div className="p-6">
+          <div className="p-4 sm:p-6">
             <h3 className="font-display text-sm font-semibold text-slate-900 mb-3">
               Spending by category
             </h3>
@@ -504,7 +508,7 @@ export function AccountView({
             )}
           </div>
 
-          <div className="p-6">
+          <div className="p-4 sm:p-6">
             <h3 className="font-display text-sm font-semibold text-slate-900 mb-3">
               Top people & places paid
             </h3>

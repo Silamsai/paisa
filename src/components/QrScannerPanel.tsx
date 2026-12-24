@@ -14,6 +14,8 @@ export function QrScannerPanel({ onScanned }: QrScannerPanelProps) {
   const rafRef = useRef<number | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
+  const mountedRef = useRef(true);
+
   const [scanning, setScanning] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [manualRaw, setManualRaw] = useState('');
@@ -34,7 +36,11 @@ export function QrScannerPanel({ onScanned }: QrScannerPanelProps) {
   }, []);
 
   useEffect(() => {
-    return () => stopCamera();
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      stopCamera();
+    };
   }, [stopCamera]);
 
   const handleDecoded = useCallback(
@@ -68,6 +74,12 @@ export function QrScannerPanel({ onScanned }: QrScannerPanelProps) {
         },
         audio: false,
       });
+
+      // The user may have left this screen while the permission prompt was open
+      if (!mountedRef.current) {
+        stream.getTracks().forEach((track) => track.stop());
+        return;
+      }
 
       streamRef.current = stream;
       setScanning(true);
@@ -113,6 +125,12 @@ export function QrScannerPanel({ onScanned }: QrScannerPanelProps) {
     }
   };
 
+  // Tapping Scan should go straight to the camera
+  useEffect(() => {
+    void startCamera();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = '';
@@ -156,18 +174,18 @@ export function QrScannerPanel({ onScanned }: QrScannerPanelProps) {
   };
 
   return (
-    <div className="bg-white border border-slate-200 rounded-xl p-6 space-y-5">
+    <div className="bg-white border border-slate-200 rounded-xl p-4 sm:p-6 space-y-4 sm:space-y-5">
       <div>
         <h2 className="font-display text-lg font-semibold text-slate-900">
           Scan & pay any UPI QR code
         </h2>
-        <p className="mt-1 text-xs text-slate-500 leading-relaxed">
+        <p className="hidden sm:block mt-1 text-xs text-slate-500 leading-relaxed">
           Point your camera at a shopkeeper&rsquo;s or friend&rsquo;s QR code (PhonePe, GPay, Paytm, BharatPe, BHIM) or upload a screenshot. Paisa fills in their details automatically.
         </p>
       </div>
 
       {/* Camera viewport */}
-      <div className="relative w-full aspect-[4/3] max-h-[360px] rounded-xl overflow-hidden bg-slate-900 border border-slate-200 flex items-center justify-center">
+      <div className="relative w-full aspect-square sm:aspect-[4/3] max-h-[55dvh] sm:max-h-[360px] rounded-xl overflow-hidden bg-slate-900 border border-slate-200 flex items-center justify-center">
         <video
           ref={videoRef}
           muted
@@ -192,21 +210,21 @@ export function QrScannerPanel({ onScanned }: QrScannerPanelProps) {
       </div>
 
       {/* Action buttons */}
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="grid grid-cols-2 sm:flex items-center gap-3">
         {!scanning ? (
           <button
             type="button"
             onClick={startCamera}
-            className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold text-white bg-blue-700 hover:bg-blue-800 rounded-lg transition-colors whitespace-nowrap shrink-0"
+            className="inline-flex items-center justify-center gap-2 px-3 sm:px-5 py-2.5 text-sm font-semibold text-white bg-blue-700 hover:bg-blue-800 rounded-lg transition-colors whitespace-nowrap shrink-0"
           >
             <Camera className="w-4 h-4" />
-            Open Camera Scanner
+            Open Camera
           </button>
         ) : (
           <button
             type="button"
             onClick={stopCamera}
-            className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold text-slate-900 bg-slate-200 hover:bg-slate-300 rounded-lg transition-colors whitespace-nowrap shrink-0"
+            className="inline-flex items-center justify-center gap-2 px-3 sm:px-5 py-2.5 text-sm font-semibold text-slate-900 bg-slate-200 hover:bg-slate-300 rounded-lg transition-colors whitespace-nowrap shrink-0"
           >
             <CameraOff className="w-4 h-4" />
             Stop Camera
@@ -216,7 +234,7 @@ export function QrScannerPanel({ onScanned }: QrScannerPanelProps) {
         <button
           type="button"
           onClick={() => fileInputRef.current?.click()}
-          className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-medium text-slate-700 border border-slate-200 hover:bg-slate-50 rounded-lg transition-colors whitespace-nowrap shrink-0"
+          className="inline-flex items-center justify-center gap-2 px-3 sm:px-4 py-2.5 text-sm font-medium text-slate-700 border border-slate-200 hover:bg-slate-50 rounded-lg transition-colors whitespace-nowrap shrink-0"
         >
           <ImageUp className="w-4 h-4" />
           Upload QR Photo

@@ -39,12 +39,12 @@ export function PWAInstallButton({ compact = false }: PWAInstallButtonProps) {
 
       {showGuide && (
         <div
-          className="fixed inset-0 z-50 bg-slate-950/50 flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-slate-950/50 flex items-end sm:items-center justify-center sm:p-4"
           role="dialog"
           aria-modal="true"
           aria-labelledby="install-guide-title"
         >
-          <div className="w-full max-w-sm bg-white border border-slate-200 rounded-xl p-6">
+          <div className="w-full sm:max-w-sm bg-white border border-slate-200 rounded-t-2xl sm:rounded-xl p-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
             <div className="flex items-center justify-between gap-3">
               <h3 id="install-guide-title" className="font-display text-base font-semibold text-slate-900">
                 Install Paisa on your phone

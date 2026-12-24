@@ -416,7 +416,7 @@ export function OverviewView({
         {quickPeople.length > 0 && (
           <div className="mt-4 pt-4 border-t border-slate-100">
             <p className="text-xs font-medium text-slate-500 mb-3">Quick pay people</p>
-            <div className="flex items-start gap-4 overflow-x-auto pb-1">
+            <div className="flex items-start gap-4 overflow-x-auto no-scrollbar pb-1">
               {quickPeople.map((person) => (
                 <button
                   key={person.name}
@@ -508,12 +508,12 @@ export function OverviewView({
     monthlyBudget > 0 ? Math.min(100, Math.round((metrics.sentThisMonth / monthlyBudget) * 100)) : 0;
 
   return (
-    <div className="space-y-5 sm:space-y-6">
+    <div className="flex flex-col gap-5 sm:gap-6">
       {quickActionsBar}
 
       {/* 2x2 mobile / 4-col desktop KPI grid */}
-      <section className="grid grid-cols-2 lg:grid-cols-4 bg-white border border-slate-200 rounded-2xl overflow-hidden divide-y lg:divide-y-0 divide-x divide-slate-200">
-        <div className="p-4 sm:p-5">
+      <section className="grid grid-cols-2 lg:grid-cols-4 gap-px bg-slate-200 border border-slate-200 rounded-2xl overflow-hidden">
+        <div className="bg-white p-4 sm:p-5">
           <p className="text-xs font-medium text-slate-500">Sent (month)</p>
           <p className="mt-1.5 font-mono text-lg sm:text-2xl font-semibold text-slate-900 tabular-nums">
             {formatINR(metrics.sentThisMonth)}
@@ -523,7 +523,7 @@ export function OverviewView({
           </p>
         </div>
 
-        <div className="p-4 sm:p-5">
+        <div className="bg-white p-4 sm:p-5">
           <p className="text-xs font-medium text-slate-500">Received</p>
           <p className="mt-1.5 font-mono text-lg sm:text-2xl font-semibold text-emerald-700 tabular-nums">
             {formatINR(metrics.receivedThisMonth)}
@@ -537,7 +537,7 @@ export function OverviewView({
         <button
           type="button"
           onClick={() => onNavigate('pending')}
-          className="p-4 sm:p-5 text-left hover:bg-slate-50 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-600"
+          className="bg-white p-4 sm:p-5 text-left hover:bg-slate-50 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-600"
         >
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs font-medium text-slate-500">To pay</span>
@@ -555,7 +555,7 @@ export function OverviewView({
         <button
           type="button"
           onClick={() => onNavigate('pending')}
-          className="p-4 sm:p-5 text-left hover:bg-slate-50 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-600"
+          className="bg-white p-4 sm:p-5 text-left hover:bg-slate-50 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-600"
         >
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs font-medium text-slate-500">To receive</span>
@@ -591,6 +591,7 @@ export function OverviewView({
               <div className="flex items-center gap-2">
                 <input
                   type="number"
+                  inputMode="decimal"
                   min="0"
                   step="100"
                   value={budgetDraft}
@@ -644,7 +645,7 @@ export function OverviewView({
       </section>
 
       {/* Main Analytics Row */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 items-stretch">
+      <div className="order-1 lg:order-none grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 items-stretch">
         <section className="lg:col-span-7 bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 flex flex-col">
           <div className="flex items-center justify-between gap-4 mb-5">
             <div>
@@ -799,7 +800,7 @@ export function OverviewView({
           )}
         </section>
 
-        <section className="lg:col-span-7 bg-white border border-slate-200 rounded-2xl overflow-hidden">
+        <section className="order-first lg:order-none lg:col-span-7 bg-white border border-slate-200 rounded-2xl overflow-hidden">
           <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between gap-4">
             <h2 className="font-display text-base font-semibold text-slate-900">
               Recent activity

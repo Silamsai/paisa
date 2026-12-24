@@ -84,6 +84,10 @@ export function UpiPayView({
   const [saveContact, setSaveContact] = useState(false);
   const [pendingTxId, setPendingTxId] = useState<string | undefined>(undefined);
   const [scannedQr, setScannedQr] = useState<ParsedUpiQr | null>(null);
+  // Phone layout: known payee shown as a card, extras and QR tucked away
+  const [payeeKnown, setPayeeKnown] = useState(false);
+  const [showDetails, setShowDetails] = useState(false);
+  const [showQr, setShowQr] = useState(false);
 
   const qrWrapperRef = useRef<HTMLDivElement | null>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
@@ -102,6 +106,7 @@ export function UpiPayView({
     setNote(draft.note || restoredQr?.note || '');
     setCategory(draft.category || 'Family & Friends');
     setPendingTxId(draft.pendingTransactionId);
+    setPayeeKnown(Boolean((draft.payeeName || restoredQr?.payeeName) && (restoredQr?.payeeUpiId || draft.payeeUpiId)));
     setScannedQr(restoredQr);
     setRefId(generateUpiRef());
     setUtrInput('');
@@ -119,6 +124,7 @@ export function UpiPayView({
       setPayeeName(found.name);
       setPayeeUpiId(found.upiId);
       setCategory(found.category);
+      setPayeeKnown(Boolean(found.upiId));
       setSaveContact(false);
     }
   };
@@ -131,6 +137,7 @@ export function UpiPayView({
     (UPI_ID_REGEX.test(rawUpi) ||
       Boolean(scannedQr && /^[a-zA-Z0-9._-]{2,64}@[a-zA-Z0-9.-]{2,32}$/.test(rawUpi)));
   const isAmountValid = Number.isFinite(parsedAmount) && parsedAmount > 0 && parsedAmount <= 100000000;
+  const showPayeeCard = payeeKnown && isUpiValid && payeeName.trim().length > 0;
   const isReady = payeeName.trim().length > 0 && isUpiValid && isAmountValid;
 
   const isSignedQrModified = Boolean(
@@ -175,6 +182,7 @@ export function UpiPayView({
     setPendingTxId(undefined);
     setScannedQr(null);
     setSaveContact(false);
+    setPayeeKnown(false);
     setRefId(generateUpiRef());
   };
 
@@ -396,6 +404,7 @@ export function UpiPayView({
     setSelectedContactId('');
     setPendingTxId(undefined);
     setScannedQr(parsed);
+    setPayeeKnown(true);
     setPayeeName(parsed.payeeName);
     setPayeeUpiId(parsed.payeeUpiId);
     setAmount(parsed.amount || '');
@@ -410,15 +419,41 @@ export function UpiPayView({
     setMode('pay');
   };
 
+  const recordButtons = (
+          <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-3">
+            <button
+              type="button"
+              onClick={handleRecordPaid}
+              disabled={submitting}
+              className="justify-center inline-flex items-center gap-2 px-5 py-2.5 text-sm font-medium text-white bg-blue-700 hover:bg-blue-800 disabled:opacity-60 rounded-lg transition-colors whitespace-nowrap shrink-0"
+            >
+              <CheckCircle2 className="w-4 h-4" />
+              {pendingTxId ? "I've Paid — Settle Due" : "I've Paid — Record It"}
+            </button>
+
+            {!pendingTxId && (
+              <button
+                type="button"
+                onClick={handleSaveAsPending}
+                disabled={submitting}
+                className="justify-center inline-flex items-center gap-2 px-4 py-2.5 text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 disabled:opacity-60 rounded-lg transition-colors whitespace-nowrap shrink-0"
+              >
+                <Clock className="w-4 h-4" />
+                Save as Pending
+              </button>
+            )}
+          </div>
+  );
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 sm:space-y-6">
       {/* Mode switcher: Enter UPI / Generate QR vs Scan & Pay */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="inline-flex items-center p-1 bg-slate-200/70 rounded-lg">
+        <div className="w-full sm:w-auto flex items-center p-1 bg-slate-200/70 rounded-lg">
           <button
             type="button"
             onClick={() => setMode('scan')}
-            className={`inline-flex items-center gap-2 px-4 py-2 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
+            className={`flex-1 sm:flex-none justify-center inline-flex items-center gap-2 px-4 py-2 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
               mode === 'scan'
                 ? 'bg-white text-slate-900 shadow-xs'
                 : 'text-slate-600 hover:text-slate-900'
@@ -430,7 +465,7 @@ export function UpiPayView({
           <button
             type="button"
             onClick={() => setMode('pay')}
-            className={`inline-flex items-center gap-2 px-4 py-2 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
+            className={`flex-1 sm:flex-none justify-center inline-flex items-center gap-2 px-4 py-2 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
               mode === 'pay'
                 ? 'bg-white text-slate-900 shadow-xs'
                 : 'text-slate-600 hover:text-slate-900'
@@ -447,20 +482,39 @@ export function UpiPayView({
           <QrScannerPanel onScanned={handleScannedQr} />
         </div>
       ) : (
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 items-start">
         {/* Left: Payment Details */}
-        <section className="lg:col-span-7 bg-white border border-slate-200 rounded-xl p-6 space-y-5">
+        <section className="lg:col-span-7 bg-white border border-slate-200 rounded-xl p-4 sm:p-6 space-y-5">
           <div>
             <h2 className="font-display text-lg font-semibold text-slate-900">
               {pendingTxId ? 'Pay pending due via UPI' : 'Create UPI payment'}
             </h2>
-            <p className="mt-1 text-xs text-slate-500 leading-relaxed">
+            <p className="hidden sm:block mt-1 text-xs text-slate-500 leading-relaxed">
               Generate a pre-filled NPCI UPI QR code and mobile app link, pay safely in GPay, PhonePe, Paytm, or BHIM, then confirm to log it in your ledger.
             </p>
           </div>
 
+          {showPayeeCard && (
+            <div className="lg:hidden flex items-center gap-3 p-3 bg-slate-50 border border-slate-200 rounded-xl">
+              <span className="w-11 h-11 rounded-full bg-blue-700 text-white font-display font-semibold flex items-center justify-center shrink-0">
+                {payeeName.trim().slice(0, 1).toUpperCase()}
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-semibold text-slate-900 truncate">{payeeName.trim()}</p>
+                <p className="text-xs font-mono text-slate-600 break-all">{rawUpi}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPayeeKnown(false)}
+                className="px-2 text-xs font-medium text-blue-700 shrink-0"
+              >
+                Change
+              </button>
+            </div>
+          )}
+
           {contacts.length > 0 && (
-            <div>
+            <div className={showPayeeCard ? 'hidden lg:block' : ''}>
               <label
                 htmlFor="upi-contact-select"
                 className="block text-xs font-medium text-slate-700 mb-1.5"
@@ -484,7 +538,7 @@ export function UpiPayView({
             </div>
           )}
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className={`${showPayeeCard ? 'hidden lg:grid' : 'grid'} grid-cols-1 sm:grid-cols-2 gap-4`}>
             <div>
               <label
                 htmlFor="upi-payee-name"
@@ -514,6 +568,9 @@ export function UpiPayView({
                 id="upi-id-input"
                 type="text"
                 maxLength={100}
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
                 value={payeeUpiId}
                 onChange={(e) => {
                   const next = e.target.value;
@@ -552,27 +609,28 @@ export function UpiPayView({
                 Amount (INR)
               </label>
               <div className="relative">
-                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-slate-500 font-mono">
+                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xl lg:text-sm text-slate-500 font-mono">
                   ₹
                 </span>
                 <input
                   id="upi-amount"
                   type="number"
+                  inputMode="decimal"
                   min="1"
                   step="0.01"
                   value={amount}
                   onChange={(e) => setAmount(e.target.value)}
                   placeholder="0.00"
-                  className="w-full pl-7 pr-3 py-2 text-sm font-mono font-medium border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600 tabular-nums"
+                  className="w-full pl-9 lg:pl-7 pr-3 py-3 lg:py-2 text-sm max-lg:!text-3xl font-mono font-medium border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600 tabular-nums"
                 />
               </div>
-              <div className="mt-2 flex flex-wrap gap-1.5">
+              <div className="mt-2 grid grid-cols-5 lg:flex lg:flex-wrap gap-1.5">
                 {[100, 250, 500, 1000, 2000].map((preset) => (
                   <button
                     key={preset}
                     type="button"
                     onClick={() => setAmount(String(preset))}
-                    className="px-2.5 py-1 text-xs font-mono text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-md transition-colors tabular-nums"
+                    className="px-1 lg:px-2.5 py-1 text-xs font-mono text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-md transition-colors tabular-nums"
                   >
                     ₹{preset}
                   </button>
@@ -580,7 +638,7 @@ export function UpiPayView({
               </div>
             </div>
 
-            <div>
+            <div className={showDetails ? '' : 'hidden lg:block'}>
               <label
                 htmlFor="upi-category"
                 className="block text-xs font-medium text-slate-700 mb-1.5"
@@ -602,7 +660,16 @@ export function UpiPayView({
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <button
+            type="button"
+            aria-expanded={showDetails}
+            onClick={() => setShowDetails((v) => !v)}
+            className="lg:hidden text-xs font-medium text-blue-700"
+          >
+            {showDetails ? 'Hide details' : 'Add note, category or UTR'}
+          </button>
+
+          <div className={`${showDetails ? 'grid' : 'hidden lg:grid'} grid-cols-1 sm:grid-cols-2 gap-4`}>
             <div>
               <label
                 htmlFor="upi-note"
@@ -663,40 +730,18 @@ export function UpiPayView({
             </p>
           )}
 
-          <div className="pt-4 border-t border-slate-200 flex flex-wrap items-center gap-3">
-            <button
-              type="button"
-              onClick={handleRecordPaid}
-              disabled={submitting}
-              className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-medium text-white bg-blue-700 hover:bg-blue-800 disabled:opacity-60 rounded-lg transition-colors whitespace-nowrap shrink-0"
-            >
-              <CheckCircle2 className="w-4 h-4" />
-              {pendingTxId ? "I've Paid — Settle Due" : "I've Paid — Record It"}
-            </button>
-
-            {!pendingTxId && (
-              <button
-                type="button"
-                onClick={handleSaveAsPending}
-                disabled={submitting}
-                className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 disabled:opacity-60 rounded-lg transition-colors whitespace-nowrap shrink-0"
-              >
-                <Clock className="w-4 h-4" />
-                Save as Pending
-              </button>
-            )}
-          </div>
+          <div className="hidden lg:block pt-4 border-t border-slate-200">{recordButtons}</div>
         </section>
 
         {/* Right: Live Scannable QR & Deep Links */}
-        <section className="lg:col-span-5 bg-white border border-slate-200 rounded-xl p-6 flex flex-col items-center text-center">
-          <p className="text-xs font-medium text-slate-500">
+        <section className="lg:col-span-5 bg-white border border-slate-200 rounded-xl p-4 sm:p-6 flex flex-col items-center text-center">
+          <p className={`${showQr ? '' : 'hidden lg:block'} text-xs font-medium text-slate-500`}>
             Scan with any UPI app
           </p>
 
           <div
             ref={qrWrapperRef}
-            className="mt-4 p-5 bg-white border border-slate-200 rounded-xl flex items-center justify-center"
+            className={`${showQr ? 'flex' : 'hidden lg:flex'} mt-4 p-5 bg-white border border-slate-200 rounded-xl items-center justify-center`}
           >
             {links ? (
               <QRCodeSVG
@@ -716,7 +761,13 @@ export function UpiPayView({
             )}
           </div>
 
-          <div className="mt-4">
+          {!links && (
+            <p className="lg:hidden text-sm text-slate-500">
+              Enter a payee, UPI ID and amount to see your payment options.
+            </p>
+          )}
+
+          <div className="hidden lg:block mt-4">
             <p className="font-mono text-2xl font-semibold text-slate-900 tabular-nums">
               {isAmountValid ? formatINR(parsedAmount, true) : '₹0.00'}
             </p>
@@ -727,14 +778,14 @@ export function UpiPayView({
           </div>
 
           {links && (
-            <div className="w-full mt-6 space-y-3">
+            <div className={`${showQr ? 'mt-4' : ''} w-full lg:mt-6 space-y-3`}>
               {/* Recommended flow: avoids NPCI browser deep-link blocks */}
               <div className="space-y-2">
                 <button
                   type="button"
                   disabled={submitting}
                   onClick={handleCopyAndPaySafely}
-                  className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold text-white bg-blue-700 hover:bg-blue-800 disabled:opacity-60 rounded-lg transition-colors"
+                  className="w-full inline-flex items-center justify-center gap-2 px-4 py-3.5 lg:py-2.5 text-sm font-semibold text-white bg-blue-700 hover:bg-blue-800 disabled:opacity-60 rounded-lg transition-colors"
                 >
                   {copiedKey === 'safe' ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
                   {copiedKey === 'safe' ? 'Copied — Paste in UPI App' : 'Copy UPI ID & Pay Safely'}
@@ -748,6 +799,14 @@ export function UpiPayView({
                 >
                   <Share2 className="w-3.5 h-3.5" />
                   Share / Save QR for Gallery Scan
+                </button>
+                <button
+                  type="button"
+                  aria-expanded={showQr}
+                  onClick={() => setShowQr((v) => !v)}
+                  className="lg:hidden w-full text-xs font-medium text-slate-600"
+                >
+                  {showQr ? 'Hide QR code' : 'Show QR code (for another phone to scan)'}
                 </button>
               </div>
 
@@ -813,6 +872,8 @@ export function UpiPayView({
               </div>
             </div>
           )}
+
+          <div className="lg:hidden w-full mt-5 pt-4 border-t border-slate-200">{recordButtons}</div>
 
           <p className="mt-5 pt-4 border-t border-slate-100 text-[11px] text-slate-500 leading-relaxed text-left">
             <strong className="text-slate-700 font-medium">Why direct links can fail after PIN:</strong>{' '}

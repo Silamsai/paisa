@@ -285,7 +285,7 @@ export function ContactsView({
           <p className="font-display text-sm font-semibold text-slate-900">
             Import phone contacts
           </p>
-          <p className="mt-0.5 text-xs text-slate-500 leading-relaxed">
+          <p className="hidden sm:block mt-0.5 text-xs text-slate-500 leading-relaxed">
             {supportsContactPicker
               ? 'Select friends or family from your phone contact book to save them in Paisa and pay via UPI.'
               : 'Direct contact picking works in Android Chrome. On iPhone or desktop, upload a .vcf file exported from Contacts.'}
@@ -340,7 +340,7 @@ export function ContactsView({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex items-center p-1 bg-slate-100 rounded-lg">
+          <div className="max-w-full overflow-x-auto no-scrollbar flex items-center p-1 bg-slate-100 rounded-lg">
             {(['all', 'person', 'merchant', 'bill', 'family'] as const).map((t) => (
               <button
                 key={t}
@@ -360,7 +360,7 @@ export function ContactsView({
           <button
             type="button"
             onClick={openAdd}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-white bg-slate-900 hover:bg-slate-800 rounded-lg transition-colors whitespace-nowrap shrink-0"
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-xs font-medium text-white bg-slate-900 hover:bg-slate-800 rounded-lg transition-colors whitespace-nowrap shrink-0"
           >
             <Plus className="w-3.5 h-3.5" />
             Add Person / Place
@@ -370,9 +370,10 @@ export function ContactsView({
 
       {/* Add/Edit Form Panel */}
       {showForm && (
+        <div className="max-sm:!my-0 fixed inset-0 z-50 flex items-end bg-slate-950/45 sm:static sm:z-auto sm:block sm:bg-transparent">
         <form
           onSubmit={handleSubmit}
-          className="bg-white border border-slate-200 rounded-xl p-5 sm:p-6 space-y-4"
+          className="w-full max-h-[92dvh] sm:max-h-none overflow-y-auto bg-white border border-slate-200 rounded-t-2xl sm:rounded-xl p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:p-6 space-y-4"
         >
           <div className="flex items-center justify-between">
             <h3 className="font-display text-base font-semibold text-slate-900">
@@ -423,6 +424,9 @@ export function ContactsView({
               <input
                 type="text"
                 maxLength={100}
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
                 value={form.upiId}
                 onChange={(e) => setForm({ ...form, upiId: e.target.value })}
                 placeholder="rohan@okaxis"
@@ -518,6 +522,7 @@ export function ContactsView({
             </button>
           </div>
         </form>
+        </div>
       )}
 
       {/* Contacts list */}
@@ -558,7 +563,7 @@ export function ContactsView({
               return (
                 <li
                   key={contact.id}
-                  className="p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4 hover:bg-slate-50/70 transition-colors"
+                  className="p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4 hover:bg-slate-50/70 transition-colors"
                 >
                   <div className="min-w-0 flex-1">
                     <p className="text-sm font-semibold text-slate-900">{contact.name}</p>
@@ -571,7 +576,7 @@ export function ContactsView({
                     )}
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-6 shrink-0">
+                  <div className="flex flex-wrap items-center justify-between sm:justify-start gap-x-6 gap-y-3 shrink-0">
                     <div className="text-left sm:text-right">
                       <p className="text-[11px] text-slate-500">Sent total</p>
                       <p className="font-mono text-sm font-medium text-slate-900 tabular-nums">
@@ -609,7 +614,7 @@ export function ContactsView({
                       </p>
                     </div>
 
-                    <div className="flex items-center gap-1.5">
+                    <div className="w-full sm:w-auto flex items-center gap-1.5">
                       <button
                         type="button"
                         onClick={() =>
@@ -620,7 +625,7 @@ export function ContactsView({
                             contactId: contact.id,
                           })
                         }
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-blue-700 bg-blue-50 hover:bg-blue-100 rounded-lg transition-colors whitespace-nowrap shrink-0"
+                        className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-medium text-blue-700 bg-blue-50 hover:bg-blue-100 rounded-lg transition-colors whitespace-nowrap shrink-0"
                       >
                         <QrCode className="w-3.5 h-3.5" />
                         Pay UPI
@@ -629,7 +634,7 @@ export function ContactsView({
                         type="button"
                         onClick={() => openEdit(contact)}
                         aria-label={`Edit ${contact.name}`}
-                        className="p-2 text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded-lg"
+                        className="p-2 flex items-center justify-center text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded-lg"
                       >
                         <Pencil className="w-3.5 h-3.5" />
                       </button>
@@ -637,7 +642,7 @@ export function ContactsView({
                         type="button"
                         onClick={() => onDeleteContact(contact.id)}
                         aria-label={`Delete ${contact.name}`}
-                        className="p-2 text-slate-400 hover:text-red-700 hover:bg-red-50 rounded-lg"
+                        className="p-2 flex items-center justify-center text-slate-400 hover:text-red-700 hover:bg-red-50 rounded-lg"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>

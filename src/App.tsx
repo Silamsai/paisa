@@ -12,13 +12,11 @@ import {
   Clock,
   Home,
   LogOut,
-  Menu,
   Plus,
   QrCode,
   ScanLine,
   UserCircle,
   Users,
-  X,
 } from 'lucide-react';
 import { AccountView } from './components/AccountView';
 import { ContactsView } from './components/ContactsView';
@@ -111,7 +109,6 @@ function PaisaApp() {
   const [dataLoading, setDataLoading] = useState(true);
 
   const [activeTab, setActiveTab] = useState<NavTab>('overview');
-  const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [upiDraft, setUpiDraft] = useState<UpiDraft | null>(null);
   const [returnAttempt, setReturnAttempt] = useState<ActiveUpiAttempt | null>(null);
   const [toast, setToast] = useState<string | null>(null);
@@ -132,6 +129,11 @@ function PaisaApp() {
   useEffect(() => {
     void testConnection();
   }, []);
+
+  // Each screen starts at the top instead of keeping the last scroll position
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [activeTab]);
 
   // Automatically check if the user returned from a UPI app (GPay / PhonePe / Paytm)
   useEffect(() => {
@@ -167,6 +169,14 @@ function PaisaApp() {
       setUser(currentUser);
       setAuthReady(true);
       if (!currentUser) {
+        // Don't show this user's unfinished payment to the next person on this device
+        try {
+          window.localStorage.removeItem(ACTIVE_UPI_KEY);
+        } catch {
+          // Ignore storage errors
+        }
+        setReturnAttempt(null);
+        setUpiDraft(null);
         setProfile(null);
         setTransactions([]);
         setContacts([]);
@@ -259,7 +269,6 @@ function PaisaApp() {
 
   const handleNavigate = (tab: NavTab) => {
     setActiveTab(tab);
-    setMobileNavOpen(false);
   };
 
   const handleStartUpiPay = (draft: Partial<UpiDraft>) => {
@@ -274,7 +283,6 @@ function PaisaApp() {
       mode: draft.mode || 'pay',
     });
     setActiveTab('upi');
-    setMobileNavOpen(false);
   };
 
   const handleClearUpiDraft = useCallback(() => {
@@ -308,6 +316,7 @@ function PaisaApp() {
 
   const handleDeleteTransaction = async (tx: Transaction) => {
     if (!uid) return;
+    if (!window.confirm(`Delete "${tx.title}"? This can't be undone.`)) return;
     await deleteTransaction(uid, tx.id);
     showToast('Entry removed.');
   };
@@ -326,6 +335,7 @@ function PaisaApp() {
 
   const handleDeleteContact = async (id: string) => {
     if (!uid) return;
+    if (!window.confirm("Delete this contact? This can't be undone.")) return;
     await deleteContact(uid, id);
     showToast('Payee deleted.');
   };
@@ -704,83 +714,10 @@ function PaisaApp() {
         </div>
       </aside>
 
-      {/* Mobile Sidebar Drawer */}
-      {mobileNavOpen && (
-        <div className="fixed inset-0 z-40 lg:hidden flex">
-          <div
-            className="fixed inset-0 bg-slate-950/40"
-            onClick={() => setMobileNavOpen(false)}
-          />
-          <aside className="relative z-50 w-64 max-w-[82vw] bg-white h-full border-r border-slate-200 flex flex-col">
-            <div className="h-16 px-5 flex items-center justify-between border-b border-slate-200">
-              <PaisaLogo size="md" />
-              <button
-                type="button"
-                onClick={() => setMobileNavOpen(false)}
-                aria-label="Close navigation"
-                className="p-2 text-slate-500 hover:bg-slate-100 rounded-md"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-            <nav className="flex-1 p-3 space-y-1">
-              {NAV_ITEMS.map((item) => {
-                const Icon = item.icon;
-                const active = activeTab === item.id;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => handleNavigate(item.id)}
-                    className={`w-full flex items-center justify-between gap-3 px-3 py-2.5 text-sm font-medium rounded-lg transition-colors ${
-                      active
-                        ? 'bg-blue-50 text-blue-800'
-                        : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
-                    }`}
-                  >
-                    <span className="inline-flex items-center gap-3">
-                      <Icon className="w-4 h-4" />
-                      {item.label}
-                    </span>
-                    {item.id === 'pending' && pendingCount > 0 && (
-                      <span className="font-mono text-xs text-amber-700 tabular-nums">
-                        {pendingCount}
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
-            </nav>
-            <div className="p-4 border-t border-slate-200 space-y-2">
-              <p className="text-xs font-medium text-slate-900 truncate">
-                {user.email}
-              </p>
-              <PWAInstallButton compact />
-              <button
-                type="button"
-                onClick={handleSignOut}
-                className="w-full inline-flex items-center justify-center gap-2 px-3 py-2 text-xs font-medium text-slate-700 border border-slate-200 hover:bg-slate-50 rounded-lg"
-              >
-                <LogOut className="w-3.5 h-3.5" />
-                Sign Out
-              </button>
-            </div>
-          </aside>
-        </div>
-      )}
-
       {/* Main Content Shell */}
       <div className="flex-1 min-w-0 flex flex-col">
-        <header className="sticky top-0 z-20 h-14 lg:h-16 bg-white/95 backdrop-blur-md border-b border-slate-200 px-4 sm:px-8 flex items-center justify-between gap-4 print:hidden">
+        <header className="sticky top-0 z-20 h-[calc(3.5rem+env(safe-area-inset-top))] pt-[env(safe-area-inset-top)] lg:h-16 bg-white/95 backdrop-blur-md border-b border-slate-200 px-4 sm:px-8 flex items-center justify-between gap-4 print:hidden">
           <div className="flex items-center gap-3 min-w-0">
-            <button
-              type="button"
-              onClick={() => setMobileNavOpen(true)}
-              aria-label="Open menu"
-              className="lg:hidden min-w-[40px] min-h-[40px] flex items-center justify-center text-slate-600 hover:bg-slate-100 rounded-xl -ml-1.5"
-            >
-              <Menu className="w-5 h-5" />
-            </button>
             <div className="lg:hidden">
               {activeTab === 'overview' ? (
                 <PaisaLogo size="sm" />
@@ -795,6 +732,17 @@ function PaisaApp() {
             </h1>
           </div>
 
+          <div className="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={() => handleNavigate('contacts')}
+            aria-label="Contacts"
+            className={`lg:hidden w-10 h-10 flex items-center justify-center rounded-xl transition-colors ${
+              activeTab === 'contacts' ? 'text-blue-700 bg-blue-50' : 'text-slate-600 bg-slate-100'
+            }`}
+          >
+            <Users className="w-5 h-5" />
+          </button>
           <button
             type="button"
             onClick={() => setModalState({ open: true, mode: 'create' })}
@@ -804,9 +752,10 @@ function PaisaApp() {
             <span className="hidden sm:inline">Log Entry</span>
             <span className="sm:hidden">Add</span>
           </button>
+          </div>
         </header>
 
-        <main className="flex-1 w-full max-w-[1280px] mx-auto px-4 sm:px-8 pt-4 sm:pt-7 pb-24 lg:pb-8">
+        <main className="flex-1 w-full max-w-[1280px] mx-auto px-4 sm:px-8 pt-4 sm:pt-7 pb-[calc(6.5rem+env(safe-area-inset-bottom))] lg:pb-8">
           {activeTab === 'overview' && (
             <OverviewView
               transactions={transactions}
@@ -872,6 +821,7 @@ function PaisaApp() {
           )}
 
           {activeTab === 'account' && (
+            <>
             <AccountView
               user={user}
               profile={profile}
@@ -880,6 +830,18 @@ function PaisaApp() {
               onSaveProfile={handleSaveProfile}
               onClearData={handleClearUserData}
             />
+            <div className="lg:hidden mt-6 space-y-3 print:hidden">
+              <PWAInstallButton compact />
+              <button
+                type="button"
+                onClick={handleSignOut}
+                className="w-full min-h-12 inline-flex items-center justify-center gap-2 text-sm font-medium text-red-700 bg-white border border-slate-200 rounded-xl"
+              >
+                <LogOut className="w-4 h-4" />
+                Sign Out
+              </button>
+            </div>
+            </>
           )}
         </main>
       </div>
@@ -988,7 +950,7 @@ function PaisaApp() {
       {toast && (
         <div
           role="status"
-          className="fixed bottom-20 lg:bottom-5 right-4 sm:right-5 z-50 px-4 py-2.5 text-xs font-medium text-white bg-slate-900 rounded-lg border border-slate-700"
+          className="fixed bottom-[calc(6rem+env(safe-area-inset-bottom))] left-4 right-4 text-center lg:left-auto lg:bottom-5 lg:right-5 z-50 px-4 py-2.5 text-xs font-medium text-white bg-slate-900 rounded-lg border border-slate-700"
         >
           {toast}
         </div>
