@@ -29,6 +29,7 @@ import java.util.List;
 /** Tests paying from a UPI QR code. */
 public class MainActivity extends Activity {
     static final int REQUEST_PAY = 101;
+    static final int REQUEST_PICTURE = 102;
 
     private EditText codeInput;
     private EditText amountInput;
@@ -69,6 +70,33 @@ public class MainActivity extends Activity {
                 .setBeepEnabled(false)
                 .setOrientationLocked(false)
                 .initiateScan();
+    }
+
+    private void choosePicture() {
+        Intent pick = new Intent(Intent.ACTION_GET_CONTENT)
+                .addCategory(Intent.CATEGORY_OPENABLE)
+                .setType("image/*");
+        try {
+            startActivityForResult(pick, REQUEST_PICTURE);
+        } catch (ActivityNotFoundException e) {
+            toast("No gallery app found on this phone.");
+        }
+    }
+
+    private void readPicture(Uri picture) {
+        showCode("");
+        payee.setText("Reading the picture...");
+        // Cloud pictures may need to download first, so keep the screen free
+        new Thread(() -> {
+            String code = QrImage.read(getContentResolver(), picture);
+            runOnUiThread(() -> {
+                if (code == null) {
+                    payee.setText("No QR code found in that picture. Try cropping it closer to the code.");
+                } else {
+                    showCode(code);
+                }
+            });
+        }).start();
     }
 
     void showCode(String code) {
@@ -135,6 +163,10 @@ public class MainActivity extends Activity {
             addResult(payingWith + ": " + explain(UpiLink.readStatus(response)));
             return;
         }
+        if (requestCode == REQUEST_PICTURE) {
+            if (resultCode == RESULT_OK && data != null && data.getData() != null) readPicture(data.getData());
+            return;
+        }
         IntentResult scan = IntentIntegrator.parseActivityResult(requestCode, resultCode, data);
         if (scan != null) {
             if (scan.getContents() != null) showCode(scan.getContents());
@@ -175,6 +207,7 @@ public class MainActivity extends Activity {
 
         page.addView(heading("Pay test"));
         page.addView(button("Scan QR code", v -> scan()));
+        page.addView(button("Choose QR from gallery", v -> choosePicture()));
         codeInput = input("Or paste a UPI ID", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
         page.addView(codeInput);
         page.addView(button("Use this UPI ID", v -> showCode(codeInput.getText().toString().trim())));
