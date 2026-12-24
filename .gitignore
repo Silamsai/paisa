@@ -7,3 +7,12 @@ coverage/
 *.log
 .env*
 !.env.example
+
+# Local tools and settings
+.claude/
+.vercel/
+.vscode/
+.idea/
+*.local
+*.tsbuildinfo
+Thumbs.db

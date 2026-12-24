@@ -3,6 +3,7 @@ import { Check, Pencil, Plus, Trash2 } from 'lucide-react';
 import { BankLogo } from './BankPicker';
 import { EmiForm } from './EmiForm';
 import { emiTotals, type Emi, type EmiInput } from '../lib/emi';
+import { FILL } from '../lib/moneyColors';
 import { formatDisplayDate, formatINR, todayIso } from '../lib/upi';
 
 interface EmiViewProps {
@@ -44,7 +45,7 @@ export function EmiView({ emis, startAmount, onSave, onMarkPaid, onDelete }: Emi
     <div className="max-w-3xl mx-auto space-y-4">
       <section
         className="rounded-3xl p-5"
-        style={{ background: '#1d4ed8', color: '#ffffff' }}
+        style={{ background: FILL.balance, color: '#ffffff' }}
       >
         <div className="grid grid-cols-2 gap-3">
           <div className="min-w-0">
@@ -68,7 +69,7 @@ export function EmiView({ emis, startAmount, onSave, onMarkPaid, onDelete }: Emi
               type="button"
               onClick={() => setEditing(kind)}
               className="py-3 inline-flex items-center justify-center gap-2 text-sm font-semibold rounded-2xl"
-              style={{ background: '#ffffff', color: '#1e40af' }}
+              style={{ background: '#ffffff', color: '#000000' }}
             >
               <Plus className="w-4 h-4" />
               {label}
@@ -78,9 +79,9 @@ export function EmiView({ emis, startAmount, onSave, onMarkPaid, onDelete }: Emi
       </section>
 
       {rows.length === 0 && (
-        <div className="bg-white border border-slate-200 rounded-3xl p-8 text-center">
-          <p className="text-sm font-semibold text-slate-900">No EMIs or loans yet</p>
-          <p className="mt-1 text-xs text-slate-500">
+        <div className="bg-white border border-neutral-200 rounded-3xl p-8 text-center">
+          <p className="text-sm font-semibold text-neutral-900">No EMIs or loans yet</p>
+          <p className="mt-1 text-xs text-neutral-500">
             Add a bank loan or a phone on EMI, and Paisa works out what is left and when the next one is due.
           </p>
         </div>
@@ -97,40 +98,40 @@ export function EmiView({ emis, startAmount, onSave, onMarkPaid, onDelete }: Emi
           ['Last payment', formatDisplayDate(totals.lastDate)],
         ];
         return (
-          <article key={emi.id} aria-label={emi.name} className="bg-white border border-slate-200 rounded-3xl p-4">
+          <article key={emi.id} aria-label={emi.name} className="bg-white border border-neutral-200 rounded-3xl p-4">
             <div className="flex items-center gap-3">
               <BankLogo name={emi.name} />
               <div className="flex-1 min-w-0">
-                <h2 className="text-base font-semibold text-slate-900 truncate">{emi.name}</h2>
-                <p className={`text-xs font-medium ${late ? 'text-red-700' : 'text-slate-500'}`}>
+                <h2 className="text-base font-semibold text-neutral-900 truncate">{emi.name}</h2>
+                <p className={`text-xs font-medium ${late ? 'text-red-700' : 'text-neutral-500'}`}>
                   {totals.finished
                     ? 'All paid'
                     : `${late ? 'Late, was due' : 'Pay by'} ${formatDisplayDate(totals.nextDate)}`}
                 </p>
               </div>
               <p className="text-right">
-                <span className="block font-display text-lg font-bold text-slate-900 tabular-nums">
+                <span className="block font-display text-lg font-bold text-neutral-900 tabular-nums">
                   {formatINR(emi.amount)}
                 </span>
-                <span className="block text-xs text-slate-500">a month</span>
+                <span className="block text-xs text-neutral-500">a month</span>
               </p>
             </div>
 
-            <div className="mt-4 h-2.5 bg-slate-100 rounded-full overflow-hidden">
+            <div className="mt-4 h-2.5 bg-neutral-100 rounded-full overflow-hidden">
               <div
                 className="h-full rounded-full"
-                style={{ width: `${(emi.paid / emi.count) * 100}%`, background: '#1d4ed8' }}
+                style={{ width: `${(emi.paid / emi.count) * 100}%`, background: 'var(--color-brand)' }}
               />
             </div>
-            <p className="mt-1.5 text-xs text-slate-600 tabular-nums">
+            <p className="mt-1.5 text-xs text-neutral-600 tabular-nums">
               {emi.paid} of {emi.count} paid · {emi.count - emi.paid} left{emi.what && ` · ${emi.what}`}
             </p>
 
             <dl className="mt-3 grid grid-cols-2 sm:grid-cols-3 gap-2">
               {facts.map(([label, value]) => (
-                <div key={label} className="px-3 py-2 bg-slate-50 rounded-xl">
-                  <dt className="text-[11px] text-slate-600">{label}</dt>
-                  <dd className="text-sm font-semibold text-slate-900 tabular-nums">{value}</dd>
+                <div key={label} className="px-3 py-2 bg-neutral-50 rounded-xl">
+                  <dt className="text-[11px] text-neutral-600">{label}</dt>
+                  <dd className="text-sm font-semibold text-neutral-900 tabular-nums">{value}</dd>
                 </div>
               ))}
             </dl>
@@ -141,7 +142,7 @@ export function EmiView({ emis, startAmount, onSave, onMarkPaid, onDelete }: Emi
                   type="button"
                   disabled={busyId === emi.id}
                   onClick={() => run(emi, onMarkPaid)}
-                  className="flex-1 sm:flex-none sm:px-6 py-2 inline-flex items-center justify-center gap-1.5 text-xs font-semibold text-blue-700 bg-blue-50 rounded-xl disabled:opacity-60"
+                  className="flex-1 sm:flex-none sm:px-6 py-2 inline-flex items-center justify-center gap-1.5 text-xs font-semibold text-emerald-700 bg-emerald-50 rounded-xl disabled:opacity-60"
                 >
                   <Check className="w-4 h-4" />
                   Mark month {emi.paid + 1} paid
@@ -151,7 +152,7 @@ export function EmiView({ emis, startAmount, onSave, onMarkPaid, onDelete }: Emi
                 type="button"
                 onClick={() => setEditing(emi)}
                 aria-label={`Edit ${emi.name}`}
-                className="p-2 flex items-center justify-center text-slate-600 bg-slate-100 rounded-xl"
+                className="p-2 flex items-center justify-center text-neutral-600 bg-neutral-100 rounded-xl"
               >
                 <Pencil className="w-4 h-4" />
               </button>

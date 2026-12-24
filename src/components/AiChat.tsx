@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { MessageCircle, Send, X } from 'lucide-react';
+import { Send, X } from 'lucide-react';
+import { ChatButton } from './ChatButton';
 
 interface Message {
   role: 'user' | 'assistant';
@@ -12,8 +13,9 @@ interface AiChatProps {
   getIdToken: () => Promise<string>;
   /** Opens the chat and asks this. Each new object is asked once. */
   request: { question: string } | null;
-  /** For pages where the button would cover something. */
-  hideButton: boolean;
+  /** Fills the screen under the header, for the section in the menu. */
+  asPage: boolean;
+  showButton: boolean;
 }
 
 const IDEAS = [
@@ -30,8 +32,8 @@ const ERRORS: Record<number, string> = {
   501: "The AI chat isn't set up yet. Add GROQ_API_KEY in Vercel, then redeploy.",
 };
 
-/** Chat button in the corner. Answers questions about the user's own Paisa data. */
-export function AiChat({ getData, getIdToken, request, hideButton }: AiChatProps) {
+/** The AI helper. The section and the button on Home share one conversation. */
+export function AiChat({ getData, getIdToken, request, asPage, showButton }: AiChatProps) {
   const [open, setOpen] = useState(false);
   const [messages, setMessages] = useState<Message[]>([]);
   const [draft, setDraft] = useState('');
@@ -41,8 +43,8 @@ export function AiChat({ getData, getIdToken, request, hideButton }: AiChatProps
 
   // The braces matter: newer Chrome returns a promise here, which React would run as a clean-up
   useEffect(() => {
-    endRef.current?.scrollIntoView({ block: 'end' });
-  }, [messages, waiting, error, open]);
+    if (messages.length > 0) endRef.current?.scrollIntoView({ block: 'end' });
+  }, [messages, waiting, error, open, asPage]);
 
   const ask = async (question: string) => {
     const content = question.trim();
@@ -80,36 +82,103 @@ export function AiChat({ getData, getIdToken, request, hideButton }: AiChatProps
     void ask(request.question);
   });
 
-  if (!open) {
-    if (hideButton) return null;
-    return (
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        aria-label="Ask AI about my money"
-        className="fixed right-4 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] lg:right-6 lg:bottom-6 z-30 w-14 h-14 rounded-full flex items-center justify-center shadow-lg active:scale-95 transition-transform print:hidden"
-        style={{ background: '#1d4ed8', color: '#ffffff' }}
+  const conversation = (
+    <>
+      <div className="flex-1 overflow-y-auto p-4 space-y-3" aria-live="polite">
+        {messages.length === 0 && (
+          <div className="space-y-2">
+            <p className="text-sm text-neutral-600">Hi, I'm Paisa. Ask me anything about the money you saved here.</p>
+            {IDEAS.map((idea) => (
+              <button
+                key={idea}
+                type="button"
+                onClick={() => ask(idea)}
+                className="block w-full px-4 py-2.5 text-left text-sm font-medium text-brand bg-brand-soft rounded-2xl"
+              >
+                {idea}
+              </button>
+            ))}
+            <p className="pt-2 text-xs text-neutral-500">
+              Your totals, names and latest entries are sent to Groq, the AI service, to answer you.
+            </p>
+          </div>
+        )}
+        {messages.map((message, index) => (
+          <p
+            key={index}
+            className={`max-w-[88%] w-fit px-4 py-2.5 text-sm leading-relaxed whitespace-pre-wrap break-words rounded-2xl ${
+              message.role === 'user' ? 'ml-auto' : 'bg-neutral-100 text-neutral-900'
+            }`}
+            style={message.role === 'user' ? { background: 'var(--color-brand)', color: 'var(--color-on-brand)' } : undefined}
+          >
+            {message.content}
+          </p>
+        ))}
+        {waiting && <p className="text-sm text-neutral-500">Thinking...</p>}
+        {error && (
+          <p className="text-sm font-medium text-red-700" role="alert">
+            {error}
+          </p>
+        )}
+        <div ref={endRef} />
+      </div>
+
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          void ask(draft);
+        }}
+        className="p-3 flex gap-2 border-t border-neutral-200 shrink-0"
       >
-        <MessageCircle className="w-6 h-6" />
-      </button>
+        <input
+          aria-label="Your question"
+          maxLength={500}
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+          placeholder="Type your question"
+          className="flex-1 min-w-0 px-4 py-2 text-sm border border-neutral-200 rounded-full focus:outline-none focus:ring-2 focus:ring-brand"
+        />
+        <button
+          type="submit"
+          disabled={waiting || !draft.trim()}
+          aria-label="Send"
+          className="w-11 h-11 rounded-full flex items-center justify-center shrink-0 disabled:opacity-50"
+          style={{ background: 'var(--color-brand)', color: 'var(--color-on-brand)' }}
+        >
+          <Send className="w-5 h-5" />
+        </button>
+      </form>
+    </>
+  );
+
+  if (asPage) {
+    return (
+      <section
+        aria-label="Chat with Paisa"
+        className="fixed z-10 inset-x-0 top-[calc(3.5rem+env(safe-area-inset-top))] bottom-[max(calc(4rem+env(safe-area-inset-bottom)),var(--keyboard,0px))] lg:left-[248px] lg:top-16 lg:bottom-0 bg-white print:hidden"
+      >
+        <div className="h-full max-w-3xl mx-auto flex flex-col">{conversation}</div>
+      </section>
     );
   }
 
+  if (!open) return showButton ? <ChatButton onOpen={() => setOpen(true)} /> : null;
+
   return (
     <div
-      className="sheet-backdrop fixed inset-0 z-50 bg-slate-950/45 flex items-end sm:justify-end sm:p-6 print:hidden"
+      className="sheet-backdrop fixed inset-0 z-50 bg-neutral-950/45 flex items-end sm:justify-end sm:p-6 print:hidden"
       role="dialog"
       aria-modal="true"
       aria-labelledby="ai-title"
     >
-      <div className="sheet w-full h-[92dvh] sm:w-96 sm:h-[36rem] sm:max-h-full bg-white rounded-t-3xl sm:rounded-3xl overflow-hidden flex flex-col">
+      <div className="sheet w-full h-[92dvh] sm:w-96 sm:h-[36rem] sm:max-h-full bg-white rounded-t-3xl sm:rounded-3xl overflow-hidden flex flex-col pb-[env(safe-area-inset-bottom)] sm:pb-0">
         <div
           className="px-5 py-3 flex items-center justify-between shrink-0"
-          style={{ background: '#1d4ed8', color: '#ffffff' }}
+          style={{ background: 'var(--color-brand)', color: 'var(--color-on-brand)' }}
         >
           <div>
             <h2 id="ai-title" className="font-display text-base font-semibold">
-              Ask about your money
+              Chat with Paisa
             </h2>
             <p className="text-xs">AI can make mistakes. Check big decisions.</p>
           </div>
@@ -118,70 +187,7 @@ export function AiChat({ getData, getIdToken, request, hideButton }: AiChatProps
           </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto p-4 space-y-3" aria-live="polite">
-          {messages.length === 0 && (
-            <div className="space-y-2">
-              <p className="text-sm text-slate-600">Ask anything about the money saved in Paisa.</p>
-              {IDEAS.map((idea) => (
-                <button
-                  key={idea}
-                  type="button"
-                  onClick={() => ask(idea)}
-                  className="block w-full px-4 py-2.5 text-left text-sm font-medium text-blue-700 bg-blue-50 rounded-2xl"
-                >
-                  {idea}
-                </button>
-              ))}
-              <p className="pt-2 text-xs text-slate-500">
-                Your totals, names and latest entries are sent to Groq, the AI service, to answer you.
-              </p>
-            </div>
-          )}
-          {messages.map((message, index) => (
-            <p
-              key={index}
-              className={`max-w-[88%] w-fit px-4 py-2.5 text-sm leading-relaxed whitespace-pre-wrap break-words rounded-2xl ${
-                message.role === 'user' ? 'ml-auto' : 'bg-slate-100 text-slate-900'
-              }`}
-              style={message.role === 'user' ? { background: '#1d4ed8', color: '#ffffff' } : undefined}
-            >
-              {message.content}
-            </p>
-          ))}
-          {waiting && <p className="text-sm text-slate-500">Thinking...</p>}
-          {error && (
-            <p className="text-sm font-medium text-red-700" role="alert">
-              {error}
-            </p>
-          )}
-          <div ref={endRef} />
-        </div>
-
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            void ask(draft);
-          }}
-          className="p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] flex gap-2 border-t border-slate-200 shrink-0"
-        >
-          <input
-            aria-label="Your question"
-            maxLength={500}
-            value={draft}
-            onChange={(e) => setDraft(e.target.value)}
-            placeholder="Type your question"
-            className="flex-1 min-w-0 px-4 py-2 text-sm border border-slate-200 rounded-full focus:outline-none focus:ring-2 focus:ring-blue-600"
-          />
-          <button
-            type="submit"
-            disabled={waiting || !draft.trim()}
-            aria-label="Send"
-            className="w-11 h-11 rounded-full flex items-center justify-center shrink-0 disabled:opacity-50"
-            style={{ background: '#1d4ed8', color: '#ffffff' }}
-          >
-            <Send className="w-5 h-5" />
-          </button>
-        </form>
+        {conversation}
       </div>
     </div>
   );

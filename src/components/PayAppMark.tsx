@@ -13,7 +13,7 @@ export function PayAppMark({ name, small = false }: { name: string; small?: bool
   return (
     <span
       aria-hidden="true"
-      className={`${small ? 'w-4 h-4 rounded' : 'w-12 h-12 rounded-2xl border border-slate-200'} flex items-center justify-center shrink-0`}
+      className={`${small ? 'w-4 h-4 rounded' : 'w-12 h-12 rounded-2xl border border-neutral-200'} flex items-center justify-center shrink-0`}
       style={{ background: mark ? '#ffffff' : '#5b21b6' }}
     >
       {mark ? (

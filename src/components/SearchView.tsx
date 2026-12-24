@@ -19,8 +19,8 @@ interface SearchViewProps extends EntryActions {
 const MAX_ENTRIES = 50;
 const MAX_PEOPLE = 6;
 
-const CARD = 'bg-white border border-slate-200 rounded-3xl overflow-hidden';
-const HEADING = 'mb-2 px-1 font-display text-sm font-semibold text-slate-700';
+const CARD = 'bg-white border border-neutral-200 rounded-3xl overflow-hidden';
+const HEADING = 'mb-2 px-1 font-display text-sm font-semibold text-neutral-700';
 
 /** Finds entries, people, EMIs and pages from one box. */
 export function SearchView({ transactions, contacts, owed, pages, onNavigate, ...actions }: SearchViewProps) {
@@ -56,7 +56,7 @@ export function SearchView({ transactions, contacts, owed, pages, onNavigate, ..
   return (
     <div className="max-w-3xl mx-auto space-y-5">
       <div className="relative">
-        <Search className="w-5 h-5 text-blue-700 absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
+        <Search className="w-5 h-5 text-brand absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
         <input
           type="text"
           inputMode="search"
@@ -71,14 +71,14 @@ export function SearchView({ transactions, contacts, owed, pages, onNavigate, ..
             if (e.key === 'Enter') e.currentTarget.blur();
           }}
           placeholder="Name, amount, note, PhonePe..."
-          className="w-full h-13 pl-12 pr-12 bg-white border border-slate-200 rounded-2xl text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600"
+          className="w-full h-13 pl-12 pr-12 bg-white border border-neutral-200 rounded-2xl text-neutral-900 focus:outline-none focus:ring-2 focus:ring-brand"
         />
         {text && (
           <button
             type="button"
             onClick={() => setText('')}
             aria-label="Clear search"
-            className="absolute right-1.5 top-1/2 -translate-y-1/2 w-10 h-10 flex items-center justify-center text-slate-500"
+            className="absolute right-1.5 top-1/2 -translate-y-1/2 w-10 h-10 flex items-center justify-center text-neutral-500"
           >
             <X className="w-5 h-5" />
           </button>
@@ -94,10 +94,10 @@ export function SearchView({ transactions, contacts, owed, pages, onNavigate, ..
                 key={name}
                 type="button"
                 onClick={() => setText(name)}
-                className="min-w-0 px-2 py-3 flex flex-col items-center gap-1.5 bg-white border border-slate-200 rounded-2xl"
+                className="min-w-0 px-2 py-3 flex flex-col items-center gap-1.5 bg-white border border-neutral-200 rounded-2xl"
               >
                 <PersonAvatar name={name} />
-                <span className="w-full text-center text-xs font-medium text-slate-700 truncate">{name}</span>
+                <span className="w-full text-center text-xs font-medium text-neutral-700 truncate">{name}</span>
               </button>
             ))}
           </div>
@@ -106,15 +106,15 @@ export function SearchView({ transactions, contacts, owed, pages, onNavigate, ..
 
       {nothing && (
         <div className={`${CARD} p-10 text-center`} role="status">
-          <p className="text-sm font-semibold text-slate-900 break-words">Nothing found for "{search}"</p>
-          <p className="mt-1 text-xs text-slate-500">Try part of a name, or an amount like 500.</p>
+          <p className="text-sm font-semibold text-neutral-900 break-words">Nothing found for "{search}"</p>
+          <p className="mt-1 text-xs text-neutral-500">Try part of a name, or an amount like 500.</p>
         </div>
       )}
 
       {people.length > 0 && (
         <section>
           <h2 className={HEADING}>People</h2>
-          <ul className={`${CARD} divide-y divide-slate-100`}>
+          <ul className={`${CARD} divide-y divide-neutral-100`}>
             {people.slice(0, MAX_PEOPLE).map((contact) => {
               const { sent, received } = entryTotals(
                 transactions.filter((tx) => personKey(tx.payeeName) === personKey(contact.name)),
@@ -128,8 +128,8 @@ export function SearchView({ transactions, contacts, owed, pages, onNavigate, ..
                   >
                     <PersonAvatar name={contact.name} />
                     <span className="min-w-0">
-                      <span className="block text-sm font-semibold text-slate-900 truncate">{contact.name}</span>
-                      <span className="block mt-0.5 text-xs text-slate-500 tabular-nums">
+                      <span className="block text-sm font-semibold text-neutral-900 truncate">{contact.name}</span>
+                      <span className="block mt-0.5 text-xs text-neutral-500 tabular-nums">
                         You sent {formatINR(sent)}, got {formatINR(received)}
                       </span>
                     </span>
@@ -144,7 +144,7 @@ export function SearchView({ transactions, contacts, owed, pages, onNavigate, ..
       {foundPayments.length > 0 && (
         <section>
           <h2 className={HEADING}>To pay back</h2>
-          <ul className={`${CARD} divide-y divide-slate-100`}>
+          <ul className={`${CARD} divide-y divide-neutral-100`}>
             {foundPayments.map((item) => (
               <li key={item.id}>
                 <PageButton
@@ -161,7 +161,7 @@ export function SearchView({ transactions, contacts, owed, pages, onNavigate, ..
       {entries.length > 0 && (
         <section>
           <div className="mb-2 px-1 flex flex-wrap items-baseline justify-between gap-x-3">
-            <h2 className="font-display text-sm font-semibold text-slate-700">
+            <h2 className="font-display text-sm font-semibold text-neutral-700">
               {entries.length} {entries.length === 1 ? 'entry' : 'entries'}
             </h2>
             <p className="flex gap-3 text-xs font-semibold tabular-nums">
@@ -173,7 +173,7 @@ export function SearchView({ transactions, contacts, owed, pages, onNavigate, ..
             <EntryList entries={entries.slice(0, MAX_ENTRIES)} {...actions} />
           </div>
           {entries.length > MAX_ENTRIES && (
-            <p className="mt-2 px-1 text-xs text-slate-500">
+            <p className="mt-2 px-1 text-xs text-neutral-500">
               Showing the newest {MAX_ENTRIES}. Type more to narrow it down.
             </p>
           )}
@@ -183,7 +183,7 @@ export function SearchView({ transactions, contacts, owed, pages, onNavigate, ..
       {foundPages.length > 0 && (
         <section>
           <h2 className={HEADING}>Open</h2>
-          <div className={`${CARD} divide-y divide-slate-100`}>
+          <div className={`${CARD} divide-y divide-neutral-100`}>
             {foundPages.map((page) => (
               <PageButton key={page.id} icon={page.icon} label={page.label} onClick={() => onNavigate(page.id)} />
             ))}
@@ -197,9 +197,9 @@ export function SearchView({ transactions, contacts, owed, pages, onNavigate, ..
 function PageButton({ icon: Icon, label, onClick }: { icon: LucideIcon; label: string; onClick: () => void }) {
   return (
     <button type="button" onClick={onClick} className="w-full px-4 py-3 flex items-center gap-3 text-left">
-      <Icon className="w-5 h-5 shrink-0 text-blue-700" />
-      <span className="flex-1 min-w-0 text-sm font-medium text-slate-900 truncate">{label}</span>
-      <ChevronRight className="w-4 h-4 shrink-0 text-slate-400" />
+      <Icon className="w-5 h-5 shrink-0 text-brand" />
+      <span className="flex-1 min-w-0 text-sm font-medium text-neutral-900 truncate">{label}</span>
+      <ChevronRight className="w-4 h-4 shrink-0 text-neutral-400" />
     </button>
   );
 }

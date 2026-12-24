@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react';
-import { ChevronDown, X } from 'lucide-react';
+import { useEffect, useState, type CSSProperties } from 'react';
+import { ArrowDownLeft, ArrowUpRight, ChevronDown, X } from 'lucide-react';
 import { PaidWithPicker } from './PaidWith';
 import { cardName, type CreditCard } from '../lib/cards';
 import { readPaidWith, storePaidWith } from '../lib/paidWith';
+import { directionFill, FILL } from '../lib/moneyColors';
 import { formatINR, offsetDaysIso, todayIso } from '../lib/upi';
 import {
   CATEGORIES,
@@ -243,23 +244,34 @@ export function TransactionModal({
           ? 'Add money in'
           : 'Add money out';
 
+  const incoming = (mode === 'settle' ? initial?.direction : direction) === 'received';
+  const fill = incoming ? FILL.in : FILL.out;
+  const HeadingIcon = incoming ? ArrowDownLeft : ArrowUpRight;
+
   return (
     <div
-      className="sheet-backdrop fixed inset-0 z-50 bg-slate-950/45 flex items-end sm:items-center justify-center sm:p-4"
+      className="sheet-backdrop fixed inset-0 z-50 bg-neutral-950/45 flex items-end sm:items-center justify-center sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="tx-modal-title"
     >
-      <div className="sheet w-full sm:max-w-lg bg-white border border-slate-200 rounded-t-2xl sm:rounded-xl overflow-hidden sm:max-h-[92dvh] flex flex-col">
-        <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between gap-4 shrink-0">
-          <h2 id="tx-modal-title" className="font-display text-base font-semibold text-slate-900">
+      <div
+        className="money-form sheet w-full sm:max-w-lg bg-white border border-neutral-200 rounded-t-2xl sm:rounded-xl overflow-hidden sm:max-h-[92dvh] flex flex-col"
+        style={{ '--accent': incoming ? '#15803d' : '#dc2626' } as CSSProperties}
+      >
+        <div
+          className="px-6 py-4 flex items-center justify-between gap-4 shrink-0"
+          style={{ background: fill, color: '#ffffff' }}
+        >
+          <h2 id="tx-modal-title" className="flex items-center gap-2.5 font-display text-lg font-semibold">
+            <HeadingIcon className="w-5 h-5" aria-hidden="true" />
             {heading}
           </h2>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close modal"
-            className="p-1.5 text-slate-500 hover:bg-slate-100 rounded-md"
+            className="p-1.5 flex items-center justify-center hover:bg-black/15 rounded-md"
           >
             <X className="w-4 h-4" />
           </button>
@@ -268,16 +280,16 @@ export function TransactionModal({
         <form onSubmit={handleSubmit} className="px-5 pt-5 sm:px-6 space-y-4 overflow-y-auto">
           {mode === 'settle' ? (
             <>
-              <div className="p-4 bg-slate-50 border border-slate-200 rounded-lg">
-                <p className="text-sm font-medium text-slate-900">{initial?.title}</p>
-                <p className="text-xs text-slate-600 mt-0.5">
+              <div className="p-4 bg-neutral-50 border border-neutral-200 rounded-lg">
+                <p className="text-sm font-medium text-neutral-900">{initial?.title}</p>
+                <p className="text-xs text-neutral-600 mt-0.5">
                   {initial?.payeeName}
                   {initial?.amount ? ` · ${formatINR(initial.amount)}` : ''}
                 </p>
               </div>
               {settleWithoutAmount && (
                 <div>
-                  <label htmlFor="tx-settle-amount" className="block text-xs font-medium text-slate-700 mb-1">
+                  <label htmlFor="tx-settle-amount" className="block text-xs font-medium text-neutral-700 mb-1">
                     How much was it? (₹, optional)
                   </label>
                   <input
@@ -289,7 +301,7 @@ export function TransactionModal({
                     value={amount}
                     onChange={(e) => setAmount(e.target.value)}
                     placeholder="0"
-                    className="w-full px-3 py-2.5 text-2xl font-mono font-semibold border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600 tabular-nums"
+                    className={`w-full px-3 py-2.5 text-2xl font-mono font-semibold ${incoming ? 'text-emerald-700' : 'text-red-700'} border border-neutral-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand tabular-nums`}
                   />
                 </div>
               )}
@@ -300,7 +312,7 @@ export function TransactionModal({
               />
               <div>
                 <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">
+                  <label className="block text-xs font-medium text-neutral-700 mb-1">
                     Date
                   </label>
                   <input
@@ -308,12 +320,12 @@ export function TransactionModal({
                     required
                     value={date}
                     onChange={(e) => setDate(e.target.value)}
-                    className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600"
+                    className="w-full px-3 py-2 text-sm border border-neutral-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand"
                   />
                 </div>
               </div>
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">
+                <label className="block text-xs font-medium text-neutral-700 mb-1">
                   UPI Ref / UTR (optional)
                 </label>
                 <input
@@ -322,34 +334,34 @@ export function TransactionModal({
                   value={upiRef}
                   onChange={(e) => setUpiRef(e.target.value)}
                   placeholder="12-digit UTR number"
-                  className="w-full px-3 py-2 text-sm font-mono border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600"
+                  className="w-full px-3 py-2 text-sm font-mono border border-neutral-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand"
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">Notes</label>
+                <label className="block text-xs font-medium text-neutral-700 mb-1">Notes</label>
                 <input
                   type="text"
                   maxLength={370}
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
                   placeholder="Optional settlement note"
-                  className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600"
+                  className="w-full px-3 py-2 text-sm border border-neutral-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand"
                 />
               </div>
             </>
           ) : (
             <>
-              <div className="grid grid-cols-2 p-1 bg-slate-100 rounded-lg">
+              <div className="grid grid-cols-2 p-1 bg-neutral-100 rounded-lg">
                 {(['received', 'sent'] as const).map((d) => (
                   <button
                     key={d}
                     type="button"
                     aria-pressed={direction === d}
                     onClick={() => handleDirectionChange(d)}
-                    className="px-3 py-2 text-sm font-semibold rounded-md transition-colors whitespace-nowrap text-slate-600"
+                    className="px-3 py-2 text-sm font-semibold rounded-md transition-colors whitespace-nowrap text-neutral-600"
                     style={
                       direction === d
-                        ? { background: '#1d4ed8', color: '#ffffff' }
+                        ? { background: directionFill(d), color: '#ffffff' }
                         : undefined
                     }
                   >
@@ -365,7 +377,7 @@ export function TransactionModal({
               </div>
 
               <div>
-                <label htmlFor="tx-amount" className="block text-xs font-medium text-slate-700 mb-1">
+                <label htmlFor="tx-amount" className="block text-xs font-medium text-neutral-700 mb-1">
                   {isReminder ? 'Amount (₹), optional' : 'Amount (₹)'}
                 </label>
                 <input
@@ -378,12 +390,12 @@ export function TransactionModal({
                   value={amount}
                   onChange={(e) => setAmount(e.target.value)}
                   placeholder="0"
-                  className="w-full px-3 py-2.5 text-2xl font-mono font-semibold border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600 tabular-nums"
+                  className={`w-full px-3 py-2.5 text-2xl font-mono font-semibold ${incoming ? 'text-emerald-700' : 'text-red-700'} border border-neutral-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand tabular-nums`}
                 />
               </div>
 
               <div>
-                <label htmlFor="tx-name" className="block text-xs font-medium text-slate-700 mb-1">
+                <label htmlFor="tx-name" className="block text-xs font-medium text-neutral-700 mb-1">
                   {isReminder
                     ? direction === 'sent'
                       ? 'Send to'
@@ -402,7 +414,7 @@ export function TransactionModal({
                   value={payeeName}
                   onChange={(e) => handleNameChange(e.target.value)}
                   placeholder="Person or shop name"
-                  className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600"
+                  className="w-full px-3 py-2 text-sm border border-neutral-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand"
                 />
                 <datalist id="tx-names">
                   {names.map((name) => (
@@ -421,7 +433,7 @@ export function TransactionModal({
 
               {!isReminder && paidWith === 'Card' && cards.length > 0 && (
                 <div role="group" aria-label="Which card">
-                  <p className="mb-1 text-xs font-medium text-slate-700">Which card</p>
+                  <p className="mb-1 text-xs font-medium text-neutral-700">Which card</p>
                   <div className="flex flex-wrap gap-1.5">
                     {[...cards.map((card) => ({ id: card.id, name: cardName(card) })), { id: '', name: 'Debit card' }].map(
                       ({ id, name }) => (
@@ -430,8 +442,8 @@ export function TransactionModal({
                           type="button"
                           aria-pressed={cardId === id}
                           onClick={() => setCardId(id)}
-                          className="max-w-full px-3 py-2 text-xs font-semibold rounded-xl bg-slate-100 text-slate-700 truncate"
-                          style={cardId === id ? { background: '#1d4ed8', color: '#ffffff' } : undefined}
+                          className="max-w-full px-3 py-2 text-xs font-semibold rounded-xl bg-neutral-100 text-neutral-700 truncate"
+                          style={cardId === id ? { background: 'var(--color-brand)', color: 'var(--color-on-brand)' } : undefined}
                         >
                           {name}
                         </button>
@@ -443,11 +455,11 @@ export function TransactionModal({
 
               <div className="grid grid-cols-2 gap-3">
                 <div className="min-w-0">
-                  <label className="block text-xs font-medium text-slate-700 mb-1">Category</label>
+                  <label className="block text-xs font-medium text-neutral-700 mb-1">Category</label>
                   <select
                     value={category}
                     onChange={(e) => setCategory(e.target.value)}
-                    className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-blue-600"
+                    className="w-full px-3 py-2 text-sm border border-neutral-200 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-brand"
                   >
                     {categoryOptions.map((cat) => (
                       <option key={cat} value={cat}>
@@ -457,7 +469,7 @@ export function TransactionModal({
                   </select>
                 </div>
                 <div className="min-w-0">
-                  <label htmlFor="tx-date" className="block text-xs font-medium text-slate-700 mb-1">
+                  <label htmlFor="tx-date" className="block text-xs font-medium text-neutral-700 mb-1">
                     {isReminder ? 'Remind me on' : 'Date'}
                   </label>
                   <input
@@ -467,13 +479,13 @@ export function TransactionModal({
                     required={!isReminder || mode === 'create'}
                     value={isReminder ? dueDate : date}
                     onChange={(e) => (isReminder ? setDueDate : setDate)(e.target.value)}
-                    className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600"
+                    className="w-full px-3 py-2 text-sm border border-neutral-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand"
                   />
                 </div>
               </div>
 
               <div>
-                <label htmlFor="tx-notes" className="block text-xs font-medium text-slate-700 mb-1">Note (optional)</label>
+                <label htmlFor="tx-notes" className="block text-xs font-medium text-neutral-700 mb-1">Note (optional)</label>
                 <input
                   id="tx-notes"
                   type="text"
@@ -481,7 +493,7 @@ export function TransactionModal({
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
                   placeholder="Type anything to remember"
-                  className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600"
+                  className="w-full px-3 py-2 text-sm border border-neutral-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand"
                 />
               </div>
 
@@ -489,7 +501,7 @@ export function TransactionModal({
                 type="button"
                 aria-expanded={showMore}
                 onClick={() => setShowMore((v) => !v)}
-                className="inline-flex items-center gap-1.5 text-xs font-medium text-blue-700"
+                className="inline-flex items-center gap-1.5 text-xs font-medium text-brand"
               >
                 <ChevronDown className={`w-4 h-4 transition-transform ${showMore ? 'rotate-180' : ''}`} />
                 {showMore ? 'Fewer details' : 'More details'}
@@ -497,7 +509,7 @@ export function TransactionModal({
 
               {showMore && (
                 <>
-                  <div className="flex items-center p-1 bg-slate-100 rounded-lg">
+                  <div className="flex items-center p-1 bg-neutral-100 rounded-lg">
                     {(['completed', 'pending'] as const).map((s) => (
                       <button
                         key={s}
@@ -507,11 +519,8 @@ export function TransactionModal({
                           setStatus(s);
                           if (s === 'pending' && !dueDate) setDueDate(offsetDaysIso(1));
                         }}
-                        className={`flex-1 px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap disabled:opacity-60 ${
-                          status === s
-                            ? 'bg-white text-slate-900 shadow-xs'
-                            : 'text-slate-600 hover:text-slate-900'
-                        }`}
+                        className="flex-1 px-3 py-1.5 text-xs font-medium rounded-md whitespace-nowrap text-neutral-600 disabled:opacity-60"
+                        style={status === s ? { background: s === 'pending' ? FILL.later : fill, color: '#ffffff' } : undefined}
                       >
                         {s === 'completed' ? 'Already done' : 'Remind me later'}
                       </button>
@@ -519,21 +528,21 @@ export function TransactionModal({
                   </div>
 
                   <div>
-                    <label className="block text-xs font-medium text-slate-700 mb-1">Description (optional)</label>
+                    <label className="block text-xs font-medium text-neutral-700 mb-1">Description (optional)</label>
                     <input
                       type="text"
                       maxLength={120}
                       value={title}
                       onChange={(e) => setTitle(e.target.value)}
                       placeholder="e.g. Monthly rent, Groceries, Freelance invoice"
-                      className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600"
+                      className="w-full px-3 py-2 text-sm border border-neutral-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand"
                     />
                   </div>
 
                   <div>
                     {!isReminder && (
                       <div>
-                        <label className="block text-xs font-medium text-slate-700 mb-1">
+                        <label className="block text-xs font-medium text-neutral-700 mb-1">
                           UPI Ref / UTR (optional)
                         </label>
                         <input
@@ -542,14 +551,14 @@ export function TransactionModal({
                           value={upiRef}
                           onChange={(e) => setUpiRef(e.target.value)}
                           placeholder="Reference number"
-                          className="w-full px-3 py-2 text-sm font-mono border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600"
+                          className="w-full px-3 py-2 text-sm font-mono border border-neutral-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand"
                         />
                       </div>
                     )}
                   </div>
 
                   <div>
-                    <label className="block text-xs font-medium text-slate-700 mb-1">
+                    <label className="block text-xs font-medium text-neutral-700 mb-1">
                       UPI ID (optional)
                     </label>
                     <input
@@ -561,7 +570,7 @@ export function TransactionModal({
                       value={payeeUpiId}
                       onChange={(e) => setPayeeUpiId(e.target.value)}
                       placeholder="name@okaxis"
-                      className="w-full px-3 py-2 text-sm font-mono border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600"
+                      className="w-full px-3 py-2 text-sm font-mono border border-neutral-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand"
                     />
                   </div>
 
@@ -576,18 +585,19 @@ export function TransactionModal({
             </p>
           )}
 
-          <div className="sticky bottom-0 -mx-5 sm:-mx-6 px-5 sm:px-6 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] bg-white border-t border-slate-200 flex items-center justify-end gap-2">
+          <div className="sticky bottom-0 -mx-5 sm:-mx-6 px-5 sm:px-6 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] bg-white border-t border-neutral-200 flex items-center justify-end gap-2">
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100 rounded-lg transition-colors"
+              className="px-4 py-2 text-sm font-medium text-neutral-700 hover:bg-neutral-100 rounded-lg transition-colors"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={saving}
-              className="flex-1 sm:flex-none px-5 py-2.5 text-sm font-medium text-white bg-blue-700 hover:bg-blue-800 disabled:opacity-60 rounded-lg transition-colors whitespace-nowrap shrink-0"
+              className="flex-1 sm:flex-none px-5 py-2.5 text-sm font-semibold disabled:opacity-60 rounded-lg whitespace-nowrap shrink-0"
+              style={{ background: fill, color: '#ffffff' }}
             >
               {saving
                 ? 'Saving...'

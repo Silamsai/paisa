@@ -6,12 +6,13 @@ import {
   Eye,
   EyeOff,
   type LucideIcon,
-  Sparkles,
   Wallet,
 } from 'lucide-react';
 import { CategoryIcon } from './CategoryIcon';
 import { OwedCard } from './OwedCard';
 import { PayAppsCard } from './PayAppsCard';
+import { SplitIcon } from './SplitIcon';
+import { FILL } from '../lib/moneyColors';
 import type { PayApp } from '../lib/payApps';
 import type { CreditCard } from '../lib/cards';
 import type { Emi } from '../lib/emi';
@@ -38,13 +39,6 @@ interface OverviewViewProps {
   onOpenNewTransaction: (defaults?: Partial<Transaction>) => void;
   onSeedSampleData: () => Promise<void>;
 }
-
-// White text stays readable on every shade used here, in light and dark mode
-const GRADIENTS = {
-  in: 'linear-gradient(120deg, #0f766e, #15803d)',
-  out: 'linear-gradient(120deg, #dc2626, #db2777)',
-  balance: 'linear-gradient(120deg, #1d4ed8, #0e7490)',
-};
 
 const STARS = '₹ *****';
 
@@ -179,7 +173,7 @@ export function OverviewView({
     return (
       <div className="space-y-3 animate-pulse">
         {[1, 2, 3].map((k) => (
-          <div key={k} className="h-28 bg-white border border-slate-200 rounded-3xl" />
+          <div key={k} className="h-28 bg-white border border-neutral-200 rounded-3xl" />
         ))}
       </div>
     );
@@ -215,23 +209,23 @@ export function OverviewView({
 
   return (
     <div className="max-w-3xl mx-auto flex flex-col gap-4">
-      <div className="flex p-1 bg-white border border-slate-200 rounded-2xl">
+      <div className="flex p-1 bg-white border border-neutral-200 rounded-2xl">
         {quickPeriods.map(({ key, label }) => (
           <button
             key={label}
             type="button"
             aria-pressed={period === key}
             onClick={() => setPeriod(key)}
-            className="flex-1 px-1 py-2 text-xs font-semibold rounded-xl transition-colors whitespace-nowrap text-slate-600"
-            style={period === key ? { background: '#1d4ed8', color: '#ffffff' } : undefined}
+            className="flex-1 px-1 py-2 text-xs font-semibold rounded-xl transition-colors whitespace-nowrap text-neutral-600"
+            style={period === key ? { background: 'var(--color-brand)', color: 'var(--color-on-brand)' } : undefined}
           >
             {label}
           </button>
         ))}
         {otherMonths.length > 0 && (
           <span
-            className="relative flex-1 flex items-center justify-center text-xs font-semibold rounded-xl whitespace-nowrap text-slate-600"
-            style={pickedOther ? { background: '#1d4ed8', color: '#ffffff' } : undefined}
+            className="relative flex-1 flex items-center justify-center text-xs font-semibold rounded-xl whitespace-nowrap text-neutral-600"
+            style={pickedOther ? { background: 'var(--color-brand)', color: 'var(--color-on-brand)' } : undefined}
           >
             {pickedOther ? formatMonth(period).replace(/(\w{3})\w* \d\d/, '$1 ') : 'Months'}
             <ChevronDown className="w-3.5 h-3.5" />
@@ -259,7 +253,7 @@ export function OverviewView({
           label="Money in"
           amount={report.moneyIn}
           note={entries(report.inCount)}
-          background={GRADIENTS.in}
+          background={FILL.in}
           icon={ArrowDownLeft}
           {...box('in')}
         />
@@ -267,7 +261,7 @@ export function OverviewView({
           label="Money out"
           amount={report.moneyOut}
           note={outNote}
-          background={GRADIENTS.out}
+          background={FILL.out}
           icon={ArrowUpRight}
           {...box('out')}
         />
@@ -275,7 +269,7 @@ export function OverviewView({
           label="Balance"
           amount={report.balance}
           note={report.balance >= 0 ? 'What you have left' : 'More went out than came in'}
-          background={GRADIENTS.balance}
+          background={FILL.balance}
           icon={Wallet}
           {...box('balance')}
         />
@@ -299,17 +293,21 @@ export function OverviewView({
         <button
           type="button"
           onClick={() => onOpenNewTransaction({ direction: 'received' })}
-          className="py-3.5 inline-flex items-center justify-center gap-2 text-sm font-semibold rounded-2xl bg-blue-50 text-blue-700 active:scale-[0.98] transition-transform"
+          className="py-3.5 inline-flex items-center justify-center gap-2 text-sm font-semibold rounded-2xl text-emerald-700 bg-emerald-50 border border-current/25 active:scale-[0.98] transition-transform"
         >
-          <ArrowDownLeft className="w-5 h-5" />
+          <span className="w-7 h-7 rounded-full flex items-center justify-center" style={{ background: FILL.in, color: '#ffffff' }}>
+            <ArrowDownLeft className="w-4 h-4" />
+          </span>
           Add money in
         </button>
         <button
           type="button"
           onClick={() => onOpenNewTransaction({ direction: 'sent' })}
-          className="py-3.5 inline-flex items-center justify-center gap-2 text-sm font-semibold rounded-2xl bg-blue-50 text-blue-700 active:scale-[0.98] transition-transform"
+          className="py-3.5 inline-flex items-center justify-center gap-2 text-sm font-semibold rounded-2xl text-red-700 bg-red-50 border border-current/25 active:scale-[0.98] transition-transform"
         >
-          <ArrowUpRight className="w-5 h-5" />
+          <span className="w-7 h-7 rounded-full flex items-center justify-center" style={{ background: FILL.out, color: '#ffffff' }}>
+            <ArrowUpRight className="w-4 h-4" />
+          </span>
           Add money out
         </button>
       </div>
@@ -317,10 +315,10 @@ export function OverviewView({
       <button
         type="button"
         onClick={onPlan}
-        className="p-4 flex items-center gap-3 text-left rounded-3xl"
-        style={{ background: '#1d4ed8', color: '#ffffff' }}
+        className="p-4 flex items-center gap-3 text-left rounded-3xl border border-neutral-200"
+        style={{ background: '#000000', color: '#ffffff' }}
       >
-        <Sparkles className="w-6 h-6 shrink-0" />
+        <SplitIcon />
         <span>
           <span className="block text-sm font-semibold">Split my money</span>
           <span className="block text-xs">See what is free this month and plan it with AI</span>
@@ -330,16 +328,16 @@ export function OverviewView({
       <PayAppsCard waitingFor={payingWith} onOpenApp={onOpenPayApp} onEnterDetails={onEnterDetails} />
 
       {transactions.length === 0 && (
-        <div className="bg-white border border-slate-200 rounded-3xl p-6 text-center">
-          <p className="text-sm font-semibold text-slate-900">Nothing saved yet</p>
-          <p className="mt-1 text-xs text-slate-500">
+        <div className="bg-white border border-neutral-200 rounded-3xl p-6 text-center">
+          <p className="text-sm font-semibold text-neutral-900">Nothing saved yet</p>
+          <p className="mt-1 text-xs text-neutral-500">
             Add money that came in or went out, and the cards above fill up.
           </p>
           <button
             type="button"
             onClick={handleSeed}
             disabled={seeding}
-            className="mt-2 px-3 text-xs font-semibold text-blue-700 disabled:opacity-60"
+            className="mt-2 px-3 text-xs font-semibold text-brand disabled:opacity-60"
           >
             {seeding ? 'Loading...' : 'Try it with sample data'}
           </button>
@@ -351,10 +349,10 @@ export function OverviewView({
           <button
             type="button"
             onClick={() => onNavigate('pending')}
-            className="p-4 rounded-2xl bg-blue-50 text-left"
+            className="p-4 rounded-2xl bg-red-50 text-left"
           >
-            <span className="block text-xs font-medium text-slate-600">You owe</span>
-            <span className="block mt-0.5 font-display text-lg font-bold text-blue-700 tabular-nums">
+            <span className="block text-xs font-medium text-neutral-600">You owe</span>
+            <span className="block mt-0.5 font-display text-lg font-bold text-red-700 tabular-nums">
               {dueText(dues.owe, dues.oweCount)}
             </span>
             {dues.late > 0 && (
@@ -364,10 +362,10 @@ export function OverviewView({
           <button
             type="button"
             onClick={() => onNavigate('pending')}
-            className="p-4 rounded-2xl bg-blue-50 text-left"
+            className="p-4 rounded-2xl bg-emerald-50 text-left"
           >
-            <span className="block text-xs font-medium text-slate-600">Owed to you</span>
-            <span className="block mt-0.5 font-display text-lg font-bold text-blue-700 tabular-nums">
+            <span className="block text-xs font-medium text-neutral-600">Owed to you</span>
+            <span className="block mt-0.5 font-display text-lg font-bold text-emerald-700 tabular-nums">
               {dueText(dues.owed, dues.owedCount)}
             </span>
           </button>
@@ -384,25 +382,25 @@ export function OverviewView({
       />
 
       {report.categories.length > 0 && (
-        <section className="bg-white border border-slate-200 rounded-3xl p-5">
-          <h2 className="font-display text-base font-semibold text-slate-900">Where it went</h2>
+        <section className="bg-white border border-neutral-200 rounded-3xl p-5">
+          <h2 className="font-display text-base font-semibold text-neutral-900">Where it went</h2>
           <ul className="mt-4 space-y-4">
             {report.categories.map((item) => (
               <li key={item.category} className="flex items-center gap-3">
                 <CategoryIcon category={item.category} />
                 <div className="flex-1 min-w-0">
                   <div className="flex items-baseline justify-between gap-3">
-                    <span className="text-sm font-medium text-slate-900 truncate">{item.category}</span>
-                    <span className="text-sm font-semibold text-slate-900 tabular-nums whitespace-nowrap">
+                    <span className="text-sm font-medium text-neutral-900 truncate">{item.category}</span>
+                    <span className="text-sm font-semibold text-neutral-900 tabular-nums whitespace-nowrap">
                       {hiddenBoxes.includes('out') ? STARS : formatINR(item.amount)}
                     </span>
                   </div>
-                  <div className="mt-1.5 h-2 bg-slate-100 rounded-full overflow-hidden">
+                  <div className="mt-1.5 h-2 bg-neutral-100 rounded-full overflow-hidden">
                     <div
                       className="h-full rounded-full"
                       style={{
                         width: `${Math.max(4, item.share)}%`,
-                        background: '#1d4ed8',
+                        background: 'var(--color-brand)',
                       }}
                     />
                   </div>

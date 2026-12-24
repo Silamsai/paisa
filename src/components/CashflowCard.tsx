@@ -34,17 +34,17 @@ export function CashflowCard({ transactions }: { transactions: Transaction[] }) 
   }, [transactions]);
 
   return (
-    <section className="bg-white border border-slate-200 rounded-xl p-5 sm:p-6 flex flex-col">
+    <section className="bg-white border border-neutral-200 rounded-xl p-5 sm:p-6 flex flex-col">
       <div className="flex items-center justify-between gap-4 mb-5">
         <div>
-          <h2 className="font-display text-base font-semibold text-slate-900">
+          <h2 className="font-display text-base font-semibold text-neutral-900">
             Cashflow (last 6 months)
           </h2>
-          <p className="text-xs text-slate-500 mt-0.5">
+          <p className="text-xs text-neutral-500 mt-0.5">
             Money in and out each month
           </p>
         </div>
-        <div className="flex items-center gap-3 text-xs text-slate-600 shrink-0">
+        <div className="flex items-center gap-3 text-xs text-neutral-600 shrink-0">
           <span className="inline-flex items-center gap-1.5">
             <span className="w-2.5 h-2.5 rounded-sm bg-emerald-600" aria-hidden="true" />
             Came in
@@ -63,25 +63,25 @@ export function CashflowCard({ transactions }: { transactions: Transaction[] }) 
             margin={{ top: 8, right: 8, left: -12, bottom: 0 }}
             barGap={6}
           >
-            <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
+            <CartesianGrid strokeDasharray="3 3" stroke="#e5e5e5" vertical={false} />
             <XAxis
               dataKey="label"
               axisLine={false}
               tickLine={false}
-              tick={{ fill: '#64748b', fontSize: 12 }}
+              tick={{ fill: 'currentColor', fontSize: 12 }}
             />
             <YAxis
               axisLine={false}
               tickLine={false}
-              tick={{ fill: '#64748b', fontSize: 11 }}
+              tick={{ fill: 'currentColor', fontSize: 11 }}
               tickFormatter={(v) => formatCompactINR(Number(v))}
             />
             <Tooltip
-              cursor={{ fill: '#f1f5f9' }}
+              cursor={{ fill: 'transparent' }}
               formatter={(value) => formatINR(Number(value))}
               contentStyle={{
                 borderRadius: '10px',
-                border: '1px solid #e2e8f0',
+                border: '1px solid #e5e5e5',
                 boxShadow: 'none',
                 fontSize: '12px',
               }}

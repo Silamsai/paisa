@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useEffect, useState } from 'react';
+import { Fragment, lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { onAuthStateChanged, signInWithPopup, signOut, type User } from 'firebase/auth';
 import {
   collection,
@@ -17,6 +17,7 @@ import {
   HandCoins,
   Home,
   LogOut,
+  MessageCircle,
   Plus,
   Search,
   Settings,
@@ -24,14 +25,8 @@ import {
   Users,
 } from 'lucide-react';
 import { AiChat } from './components/AiChat';
-import { CalculatorView, type MoneyTarget } from './components/CalculatorView';
-import { DebtsView } from './components/DebtsView';
-import { AccountView } from './components/AccountView';
+import type { MoneyTarget } from './components/CalculatorView';
 import { ImportContactsPrompt } from './components/ImportContactsPrompt';
-import { CardsView } from './components/CardsView';
-import { ContactsView } from './components/ContactsView';
-import { EmiView } from './components/EmiView';
-import { LimitView } from './components/LimitView';
 import { LimitWarning } from './components/LimitWarning';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { OfflineIndicator } from './components/OfflineIndicator';
@@ -39,13 +34,8 @@ import { OverviewView } from './components/OverviewView';
 import { PaisaLogo } from './components/PaisaLogo';
 import { PlanSheet } from './components/PlanSheet';
 import { PWAInstallButton } from './components/PWAInstallButton';
-import { RemindersView } from './components/RemindersView';
-import { SearchView } from './components/SearchView';
-import { SettingsView } from './components/SettingsView';
 import { SideMenu } from './components/SideMenu';
-import { SignInView } from './components/SignInView';
 import { TransactionModal } from './components/TransactionModal';
-import { TransactionsView } from './components/TransactionsView';
 import {
   auth,
   db,
@@ -99,8 +89,36 @@ import type {
   UserProfile,
 } from './types/finance';
 
+// Each page is its own file, so the app opens without waiting for all of them
+const PAGES = {
+  transactions: () => import('./components/TransactionsView'),
+  search: () => import('./components/SearchView'),
+  pending: () => import('./components/RemindersView'),
+  contacts: () => import('./components/ContactsView'),
+  cards: () => import('./components/CardsView'),
+  emi: () => import('./components/EmiView'),
+  debts: () => import('./components/DebtsView'),
+  limit: () => import('./components/LimitView'),
+  calculator: () => import('./components/CalculatorView'),
+  settings: () => import('./components/SettingsView'),
+  account: () => import('./components/AccountView'),
+};
+const TransactionsView = lazy(() => PAGES.transactions().then((m) => ({ default: m.TransactionsView })));
+const SearchView = lazy(() => PAGES.search().then((m) => ({ default: m.SearchView })));
+const RemindersView = lazy(() => PAGES.pending().then((m) => ({ default: m.RemindersView })));
+const ContactsView = lazy(() => PAGES.contacts().then((m) => ({ default: m.ContactsView })));
+const CardsView = lazy(() => PAGES.cards().then((m) => ({ default: m.CardsView })));
+const EmiView = lazy(() => PAGES.emi().then((m) => ({ default: m.EmiView })));
+const DebtsView = lazy(() => PAGES.debts().then((m) => ({ default: m.DebtsView })));
+const LimitView = lazy(() => PAGES.limit().then((m) => ({ default: m.LimitView })));
+const CalculatorView = lazy(() => PAGES.calculator().then((m) => ({ default: m.CalculatorView })));
+const SettingsView = lazy(() => PAGES.settings().then((m) => ({ default: m.SettingsView })));
+const AccountView = lazy(() => PAGES.account().then((m) => ({ default: m.AccountView })));
+const SignInView = lazy(() => import('./components/SignInView').then((m) => ({ default: m.SignInView })));
+
 const NAV_ITEMS: Array<{ id: NavTab; label: string; icon: typeof Home }> = [
   { id: 'overview', label: 'Home', icon: Home },
+  { id: 'chat', label: 'Chat with Paisa', icon: MessageCircle },
   { id: 'search', label: 'Search', icon: Search },
   { id: 'transactions', label: 'History', icon: ArrowLeftRight },
   { id: 'pending', label: 'Reminders', icon: Bell },
@@ -116,6 +134,7 @@ const NAV_ITEMS: Array<{ id: NavTab; label: string; icon: typeof Home }> = [
 
 const TAB_TITLES: Record<NavTab, string> = {
   overview: 'Home',
+  chat: 'Chat with Paisa',
   search: 'Search',
   transactions: 'History',
   pending: 'Reminders',
@@ -166,12 +185,12 @@ function NavButton({
       onClick={() => onOpen(tab)}
       aria-current={active ? 'page' : undefined}
       className={`min-h-[44px] flex flex-col items-center justify-center gap-1 ${
-        active ? 'text-slate-900' : 'text-slate-500'
+        active ? 'text-neutral-900' : 'text-neutral-500'
       }`}
     >
       <span
         className="px-3.5 py-1 rounded-full transition-colors"
-        style={active ? { background: '#1d4ed8', color: '#ffffff' } : undefined}
+        style={active ? { background: 'var(--color-brand)', color: 'var(--color-on-brand)' } : undefined}
       >
         <Icon className="w-5 h-5" />
       </span>
@@ -247,8 +266,27 @@ function PaisaApp() {
 
   // Coming back from a UPI app opens the form to save what was paid
   useEffect(() => {
-    if (authReady) hideSplash();
-  }, [authReady]);
+    // The sign-in page hides it itself, once its file is here
+    if (authReady && user) hideSplash();
+  }, [authReady, user]);
+
+  // Gets the other pages one by one after the opening, so they are there when tapped, also offline
+  const signedIn = Boolean(user);
+  useEffect(() => {
+    if (!signedIn) return;
+    let active = true;
+    const timer = window.setTimeout(async () => {
+      for (const load of Object.values(PAGES)) {
+        if (!active) return;
+        // Opening the page tries again
+        await load().catch(() => undefined);
+      }
+    }, 2500);
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
+  }, [signedIn]);
 
   useEffect(() => {
     if (!authReady || !user) return;
@@ -368,7 +406,7 @@ function PaisaApp() {
 
   // The same things as the number on the bell. api/_push.js uses these ids as notification tags.
   const today = todayIso();
-  const owed = owedItems(emis, cards, transactions);
+  const owed = useMemo(() => owedItems(emis, cards, transactions), [emis, cards, transactions]);
   // Debts are reminders already
   const duePayments = owed.filter((item) => item.kind !== 'debt' && item.nextDate <= today);
   const dueTags = [
@@ -396,7 +434,8 @@ function PaisaApp() {
   }, []);
 
   const monthlyLimit = profile?.monthlyBudget || 0;
-  const spentThisMonth = spentInMonth(transactions, currentMonthKey());
+  const monthKey = currentMonthKey();
+  const spentThisMonth = useMemo(() => spentInMonth(transactions, monthKey), [transactions, monthKey]);
 
   // Covers every way money goes out: new entries, reminders marked done and EMIs
   useEffect(() => {
@@ -678,15 +717,19 @@ function PaisaApp() {
   if (!authReady) return null;
 
   if (!user) {
-    return <SignInView onSignIn={handleSignIn} error={authError} />;
+    return (
+      <Suspense fallback={null}>
+        <SignInView onSignIn={handleSignIn} error={authError} />
+      </Suspense>
+    );
   }
 
   return (
     <ContactPhotosContext.Provider value={photos}>
-    <div className="min-h-screen bg-[#f4f6fa] flex">
+    <div className="min-h-screen bg-[#ffffff] flex">
       {/* Desktop Sidebar */}
-      <aside className="hidden lg:flex lg:flex-col w-[248px] shrink-0 bg-white border-r border-slate-200 sticky top-0 h-screen">
-        <div className="h-16 px-6 flex items-center border-b border-slate-200">
+      <aside className="hidden lg:flex lg:flex-col w-[248px] shrink-0 bg-white border-r border-neutral-200 sticky top-0 h-screen">
+        <div className="h-16 px-6 flex items-center border-b border-neutral-200">
           <PaisaLogo size="md" />
         </div>
 
@@ -697,15 +740,15 @@ function PaisaApp() {
             return (
               <Fragment key={item.id}>
               {item.id === 'limit' && (
-                <p className="px-3 pt-4 pb-1 text-xs font-medium text-slate-500">More</p>
+                <p className="px-3 pt-4 pb-1 text-xs font-medium text-neutral-500">More</p>
               )}
               <button
                 type="button"
                 onClick={() => handleNavigate(item.id)}
                 className={`w-full flex items-center justify-between gap-3 px-3 py-2.5 text-sm font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 ${
                   active
-                    ? 'bg-blue-50 text-blue-800'
-                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+                    ? 'bg-brand text-on-brand'
+                    : 'text-neutral-600 hover:text-neutral-900 hover:bg-neutral-50'
                 }`}
               >
                 <span className="inline-flex items-center gap-3">
@@ -713,7 +756,7 @@ function PaisaApp() {
                   {item.label}
                 </span>
                 {item.id === 'pending' && dueCount > 0 && (
-                  <span className="font-mono text-xs text-blue-700 tabular-nums">
+                  <span className="font-mono text-xs tabular-nums">
                     {dueCount}
                   </span>
                 )}
@@ -723,25 +766,25 @@ function PaisaApp() {
           })}
         </nav>
 
-        <div className="p-4 border-t border-slate-200">
+        <div className="p-4 border-t border-neutral-200">
           <div className="flex items-center gap-3 mb-3">
             {user.photoURL ? (
               <img
                 src={user.photoURL}
                 alt={user.displayName || 'Account'}
                 referrerPolicy="no-referrer"
-                className="w-8 h-8 rounded-full object-cover border border-slate-200 shrink-0"
+                className="w-8 h-8 rounded-full object-cover border border-neutral-200 shrink-0"
               />
             ) : (
-              <div className="w-8 h-8 rounded-full bg-blue-700 text-white text-xs font-semibold flex items-center justify-center shrink-0">
+              <div className="w-8 h-8 rounded-full bg-brand text-on-brand text-xs font-semibold flex items-center justify-center shrink-0">
                 {(user.displayName || user.email || 'U').slice(0, 1).toUpperCase()}
               </div>
             )}
             <div className="min-w-0 flex-1">
-              <p className="text-xs font-medium text-slate-900 truncate">
+              <p className="text-xs font-medium text-neutral-900 truncate">
                 {user.displayName || 'Account'}
               </p>
-              <p className="text-[11px] text-slate-500 truncate">{user.email}</p>
+              <p className="text-[11px] text-neutral-500 truncate">{user.email}</p>
             </div>
           </div>
           <div className="space-y-2">
@@ -749,7 +792,7 @@ function PaisaApp() {
             <button
               type="button"
               onClick={handleSignOut}
-              className="w-full inline-flex items-center justify-center gap-2 px-3 py-2 text-xs font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition-colors"
+              className="w-full inline-flex items-center justify-center gap-2 px-3 py-2 text-xs font-medium text-neutral-600 hover:text-neutral-900 hover:bg-neutral-100 rounded-lg transition-colors"
             >
               <LogOut className="w-3.5 h-3.5" />
               Sign Out
@@ -760,7 +803,7 @@ function PaisaApp() {
 
       {/* Main Content Shell */}
       <div className="flex-1 min-w-0 flex flex-col">
-        <header className="sticky top-0 z-20 h-[calc(3.5rem+env(safe-area-inset-top))] pt-[env(safe-area-inset-top)] lg:h-16 bg-white/95 backdrop-blur-md border-b border-slate-200 px-4 sm:px-8 flex items-center justify-between gap-4 print:hidden">
+        <header className="sticky top-0 z-20 h-[calc(3.5rem+env(safe-area-inset-top))] pt-[env(safe-area-inset-top)] lg:h-16 bg-white border-b border-neutral-200 px-4 sm:px-8 flex items-center justify-between gap-4 print:hidden">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
@@ -772,11 +815,11 @@ function PaisaApp() {
               <PaisaLogo size="md" showWordmark={activeTab === 'overview'} />
             </button>
             {activeTab !== 'overview' && (
-              <h1 className="lg:hidden font-display text-base font-semibold text-slate-900 truncate">
+              <h1 className="lg:hidden font-display text-base font-semibold text-neutral-900 truncate">
                 {TAB_TITLES[activeTab]}
               </h1>
             )}
-            <h1 className="hidden lg:block font-display text-xl font-semibold text-slate-900 truncate whitespace-nowrap">
+            <h1 className="hidden lg:block font-display text-xl font-semibold text-neutral-900 truncate whitespace-nowrap">
               {TAB_TITLES[activeTab]}
             </h1>
           </div>
@@ -787,7 +830,7 @@ function PaisaApp() {
             onClick={() => handleNavigate('pending')}
             aria-label={dueCount > 0 ? `Reminders, ${dueCount} due` : 'Reminders'}
             className={`relative w-10 h-10 flex items-center justify-center rounded-xl transition-colors ${
-              activeTab === 'pending' ? 'text-blue-700 bg-blue-50' : 'text-slate-600 bg-slate-100'
+              activeTab === 'pending' ? 'text-on-brand bg-brand' : 'text-neutral-600 bg-neutral-100'
             }`}
           >
             <Bell className="w-5 h-5" />
@@ -803,7 +846,7 @@ function PaisaApp() {
           <button
             type="button"
             onClick={() => setModalState({ open: true, mode: 'create' })}
-            className="hidden lg:inline-flex items-center gap-1.5 px-4 py-2 text-sm font-medium text-white bg-blue-700 hover:bg-blue-800 rounded-xl transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2"
+            className="hidden lg:inline-flex items-center gap-1.5 px-4 py-2 text-sm font-medium text-on-brand bg-brand hover:bg-brand-hover rounded-xl transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2"
           >
             <Plus className="w-4 h-4" />
             Add Entry
@@ -812,6 +855,7 @@ function PaisaApp() {
         </header>
 
         <main className="flex-1 w-full max-w-[1280px] mx-auto px-4 sm:px-8 pt-4 sm:pt-7 pb-[calc(6.5rem+env(safe-area-inset-bottom))] lg:pb-8">
+          <Suspense fallback={null}>
           {activeTab === 'overview' && (
             <OverviewView
               transactions={transactions}
@@ -909,7 +953,7 @@ function PaisaApp() {
               <button
                 type="button"
                 onClick={handleSignOut}
-                className="w-full min-h-12 inline-flex items-center justify-center gap-2 text-sm font-medium text-red-700 bg-white border border-slate-200 rounded-xl"
+                className="w-full min-h-12 inline-flex items-center justify-center gap-2 text-sm font-medium text-red-700 bg-white border border-neutral-200 rounded-xl"
               >
                 <LogOut className="w-4 h-4" />
                 Sign Out
@@ -973,6 +1017,7 @@ function PaisaApp() {
               onSignOut={handleSignOut}
             />
           )}
+          </Suspense>
         </main>
       </div>
 
@@ -1041,7 +1086,8 @@ function PaisaApp() {
       <AiChat
         getData={() => buildAiData(transactions, emis, cards, monthlyLimit)}
         request={chatRequest}
-        hideButton={activeTab === 'calculator'}
+        asPage={activeTab === 'chat'}
+        showButton={activeTab === 'overview'}
         getIdToken={() => user.getIdToken()}
       />
 
@@ -1051,7 +1097,7 @@ function PaisaApp() {
       {/* Mobile Bottom Navigation Bar with Add in the center */}
       <nav
         aria-label="Mobile navigation"
-        className="lg:hidden fixed bottom-0 left-0 right-0 z-30 bg-white/95 backdrop-blur-md border-t border-slate-200 px-2 pb-[env(safe-area-inset-bottom)] print:hidden"
+        className="lg:hidden fixed bottom-0 left-0 right-0 z-30 bg-white border-t border-neutral-200 px-2 pb-[env(safe-area-inset-bottom)] print:hidden"
       >
         <div className="grid grid-cols-5 items-center h-16">
           <NavButton tab="overview" label="Home" icon={Home} activeTab={activeTab} onOpen={handleNavigate} />
@@ -1064,12 +1110,12 @@ function PaisaApp() {
             className="flex flex-col items-center justify-center -mt-5"
           >
             <span
-              className="w-14 h-14 rounded-full border-4 border-[#f4f6fa] flex items-center justify-center shadow-sm active:scale-95 transition-transform"
-              style={{ background: '#1d4ed8', color: '#ffffff' }}
+              className="w-14 h-14 rounded-full border-4 border-[#ffffff] flex items-center justify-center shadow-sm active:scale-95 transition-transform"
+              style={{ background: 'var(--color-brand)', color: 'var(--color-on-brand)' }}
             >
               <Plus className="w-6 h-6" />
             </span>
-            <span className="mt-1 text-[10px] font-semibold text-slate-700 leading-none whitespace-nowrap">
+            <span className="mt-1 text-[10px] font-semibold text-neutral-700 leading-none whitespace-nowrap">
               Add
             </span>
           </button>
@@ -1083,7 +1129,7 @@ function PaisaApp() {
       {toast && (
         <div
           role="status"
-          className="fixed bottom-[calc(6rem+env(safe-area-inset-bottom))] left-4 right-4 text-center lg:left-auto lg:bottom-5 lg:right-5 z-50 px-4 py-2.5 text-xs font-medium text-white bg-slate-900 rounded-lg border border-slate-700"
+          className="fixed bottom-[calc(6rem+env(safe-area-inset-bottom))] left-4 right-4 text-center lg:left-auto lg:bottom-5 lg:right-5 z-50 px-4 py-2.5 text-xs font-medium text-white bg-neutral-900 rounded-lg border border-neutral-700"
         >
           {toast}
         </div>

@@ -9,6 +9,7 @@ import {
   HandCoins,
   Home,
   LogOut,
+  MessageCircle,
   Plus,
   Search,
   Settings,
@@ -63,6 +64,7 @@ export function SideMenu({
       items: [
         { label: 'Add Entry', icon: Plus, run: onAdd },
         { label: 'Home', icon: Home, tab: 'overview' as NavTab },
+        { label: 'Chat with Paisa', icon: MessageCircle, tab: 'chat' as NavTab },
         { label: 'Search', icon: Search, tab: 'search' as NavTab },
         { label: 'History', icon: ArrowLeftRight, tab: 'transactions' as NavTab },
         { label: 'Reminders', icon: Bell, tab: 'pending' as NavTab },
@@ -90,35 +92,35 @@ export function SideMenu({
 
   return (
     <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label="Menu">
-      <div className="absolute inset-0 bg-slate-950/50" onClick={onClose} />
+      <div className="absolute inset-0 bg-neutral-950/50" onClick={onClose} />
       <aside className="side-menu relative w-72 max-w-[84vw] h-full bg-white flex flex-col pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]">
-        <div className="h-14 pl-4 pr-2 flex items-center justify-between border-b border-slate-200 shrink-0">
+        <div className="h-14 pl-4 pr-2 flex items-center justify-between border-b border-neutral-200 shrink-0">
           <PaisaLogo size="sm" />
           <button
             ref={closeRef}
             type="button"
             onClick={onClose}
             aria-label="Close menu"
-            className="flex items-center justify-center text-slate-500 rounded-lg"
+            className="flex items-center justify-center text-neutral-500 rounded-lg"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
         <div className="px-4 py-4 flex items-center gap-3 shrink-0">
-          <span className="w-11 h-11 rounded-full bg-blue-700 text-white font-display font-semibold flex items-center justify-center shrink-0">
+          <span className="w-11 h-11 rounded-full bg-brand text-on-brand font-display font-semibold flex items-center justify-center shrink-0">
             {(name || email || 'U').slice(0, 1).toUpperCase()}
           </span>
           <span className="min-w-0">
-            <span className="block text-sm font-semibold text-slate-900 truncate">{name}</span>
-            <span className="block text-xs text-slate-500 truncate">{email}</span>
+            <span className="block text-sm font-semibold text-neutral-900 truncate">{name}</span>
+            <span className="block text-xs text-neutral-500 truncate">{email}</span>
           </span>
         </div>
 
         <nav aria-label="All sections" className="flex-1 overflow-y-auto px-2 pb-2">
           {groups.map((group) => (
-            <div key={group.title} className="py-2 border-t border-slate-100">
-              <p className="px-3 py-1 text-xs font-medium text-slate-500">{group.title}</p>
+            <div key={group.title} className="py-2 border-t border-neutral-100">
+              <p className="px-3 py-1 text-xs font-medium text-neutral-500">{group.title}</p>
               {group.items.map((item) => {
                 const Icon = item.icon;
                 const tab = 'tab' in item ? item.tab : undefined;
@@ -134,13 +136,13 @@ export function SideMenu({
                       else if (tab) onNavigate(tab);
                     }}
                     className={`w-full min-h-11 px-3 flex items-center gap-3 text-sm font-medium rounded-xl text-left ${
-                      active ? 'bg-blue-50 text-blue-700' : 'text-slate-700'
+                      active ? 'bg-brand text-on-brand' : 'text-neutral-700'
                     }`}
                   >
                     <Icon className="w-5 h-5 shrink-0" />
                     <span className="flex-1">{item.label}</span>
                     {tab === 'pending' && dueCount > 0 && (
-                      <span className="font-mono text-xs text-blue-700 tabular-nums">{dueCount}</span>
+                      <span className="font-mono text-xs tabular-nums">{dueCount}</span>
                     )}
                   </button>
                 );
@@ -152,7 +154,7 @@ export function SideMenu({
         <button
           type="button"
           onClick={onSignOut}
-          className="shrink-0 min-h-14 px-5 flex items-center gap-3 text-sm font-medium text-red-700 border-t border-slate-200"
+          className="shrink-0 min-h-14 px-5 flex items-center gap-3 text-sm font-medium text-red-700 border-t border-neutral-200"
         >
           <LogOut className="w-5 h-5" />
           Sign Out

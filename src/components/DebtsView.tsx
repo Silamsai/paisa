@@ -3,6 +3,7 @@ import { Pencil, Plus, Trash2 } from 'lucide-react';
 import { FormSheet } from './FormSheet';
 import { PersonAvatar } from './PersonAvatar';
 import { openDebts, type DebtInput } from '../lib/debts';
+import { directionFill, FILL } from '../lib/moneyColors';
 import { formatDisplayDate, formatINR, todayIso } from '../lib/upi';
 import type { Contact, Transaction } from '../types/finance';
 
@@ -18,7 +19,7 @@ interface DebtsViewProps {
 }
 
 const INPUT =
-  'w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600';
+  'w-full px-3 py-2 text-sm border border-neutral-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand';
 
 /** Money borrowed from friends or lent to them, paid back all at once or in parts. */
 export function DebtsView({ transactions, contacts, startAmount, onAdd, onPay, onEdit, onDelete }: DebtsViewProps) {
@@ -38,7 +39,7 @@ export function DebtsView({ transactions, contacts, startAmount, onAdd, onPay, o
     <div className="max-w-3xl mx-auto space-y-5">
       <section
         className="rounded-3xl p-5"
-        style={{ background: '#1d4ed8', color: '#ffffff' }}
+        style={{ background: FILL.later, color: '#ffffff' }}
       >
         <div className="grid grid-cols-2 gap-3">
           {groups.map((group) => (
@@ -54,7 +55,7 @@ export function DebtsView({ transactions, contacts, startAmount, onAdd, onPay, o
           type="button"
           onClick={() => setAdding(true)}
           className="mt-4 w-full sm:w-auto sm:px-8 py-3 inline-flex items-center justify-center gap-2 text-sm font-semibold rounded-2xl"
-          style={{ background: '#ffffff', color: '#1e40af' }}
+          style={{ background: '#ffffff', color: '#000000' }}
         >
           <Plus className="w-4 h-4" />
           Add a debt
@@ -62,9 +63,9 @@ export function DebtsView({ transactions, contacts, startAmount, onAdd, onPay, o
       </section>
 
       {debts.length === 0 && (
-        <div className="bg-white border border-slate-200 rounded-3xl p-8 text-center">
-          <p className="text-sm font-semibold text-slate-900">No debts</p>
-          <p className="mt-1 text-xs text-slate-500">Add money you borrowed from a friend, or gave to one.</p>
+        <div className="bg-white border border-neutral-200 rounded-3xl p-8 text-center">
+          <p className="text-sm font-semibold text-neutral-900">No debts</p>
+          <p className="mt-1 text-xs text-neutral-500">Add money you borrowed from a friend, or gave to one.</p>
         </div>
       )}
 
@@ -73,8 +74,8 @@ export function DebtsView({ transactions, contacts, startAmount, onAdd, onPay, o
         if (items.length === 0) return null;
         return (
           <section key={group.direction}>
-            <h2 className="mb-2 px-1 font-display text-sm font-semibold text-slate-700">{group.title}</h2>
-            <ul className="bg-white border border-slate-200 rounded-3xl divide-y divide-slate-100 overflow-hidden">
+            <h2 className="mb-2 px-1 font-display text-sm font-semibold text-neutral-700">{group.title}</h2>
+            <ul className="bg-white border border-neutral-200 rounded-3xl divide-y divide-neutral-100 overflow-hidden">
               {items.map((debt) => {
                 const late = Boolean(debt.dueDate) && debt.dueDate < today;
                 return (
@@ -82,11 +83,11 @@ export function DebtsView({ transactions, contacts, startAmount, onAdd, onPay, o
                     <div className="flex items-start gap-3">
                       <PersonAvatar name={debt.payeeName} />
                       <div className="flex-1 min-w-0">
-                        <p className="text-sm font-semibold text-slate-900 truncate">{debt.payeeName}</p>
-                        <p className={`mt-0.5 text-xs ${late ? 'text-red-700' : 'text-slate-500'}`}>
+                        <p className="text-sm font-semibold text-neutral-900 truncate">{debt.payeeName}</p>
+                        <p className={`mt-0.5 text-xs ${late ? 'text-red-700' : 'text-neutral-500'}`}>
                           {debt.dueDate ? `${late ? 'Late, was due' : 'By'} ${formatDisplayDate(debt.dueDate)}` : 'No date'}
                         </p>
-                        {debt.notes && <p className="mt-1 text-xs text-slate-600 break-words">{debt.notes}</p>}
+                        {debt.notes && <p className="mt-1 text-xs text-neutral-600 break-words">{debt.notes}</p>}
                       </div>
                       <p
                         className={`font-display text-base font-bold tabular-nums ${
@@ -100,7 +101,7 @@ export function DebtsView({ transactions, contacts, startAmount, onAdd, onPay, o
                       <button
                         type="button"
                         onClick={() => setPaying(debt)}
-                        className="flex-1 sm:flex-none sm:px-6 py-2 text-xs font-semibold text-blue-700 bg-blue-50 rounded-xl"
+                        className="flex-1 sm:flex-none sm:px-6 py-2 text-xs font-semibold text-emerald-700 bg-emerald-50 rounded-xl"
                       >
                         {group.direction === 'sent' ? 'I paid back' : 'They paid back'}
                       </button>
@@ -108,7 +109,7 @@ export function DebtsView({ transactions, contacts, startAmount, onAdd, onPay, o
                         type="button"
                         onClick={() => onEdit(debt)}
                         aria-label={`Edit debt with ${debt.payeeName}`}
-                        className="p-2 flex items-center justify-center text-slate-600 bg-slate-100 rounded-xl"
+                        className="p-2 flex items-center justify-center text-neutral-600 bg-neutral-100 rounded-xl"
                       >
                         <Pencil className="w-4 h-4" />
                       </button>
@@ -157,7 +158,7 @@ function AddDebt({
       onSave={() => onAdd({ direction, name, amount: Number(amount), dueDate, note, movedNow })}
       onClose={onClose}
     >
-      <div className="grid grid-cols-2 gap-1 p-1 bg-slate-100 rounded-xl">
+      <div className="grid grid-cols-2 gap-1 p-1 bg-neutral-100 rounded-xl">
         {(
           [
             ['sent', 'I have to give'],
@@ -169,10 +170,10 @@ function AddDebt({
             type="button"
             aria-pressed={direction === value}
             onClick={() => setDirection(value)}
-            className="py-2 text-sm font-semibold rounded-lg text-slate-600"
+            className="py-2 text-sm font-semibold rounded-lg text-neutral-600"
             style={
               direction === value
-                ? { background: '#1d4ed8', color: '#ffffff' }
+                ? { background: directionFill(value), color: '#ffffff' }
                 : undefined
             }
           >
@@ -181,7 +182,7 @@ function AddDebt({
         ))}
       </div>
       <div>
-        <label htmlFor="debt-name" className="block mb-1 text-xs font-medium text-slate-700">
+        <label htmlFor="debt-name" className="block mb-1 text-xs font-medium text-neutral-700">
           Friend's name
         </label>
         <input
@@ -202,7 +203,7 @@ function AddDebt({
       </div>
       <div className="grid grid-cols-2 gap-3">
         <div>
-          <label htmlFor="debt-amount" className="block mb-1 text-xs font-medium text-slate-700">
+          <label htmlFor="debt-amount" className="block mb-1 text-xs font-medium text-neutral-700">
             Amount (₹)
           </label>
           <input
@@ -219,7 +220,7 @@ function AddDebt({
           />
         </div>
         <div>
-          <label htmlFor="debt-due" className="block mb-1 text-xs font-medium text-slate-700">
+          <label htmlFor="debt-due" className="block mb-1 text-xs font-medium text-neutral-700">
             Give back by (optional)
           </label>
           <input
@@ -233,7 +234,7 @@ function AddDebt({
         </div>
       </div>
       <div>
-        <label htmlFor="debt-note" className="block mb-1 text-xs font-medium text-slate-700">
+        <label htmlFor="debt-note" className="block mb-1 text-xs font-medium text-neutral-700">
           Details (optional)
         </label>
         <input
@@ -245,7 +246,7 @@ function AddDebt({
           className={INPUT}
         />
       </div>
-      <label className="flex items-start gap-3 text-sm text-slate-700">
+      <label className="flex items-start gap-3 text-sm text-neutral-700">
         <input
           type="checkbox"
           checked={movedNow}
@@ -279,7 +280,7 @@ function PayDebt({
       onClose={onClose}
     >
       <div>
-        <label htmlFor="debt-paid" className="block mb-1 text-xs font-medium text-slate-700">
+        <label htmlFor="debt-paid" className="block mb-1 text-xs font-medium text-neutral-700">
           How much (₹)
         </label>
         <input
@@ -295,7 +296,7 @@ function PayDebt({
           className={`${INPUT} font-semibold`}
         />
       </div>
-      <p className="text-sm text-slate-600" role="status">
+      <p className="text-sm text-neutral-600" role="status">
         {left > 0 ? `${formatINR(left)} will be left.` : 'This clears the whole debt.'} It is added to{' '}
         {debt.direction === 'sent' ? 'Money out' : 'Money in'} today.
       </p>

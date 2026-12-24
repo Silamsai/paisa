@@ -15,18 +15,20 @@
     />
     <meta property="og:type" content="website" />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="theme-color" content="#1d4ed8" />
+    <meta name="theme-color" content="#000000" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="Paisa" />
-    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-    <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=4" />
+    <link rel="icon" type="image/svg+xml" href="/icon.svg?v=4" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
       href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap"
       rel="stylesheet"
+      media="print"
+      onload="this.media='all'"
     />
     <script>
       // Apply dark mode before the first paint
@@ -38,48 +40,49 @@
     </script>
     <style>
       /* Here and not in index.css, so the opening logo shows before anything else loads */
-      html { background: #f4f6fa; }
-      html.dark { background: #0b1220; color-scheme: dark; }
+      html { background: #ffffff; }
+      html.dark { background: #000000; color-scheme: dark; }
       #splash {
         position: fixed; inset: 0; z-index: 100; display: flex; flex-direction: column;
         align-items: center; justify-content: center; gap: 18px;
-        background: #f4f6fa; color: #0f172a; transition: opacity 0.25s;
+        background: #ffffff; color: #000000; transition: opacity 0.25s;
       }
-      html.dark #splash { background: #0b1220; color: #f1f5f9; }
+      html.dark #splash { background: #000000; color: #ffffff; }
+      html.dark #splash svg { box-shadow: 0 0 0 1px #ffffff; }
       #splash.gone { opacity: 0; pointer-events: none; }
-      #splash svg { width: 96px; height: 96px; border-radius: 26px; background: #1d4ed8; animation: splash-pop 0.5s cubic-bezier(0.3, 1.5, 0.6, 1) both; }
-      #splash path { stroke-dasharray: 1; animation: splash-draw 0.6s 0.3s ease-out both; }
-      #splash path + path { animation-duration: 0.3s; animation-delay: 0.75s; }
-      #splash b { font: 700 28px 'Plus Jakarta Sans', system-ui, sans-serif; animation: splash-rise 0.4s 0.8s ease-out both; }
+      #splash svg { width: 104px; height: 104px; border-radius: 28px; background: #000000; color: #ffffff; animation: splash-pop 0.35s cubic-bezier(0.3, 1.5, 0.6, 1) both; }
+      /* The P draws itself, then the name and the two halves of the line under it follow */
+      #splash path { stroke-dasharray: 1; animation: splash-draw 0.45s 0.15s ease-out both; }
+      #splash path + path { animation-duration: 0.2s; animation-delay: 0.5s; }
+      #splash b { font: 700 34px/1 'Plus Jakarta Sans', system-ui, sans-serif; letter-spacing: -0.02em; animation: splash-rise 0.3s 0.55s ease-out both; }
+      #splash p { margin: -4px 0 0; font: 500 16px/1.4 'DM Sans', system-ui, sans-serif; }
+      #splash p span { display: inline-block; animation: splash-rise 0.3s 0.75s ease-out both; }
+      #splash p span + span { animation-delay: 1s; }
       @keyframes splash-pop { from { opacity: 0; transform: scale(0.6); } }
       @keyframes splash-draw { from { stroke-dashoffset: 1; opacity: 0; } 1% { opacity: 1; } to { stroke-dashoffset: 0; } }
       @keyframes splash-rise { from { opacity: 0; transform: translateY(10px); } }
-      /* The installed app already shows the logo on the phone's own screen, so this one carries on from it */
-      @media (display-mode: standalone) {
-        #splash path { animation: none; }
-        #splash svg { animation: splash-beat 0.8s ease-in-out; }
-        #splash b { animation-delay: 0.2s; }
-      }
-      @keyframes splash-beat { 40% { transform: scale(1.12); } }
+      /* The installed app already shows the tile on the phone's own screen, so only the drawing plays */
+      @media (display-mode: standalone) { #splash svg { animation: none; } }
       @media (prefers-reduced-motion: reduce) { #splash * { animation: none !important; } }
     </style>
   </head>
-  <body class="bg-[#f4f6fa] text-slate-900 antialiased selection:bg-blue-100 selection:text-blue-900">
+  <body class="bg-[#ffffff] text-neutral-900 antialiased selection:bg-brand-soft-hover selection:text-brand">
     <script>
       // The phone draws its own first screen from the manifest, which is dark unless light is picked
       if (document.documentElement.classList.contains('dark')) {
-        document.querySelector('meta[name="theme-color"]').content = '#131c2b';
+        document.querySelector('meta[name="theme-color"]').content = '#000000';
       } else {
         var manifest = document.querySelector('link[rel="manifest"]');
         if (manifest) manifest.href = '/manifest-light.webmanifest';
       }
     </script>
     <div id="splash" role="status" aria-label="Opening Paisa">
-      <svg viewBox="-6 -6 36 36" fill="none" stroke="#ffffff" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <svg viewBox="-6 -6 36 36" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <path pathLength="1" stroke-width="2.4" d="M7 5H14.5C16.9853 5 19 7.01472 19 9.5C19 11.9853 16.9853 14 14.5 14H10.5V19.5" />
         <path pathLength="1" stroke-width="2.2" d="M7 9.5H15.5" />
       </svg>
-      <b>Paisa</b>
+      <b>paisa.</b>
+      <p><span>Every rupee.</span> <span>Every flow.</span></p>
     </div>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>

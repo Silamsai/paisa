@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { FILL } from '../lib/moneyColors';
 import { formatINR } from '../lib/upi';
 
 interface LimitViewProps {
@@ -39,17 +40,17 @@ export function LimitView({ limit, spent, onSave }: LimitViewProps) {
         <section
           className="rounded-3xl p-5"
           style={{
-            background:
-              left >= 0 ? '#1d4ed8' : '#b91c1c',
+            // Green while there is room, orange from 80%, red once it is crossed
+            background: left < 0 ? FILL.out : spent >= limit * 0.8 ? FILL.later : FILL.in,
             color: '#ffffff',
           }}
         >
           <p className="text-sm font-medium">{left >= 0 ? 'Left this month' : 'Over your limit by'}</p>
           <p className="mt-0.5 font-display text-3xl font-bold tabular-nums">{formatINR(Math.abs(left))}</p>
-          <div className="mt-3 h-2.5 rounded-full overflow-hidden" style={{ background: 'rgb(255 255 255 / 0.3)' }}>
+          <div className="mt-3 h-2.5 rounded-full overflow-hidden" style={{ boxShadow: 'inset 0 0 0 1px currentColor' }}>
             <div
               className="h-full rounded-full"
-              style={{ width: `${Math.min(100, (spent / limit) * 100)}%`, background: '#ffffff' }}
+              style={{ width: `${Math.min(100, (spent / limit) * 100)}%`, background: 'currentColor' }}
             />
           </div>
           <p className="mt-2 text-xs tabular-nums">
@@ -64,15 +65,15 @@ export function LimitView({ limit, spent, onSave }: LimitViewProps) {
           e.preventDefault();
           void save(Number(amount));
         }}
-        className="bg-white border border-slate-200 rounded-3xl p-5"
+        className="bg-white border border-neutral-200 rounded-3xl p-5"
       >
-        <h2 className="font-display text-base font-semibold text-slate-900">
+        <h2 className="font-display text-base font-semibold text-neutral-900">
           {limit > 0 ? 'Change your limit' : 'Set a monthly limit'}
         </h2>
-        <p className="mt-1 text-xs text-slate-500">
+        <p className="mt-1 text-xs text-neutral-500">
           Paisa warns you when your Money out goes over this amount. The count starts again every month.
         </p>
-        <label htmlFor="limit-amount" className="block mt-4 mb-1 text-xs font-medium text-slate-700">
+        <label htmlFor="limit-amount" className="block mt-4 mb-1 text-xs font-medium text-neutral-700">
           Most you want to spend in a month (₹)
         </label>
         <input
@@ -86,7 +87,7 @@ export function LimitView({ limit, spent, onSave }: LimitViewProps) {
           value={amount}
           onChange={(e) => setAmount(e.target.value)}
           placeholder="e.g. 20000"
-          className="w-full px-3 py-2.5 text-2xl font-semibold border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-600 tabular-nums"
+          className="w-full px-3 py-2.5 text-2xl font-semibold border border-neutral-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand tabular-nums"
         />
         {error && (
           <p className="mt-2 text-xs font-medium text-red-700" role="alert">
@@ -97,7 +98,7 @@ export function LimitView({ limit, spent, onSave }: LimitViewProps) {
           type="submit"
           disabled={saving}
           className="mt-4 w-full py-3 text-sm font-semibold rounded-2xl disabled:opacity-60"
-          style={{ background: '#1d4ed8', color: '#ffffff' }}
+          style={{ background: 'var(--color-brand)', color: 'var(--color-on-brand)' }}
         >
           {saving ? 'Saving...' : 'Save limit'}
         </button>

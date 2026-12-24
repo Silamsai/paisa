@@ -15,7 +15,7 @@ interface EmiFormProps {
 }
 
 const INPUT =
-  'w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600';
+  'w-full px-3 py-2 text-sm border border-neutral-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand';
 
 export function EmiForm({ emi, startKind, startAmount, onSave, onClose }: EmiFormProps) {
   const [kind, setKind] = useState(emi?.kind ?? startKind);
@@ -65,22 +65,22 @@ export function EmiForm({ emi, startKind, startAmount, onSave, onClose }: EmiFor
 
   return (
     <div
-      className="sheet-backdrop fixed inset-0 z-50 bg-slate-950/45 flex items-end sm:items-center justify-center sm:p-4"
+      className="sheet-backdrop fixed inset-0 z-50 bg-neutral-950/45 flex items-end sm:items-center justify-center sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="emi-title"
     >
       <div className="sheet w-full sm:max-w-lg sm:max-h-[92dvh] bg-white rounded-t-3xl sm:rounded-3xl overflow-hidden flex flex-col">
-        <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between shrink-0">
-          <h2 id="emi-title" className="font-display text-base font-semibold text-slate-900">
+        <div className="px-5 py-4 border-b border-neutral-200 flex items-center justify-between shrink-0">
+          <h2 id="emi-title" className="font-display text-base font-semibold text-neutral-900">
             {kind === 'loan' ? (emi ? 'Edit loan' : 'Add a loan') : emi ? 'Edit EMI' : 'Add an EMI'}
           </h2>
-          <button type="button" onClick={onClose} aria-label="Close" className="p-1.5 text-slate-500 rounded-md">
+          <button type="button" onClick={onClose} aria-label="Close" className="p-1.5 text-neutral-500 rounded-md">
             <X className="w-4 h-4" />
           </button>
         </div>
         <form onSubmit={handleSubmit} className="px-5 pt-4 space-y-4 overflow-y-auto">
-          <div className="grid grid-cols-2 gap-1 p-1 bg-slate-100 rounded-xl">
+          <div className="grid grid-cols-2 gap-1 p-1 bg-neutral-100 rounded-xl">
             {(
               [
                 ['emi', 'EMI (phone, shopping)'],
@@ -92,8 +92,8 @@ export function EmiForm({ emi, startKind, startAmount, onSave, onClose }: EmiFor
                 type="button"
                 aria-pressed={kind === value}
                 onClick={() => setKind(value)}
-                className="py-2 text-xs font-semibold rounded-lg text-slate-600"
-                style={kind === value ? { background: '#1d4ed8', color: '#ffffff' } : undefined}
+                className="py-2 text-xs font-semibold rounded-lg text-neutral-600"
+                style={kind === value ? { background: 'var(--color-brand)', color: 'var(--color-on-brand)' } : undefined}
               >
                 {label}
               </button>
@@ -101,7 +101,7 @@ export function EmiForm({ emi, startKind, startAmount, onSave, onClose }: EmiFor
           </div>
           <BankPicker label="Bank or app" value={name} onChange={setName} />
           <div>
-            <label htmlFor="emi-what" className="block mb-1 text-xs font-medium text-slate-700">
+            <label htmlFor="emi-what" className="block mb-1 text-xs font-medium text-neutral-700">
               What for (optional)
             </label>
             <input
@@ -115,7 +115,7 @@ export function EmiForm({ emi, startKind, startAmount, onSave, onClose }: EmiFor
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label htmlFor="emi-loan" className="block mb-1 text-xs font-medium text-slate-700">
+              <label htmlFor="emi-loan" className="block mb-1 text-xs font-medium text-neutral-700">
                 How much you took (₹)
               </label>
               <input
@@ -133,7 +133,7 @@ export function EmiForm({ emi, startKind, startAmount, onSave, onClose }: EmiFor
               />
             </div>
             <div>
-              <label htmlFor="emi-amount" className="block mb-1 text-xs font-medium text-slate-700">
+              <label htmlFor="emi-amount" className="block mb-1 text-xs font-medium text-neutral-700">
                 You pay every month (₹)
               </label>
               <input
@@ -151,7 +151,7 @@ export function EmiForm({ emi, startKind, startAmount, onSave, onClose }: EmiFor
               />
             </div>
             <div>
-              <label htmlFor="emi-count" className="block mb-1 text-xs font-medium text-slate-700">
+              <label htmlFor="emi-count" className="block mb-1 text-xs font-medium text-neutral-700">
                 For how many months
               </label>
               <input
@@ -168,7 +168,7 @@ export function EmiForm({ emi, startKind, startAmount, onSave, onClose }: EmiFor
               />
             </div>
             <div>
-              <label htmlFor="emi-paid" className="block mb-1 text-xs font-medium text-slate-700">
+              <label htmlFor="emi-paid" className="block mb-1 text-xs font-medium text-neutral-700">
                 Already paid
               </label>
               <input
@@ -185,7 +185,7 @@ export function EmiForm({ emi, startKind, startAmount, onSave, onClose }: EmiFor
             </div>
           </div>
           <div>
-            <label htmlFor="emi-first" className="block mb-1 text-xs font-medium text-slate-700">
+            <label htmlFor="emi-first" className="block mb-1 text-xs font-medium text-neutral-700">
               First pay date
             </label>
             <input
@@ -199,7 +199,7 @@ export function EmiForm({ emi, startKind, startAmount, onSave, onClose }: EmiFor
           </div>
 
           {totals && (
-            <p className="p-3 text-xs leading-relaxed text-slate-700 bg-blue-50 rounded-xl tabular-nums" role="status">
+            <p className="p-3 text-xs leading-relaxed text-neutral-700 bg-brand-soft rounded-xl tabular-nums" role="status">
               You pay back <b>{formatINR(totals.total)}</b> in all
               {totals.extra > 0 && (
                 <>
@@ -214,15 +214,15 @@ export function EmiForm({ emi, startKind, startAmount, onSave, onClose }: EmiFor
               {error}
             </p>
           )}
-          <div className="sticky bottom-0 -mx-5 px-5 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] bg-white border-t border-slate-200 flex gap-2">
-            <button type="button" onClick={onClose} className="px-4 py-2 text-sm font-medium text-slate-700">
+          <div className="sticky bottom-0 -mx-5 px-5 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] bg-white border-t border-neutral-200 flex gap-2">
+            <button type="button" onClick={onClose} className="px-4 py-2 text-sm font-medium text-neutral-700">
               Cancel
             </button>
             <button
               type="submit"
               disabled={saving}
               className="flex-1 py-2.5 text-sm font-semibold rounded-xl disabled:opacity-60"
-              style={{ background: '#1d4ed8', color: '#ffffff' }}
+              style={{ background: 'var(--color-brand)', color: 'var(--color-on-brand)' }}
             >
               {saving ? 'Saving...' : 'Save'}
             </button>

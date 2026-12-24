@@ -64,7 +64,7 @@ export function buildReportEmail(report) {
       html: emailLayout({
         heading: `${report.title} report`,
         intro,
-        body: '<p style="margin:0;font-size:15px;line-height:1.5;color:#475569">Add what you spend and receive, and next month\'s report fills up.</p>',
+        body: '<p style="margin:0;font-size:15px;line-height:1.5;color:#525252">Add what you spend and receive, and next month\'s report fills up.</p>',
         button: 'Open Paisa',
       }),
     };
@@ -96,13 +96,13 @@ export function buildReportEmail(report) {
             `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-bottom:8px;background:${color};border-radius:12px"><tr><td style="padding:14px 16px;font-size:14px;color:#ffffff">${label}</td><td align="right" style="padding:14px 16px;font-size:19px;font-weight:bold;color:#ffffff">${money(amount)}</td></tr></table>`,
         )
         .join('')}
-${report.facts.map((fact) => `<p style="margin:12px 0 0;font-size:14px;line-height:1.5;color:#334155">${escapeHtml(fact)}</p>`).join('')}
+${report.facts.map((fact) => `<p style="margin:12px 0 0;font-size:14px;line-height:1.5;color:#404040">${escapeHtml(fact)}</p>`).join('')}
 ${
   top.length > 0
     ? `<h2 style="margin:20px 0 4px;font-size:16px">Where it went</h2><table role="presentation" width="100%" cellpadding="0" cellspacing="0">${top
         .map(
           (c) =>
-            `<tr><td style="padding:8px 0;font-size:14px;border-bottom:1px solid #e2e8f0">${escapeHtml(c.name)}</td><td align="right" style="padding:8px 0;font-size:14px;font-weight:bold;border-bottom:1px solid #e2e8f0">${money(c.amount)}</td></tr>`,
+            `<tr><td style="padding:8px 0;font-size:14px;border-bottom:1px solid #e5e5e5">${escapeHtml(c.name)}</td><td align="right" style="padding:8px 0;font-size:14px;font-weight:bold;border-bottom:1px solid #e5e5e5">${money(c.amount)}</td></tr>`,
         )
         .join('')}</table>`
     : ''

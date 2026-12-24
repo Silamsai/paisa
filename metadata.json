@@ -1,5 +1,5 @@
 {
-  "name": "PaiseFlow",
+  "name": "Paisa",
   "description": "Personal money management, spending and recipient tracker, and pending dues ledger.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]

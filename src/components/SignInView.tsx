@@ -1,18 +1,26 @@
-import { useState } from 'react';
-import { ArrowRight, Wallet } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { ArrowRight, ArrowUpDown, ChartPie, Hourglass } from 'lucide-react';
 import { PaisaLogo } from './PaisaLogo';
 import { PWAInstallButton } from './PWAInstallButton';
+import { SignInPreview } from './SignInPreview';
+import { FILL } from '../lib/moneyColors';
+import { hideSplash } from '../lib/splash';
 
 interface SignInViewProps {
   onSignIn: () => Promise<void>;
   error: string | null;
 }
 
-const HERO_IMAGE = '/src/assets/images/signin_finance_desk_1798093020053.jpg';
+const FEATURES = [
+  { title: 'Sent and received', text: 'Every payment, grouped by person, shop and category.', icon: ArrowUpDown, fill: FILL.in },
+  { title: 'Pending dues', text: 'What you owe, kept apart from what others owe you.', icon: Hourglass, fill: FILL.later },
+  { title: 'Reports and limit', text: 'See where money goes and stay under a monthly limit.', icon: ChartPie, fill: FILL.balance },
+];
 
 export function SignInView({ onSignIn, error }: SignInViewProps) {
+  useEffect(hideSplash, []);
+
   const [signingIn, setSigningIn] = useState(false);
-  const [imgFailed, setImgFailed] = useState(false);
 
   const handleClick = async () => {
     setSigningIn(true);
@@ -24,14 +32,14 @@ export function SignInView({ onSignIn, error }: SignInViewProps) {
   };
 
   return (
-    <div className="min-h-screen bg-[#f4f6fa] flex flex-col">
+    <div className="min-h-screen bg-[#ffffff] flex flex-col">
       <header className="w-full max-w-[1200px] mx-auto px-6 sm:px-10 h-16 flex items-center justify-between gap-8">
         <PaisaLogo size="md" />
         <button
           type="button"
           onClick={handleClick}
           disabled={signingIn}
-          className="px-4 py-2 text-sm font-medium text-white bg-blue-700 hover:bg-blue-800 disabled:opacity-60 rounded-lg transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2"
+          className="px-4 py-2 text-sm font-medium text-on-brand bg-brand hover:bg-brand-hover disabled:opacity-60 rounded-lg transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2"
         >
           {signingIn ? 'Connecting...' : 'Sign In'}
         </button>
@@ -40,10 +48,10 @@ export function SignInView({ onSignIn, error }: SignInViewProps) {
       <main className="flex-1 w-full max-w-[1200px] mx-auto px-6 sm:px-10 py-6 lg:py-16 flex items-center">
         <div className="w-full grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-stretch">
           <div className="lg:col-span-6 flex flex-col justify-center">
-            <h1 className="font-display text-3xl sm:text-5xl font-bold tracking-tight text-slate-900 leading-[1.12] [text-wrap:balance]">
+            <h1 className="font-display text-3xl sm:text-5xl font-bold tracking-tight text-neutral-900 leading-[1.12] [text-wrap:balance]">
               Know where every rupee goes and what stays pending.
             </h1>
-            <p className="mt-5 text-base sm:text-[17px] text-slate-600 leading-relaxed max-w-xl">
+            <p className="mt-5 text-base sm:text-[17px] text-neutral-600 leading-relaxed max-w-xl">
               Track money sent to people and places and manage pending dues coming in or going out.
             </p>
 
@@ -52,7 +60,7 @@ export function SignInView({ onSignIn, error }: SignInViewProps) {
                 type="button"
                 onClick={handleClick}
                 disabled={signingIn}
-                className="w-full sm:w-auto justify-center inline-flex items-center gap-3 px-5 py-3.5 text-sm font-semibold text-slate-900 bg-white border border-slate-300 hover:bg-slate-50 disabled:opacity-60 rounded-lg transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2"
+                className="w-full sm:w-auto justify-center inline-flex items-center gap-3 px-5 py-3.5 text-sm font-semibold text-neutral-900 bg-white border border-neutral-300 hover:bg-neutral-50 disabled:opacity-60 rounded-lg transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2"
               >
                 <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
                   <path
@@ -73,7 +81,7 @@ export function SignInView({ onSignIn, error }: SignInViewProps) {
                   />
                 </svg>
                 {signingIn ? 'Signing in...' : 'Continue with Google'}
-                <ArrowRight className="w-4 h-4 text-slate-500" />
+                <ArrowRight className="w-4 h-4 text-neutral-500" />
               </button>
               <PWAInstallButton />
             </div>
@@ -84,59 +92,27 @@ export function SignInView({ onSignIn, error }: SignInViewProps) {
               </p>
             )}
 
-            <div className="mt-10 pt-8 border-t border-slate-200 grid grid-cols-1 sm:grid-cols-3 gap-6">
-              <div>
-                <p className="font-display text-sm font-semibold text-slate-900">
-                  Sent & Received
-                </p>
-                <p className="mt-1 text-xs text-slate-600 leading-relaxed">
-                  Full ledger grouped by person, merchant, and category.
-                </p>
-              </div>
-              <div>
-                <p className="font-display text-sm font-semibold text-slate-900">
-                  Pending Dues
-                </p>
-                <p className="mt-1 text-xs text-slate-600 leading-relaxed">
-                  Separate money you owe from money owed back to you.
-                </p>
-              </div>
-              <div>
-                <p className="font-display text-sm font-semibold text-slate-900">
-                  Reports & Budget
-                </p>
-                <p className="mt-1 text-xs text-slate-600 leading-relaxed">
-                  See spending by category and stay under a monthly limit.
-                </p>
-              </div>
-            </div>
+            <ul className="mt-10 pt-8 border-t border-neutral-200 grid grid-cols-1 sm:grid-cols-3 gap-6">
+              {FEATURES.map(({ title, text, icon: Icon, fill }) => (
+                <li key={title} className="flex sm:block items-start gap-4">
+                  <span
+                    aria-hidden="true"
+                    className="w-11 h-11 rounded-2xl flex items-center justify-center shrink-0"
+                    style={{ background: fill, color: '#ffffff' }}
+                  >
+                    <Icon className="w-5 h-5" />
+                  </span>
+                  <div className="sm:mt-3">
+                    <p className="font-display text-sm font-semibold text-neutral-900">{title}</p>
+                    <p className="mt-1 text-xs text-neutral-600 leading-relaxed">{text}</p>
+                  </div>
+                </li>
+              ))}
+            </ul>
           </div>
 
-          <div className="hidden sm:flex lg:col-span-6">
-            <div className="relative w-full min-h-[320px] lg:min-h-[460px] rounded-xl overflow-hidden border border-slate-200 bg-slate-900">
-              {!imgFailed ? (
-                <img
-                  src={HERO_IMAGE}
-                  alt="Minimal slate desk with a smartphone ledger display, silver pen, and white notebook"
-                  referrerPolicy="no-referrer"
-                  onError={() => setImgFailed(true)}
-                  className="w-full h-full object-cover"
-                />
-              ) : (
-                <div className="w-full h-full bg-gradient-to-br from-slate-800 via-slate-900 to-blue-950 flex flex-col items-center justify-center p-8 text-white">
-                  <Wallet className="w-12 h-12 text-blue-300 mb-4" />
-                  <p className="font-display text-lg font-semibold">Paisa Ledger</p>
-                </div>
-              )}
-              <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-slate-950/85 via-slate-950/45 to-transparent p-6 sm:p-8">
-                <p className="text-xs font-medium text-blue-200">
-                  How it works
-                </p>
-                <p className="mt-1 text-sm text-white/95 max-w-md leading-relaxed">
-                  Pay in any app or in cash, then add who it went to and how much. Paisa shows you where your money goes.
-                </p>
-              </div>
-            </div>
+          <div className="flex lg:col-span-6 lg:min-h-[560px]">
+            <SignInPreview />
           </div>
         </div>
       </main>

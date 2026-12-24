@@ -41,17 +41,17 @@ export function FormSheet({
 
   return (
     <div
-      className="sheet-backdrop fixed inset-0 z-50 bg-slate-950/45 flex items-end sm:items-center justify-center sm:p-4"
+      className="sheet-backdrop fixed inset-0 z-50 bg-neutral-950/45 flex items-end sm:items-center justify-center sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="sheet-title"
     >
       <div className="sheet w-full sm:max-w-lg sm:max-h-[92dvh] bg-white rounded-t-3xl sm:rounded-3xl overflow-hidden flex flex-col">
-        <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between shrink-0">
-          <h2 id="sheet-title" className="font-display text-base font-semibold text-slate-900">
+        <div className="px-5 py-4 border-b border-neutral-200 flex items-center justify-between shrink-0">
+          <h2 id="sheet-title" className="font-display text-base font-semibold text-neutral-900">
             {title}
           </h2>
-          <button type="button" onClick={onClose} aria-label="Close" className="p-1.5 text-slate-500 rounded-md">
+          <button type="button" onClick={onClose} aria-label="Close" className="p-1.5 text-neutral-500 rounded-md">
             <X className="w-4 h-4" />
           </button>
         </div>
@@ -62,15 +62,15 @@ export function FormSheet({
               {message}
             </p>
           )}
-          <div className="sticky bottom-0 -mx-5 px-5 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] bg-white border-t border-slate-200 flex gap-2">
-            <button type="button" onClick={onClose} className="px-4 py-2 text-sm font-medium text-slate-700">
+          <div className="sticky bottom-0 -mx-5 px-5 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] bg-white border-t border-neutral-200 flex gap-2">
+            <button type="button" onClick={onClose} className="px-4 py-2 text-sm font-medium text-neutral-700">
               Cancel
             </button>
             <button
               type="submit"
               disabled={saving}
               className="flex-1 py-2.5 text-sm font-semibold rounded-xl disabled:opacity-60"
-              style={{ background: '#1d4ed8', color: '#ffffff' }}
+              style={{ background: 'var(--color-brand)', color: 'var(--color-on-brand)' }}
             >
               {saving ? 'Saving...' : saveLabel}
             </button>

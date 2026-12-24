@@ -51,14 +51,14 @@ const COLORS: Record<string, string> = {
   Subscriptions: '#a16207',
 };
 
-/** Blue like the rest of the app, or in the category's own colour for lists of entries. */
-export function CategoryIcon({ category, colorful = false }: { category: string; colorful?: boolean }) {
+/** Each category keeps its own colour everywhere. */
+export function CategoryIcon({ category }: { category: string }) {
   const Icon = ICONS[category] ?? CircleEllipsis;
   return (
     <span
       aria-hidden="true"
       className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0"
-      style={{ background: colorful ? (COLORS[category] ?? '#64748b') : '#1d4ed8', color: '#ffffff' }}
+      style={{ background: COLORS[category] ?? '#475569', color: '#ffffff' }}
     >
       <Icon className="w-5 h-5" />
     </span>

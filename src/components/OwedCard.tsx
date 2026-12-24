@@ -65,8 +65,8 @@ export function OwedCard({ owed, emis, cards, transactions, hiddenText, onNaviga
   }
 
   return (
-    <section aria-label="To pay back" className="bg-white border border-slate-200 rounded-3xl p-4 sm:p-5">
-      <h2 className="px-1 font-display text-base font-semibold text-slate-900">To pay back</h2>
+    <section aria-label="To pay back" className="bg-white border border-neutral-200 rounded-3xl p-4 sm:p-5">
+      <h2 className="px-1 font-display text-base font-semibold text-neutral-900">To pay back</h2>
       <div className="mt-3 -mx-4 px-4 flex gap-1.5 overflow-x-auto no-scrollbar">
         {FILTERS.map(({ id, label }) => (
           <button
@@ -74,8 +74,8 @@ export function OwedCard({ owed, emis, cards, transactions, hiddenText, onNaviga
             type="button"
             aria-pressed={filter === id}
             onClick={() => setFilter(id)}
-            className="px-3.5 py-1.5 text-xs font-semibold rounded-full whitespace-nowrap shrink-0 text-slate-600 bg-slate-100"
-            style={filter === id ? { background: '#1d4ed8', color: '#ffffff' } : undefined}
+            className="px-3.5 py-1.5 text-xs font-semibold rounded-full whitespace-nowrap shrink-0 text-neutral-600 bg-neutral-100"
+            style={filter === id ? { background: 'var(--color-brand)', color: 'var(--color-on-brand)' } : undefined}
           >
             {label}
           </button>
@@ -84,10 +84,10 @@ export function OwedCard({ owed, emis, cards, transactions, hiddenText, onNaviga
 
       <dl className={`mt-3 grid gap-2 ${facts.length > 1 ? 'grid-cols-3' : 'grid-cols-1'}`}>
         {facts.map(([label, amount]) => (
-          <div key={label} className="min-w-0 px-3 py-2.5 rounded-xl bg-blue-50">
-            <dt className="text-[11px] text-slate-600">{label}</dt>
+          <div key={label} className="min-w-0 px-3 py-2.5 rounded-xl bg-brand-soft">
+            <dt className="text-[11px] text-neutral-600">{label}</dt>
             <dd
-              className={`font-display font-bold text-blue-700 tabular-nums break-words ${facts.length > 1 ? 'text-sm' : 'text-xl'}`}
+              className={`font-display font-bold text-brand tabular-nums break-words ${facts.length > 1 ? 'text-sm' : 'text-xl'}`}
             >
               {show(amount)}
             </dd>
@@ -101,13 +101,13 @@ export function OwedCard({ owed, emis, cards, transactions, hiddenText, onNaviga
           onClick={() => setMonth(addMonths(`${month}-01`, -1).slice(0, 7))}
           disabled={month <= thisMonth}
           aria-label="Earlier month"
-          className="w-10 h-10 flex items-center justify-center rounded-xl text-slate-600 bg-slate-100 disabled:opacity-40"
+          className="w-10 h-10 flex items-center justify-center rounded-xl text-neutral-600 bg-neutral-100 disabled:opacity-40"
         >
           <ChevronLeft className="w-5 h-5" />
         </button>
         <p className="text-center" role="status">
-          <span className="block text-sm font-semibold text-slate-900">{formatMonth(month)}</span>
-          <span className="block text-xs text-slate-600 tabular-nums">
+          <span className="block text-sm font-semibold text-neutral-900">{formatMonth(month)}</span>
+          <span className="block text-xs text-neutral-600 tabular-nums">
             {show(sumOf(rows, (row) => row.amount))} to pay
           </span>
         </p>
@@ -115,14 +115,14 @@ export function OwedCard({ owed, emis, cards, transactions, hiddenText, onNaviga
           type="button"
           onClick={() => setMonth(addMonths(`${month}-01`, 1).slice(0, 7))}
           aria-label="Later month"
-          className="w-10 h-10 flex items-center justify-center rounded-xl text-slate-600 bg-slate-100"
+          className="w-10 h-10 flex items-center justify-center rounded-xl text-neutral-600 bg-neutral-100"
         >
           <ChevronRight className="w-5 h-5" />
         </button>
       </div>
 
       {rows.length > 0 && (
-        <ul className="mt-2 divide-y divide-slate-100">
+        <ul className="mt-2 divide-y divide-neutral-100">
           {rows.map(({ item, date, amount }) => (
             <li key={item.id}>
               <button
@@ -132,12 +132,12 @@ export function OwedCard({ owed, emis, cards, transactions, hiddenText, onNaviga
               >
                 {item.kind === 'debt' ? <PersonAvatar name={item.name} /> : <BankLogo name={cards.find((c) => `card-${c.id}` === item.id)?.bank ?? item.name} />}
                 <span className="flex-1 min-w-0">
-                  <span className="block text-sm font-semibold text-slate-900 truncate">{item.name}</span>
-                  <span className="block text-xs text-slate-500 truncate">{item.detail}</span>
+                  <span className="block text-sm font-semibold text-neutral-900 truncate">{item.name}</span>
+                  <span className="block text-xs text-neutral-500 truncate">{item.detail}</span>
                 </span>
                 <span className="text-right shrink-0">
-                  <span className="block text-sm font-bold text-slate-900 tabular-nums">{show(amount)}</span>
-                  <span className={`block text-xs ${date < today ? 'text-red-700' : 'text-slate-500'}`}>
+                  <span className="block text-sm font-bold text-neutral-900 tabular-nums">{show(amount)}</span>
+                  <span className={`block text-xs ${date < today ? 'text-red-700' : 'text-neutral-500'}`}>
                     {date < today ? 'Late, ' : ''}
                     {formatDisplayDate(date)}
                   </span>
@@ -148,12 +148,12 @@ export function OwedCard({ owed, emis, cards, transactions, hiddenText, onNaviga
         </ul>
       )}
       {items.length === 0 && filter !== 'all' && (
-        <p className="mt-3 text-center text-xs text-slate-500">
+        <p className="mt-3 text-center text-xs text-neutral-500">
           {EMPTY[filter].text}{' '}
           <button
             type="button"
             onClick={() => onNavigate(EMPTY[filter].tab)}
-            className="px-1 font-semibold text-blue-700"
+            className="px-1 font-semibold text-brand"
           >
             {EMPTY[filter].button}
           </button>

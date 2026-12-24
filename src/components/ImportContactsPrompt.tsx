@@ -31,7 +31,7 @@ export function ImportContactsPrompt({ onImport, onImportAll, onClose }: ImportC
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-slate-950/45 flex items-end sm:items-center justify-center sm:p-4"
+      className="fixed inset-0 z-50 bg-neutral-950/45 flex items-end sm:items-center justify-center sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="import-title"
@@ -39,14 +39,14 @@ export function ImportContactsPrompt({ onImport, onImportAll, onClose }: ImportC
       <div className="w-full sm:max-w-sm bg-white rounded-t-3xl sm:rounded-3xl p-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] text-center">
         <span
           className="mx-auto w-14 h-14 rounded-full flex items-center justify-center"
-          style={{ background: '#1d4ed8', color: '#ffffff' }}
+          style={{ background: 'var(--color-brand)', color: 'var(--color-on-brand)' }}
         >
           <Users className="w-7 h-7" />
         </span>
-        <h2 id="import-title" className="mt-4 font-display text-lg font-semibold text-slate-900">
+        <h2 id="import-title" className="mt-4 font-display text-lg font-semibold text-neutral-900">
           Import your contacts?
         </h2>
-        <p className="mt-1.5 text-sm text-slate-600">
+        <p className="mt-1.5 text-sm text-neutral-600">
           Bring in everyone at once from a contacts file{canPick ? ', or pick a few people from your phone' : ''}.
           Photos come too, if your contacts have them.
         </p>
@@ -60,7 +60,7 @@ export function ImportContactsPrompt({ onImport, onImportAll, onClose }: ImportC
           onClick={onImportAll}
           disabled={importing}
           className="mt-5 w-full py-3 text-sm font-semibold rounded-2xl disabled:opacity-60"
-          style={{ background: '#1d4ed8', color: '#ffffff' }}
+          style={{ background: 'var(--color-brand)', color: 'var(--color-on-brand)' }}
         >
           Import all contacts
         </button>
@@ -69,7 +69,7 @@ export function ImportContactsPrompt({ onImport, onImportAll, onClose }: ImportC
             type="button"
             onClick={handleChoose}
             disabled={importing}
-            className="mt-2 w-full py-3 text-sm font-semibold text-slate-800 bg-slate-100 rounded-2xl disabled:opacity-60"
+            className="mt-2 w-full py-3 text-sm font-semibold text-neutral-800 bg-neutral-100 rounded-2xl disabled:opacity-60"
           >
             {importing ? 'Importing...' : 'Pick a few'}
           </button>
@@ -78,7 +78,7 @@ export function ImportContactsPrompt({ onImport, onImportAll, onClose }: ImportC
           type="button"
           onClick={onClose}
           disabled={importing}
-          className="mt-2 w-full py-3 text-sm font-medium text-slate-600"
+          className="mt-2 w-full py-3 text-sm font-medium text-neutral-600"
         >
           Not now
         </button>

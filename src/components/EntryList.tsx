@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { memo, useCallback, useState } from 'react';
 import { Check, Copy } from 'lucide-react';
 import { CategoryIcon } from './CategoryIcon';
 import { PaidWithLabel } from './PaidWith';
@@ -16,14 +16,15 @@ export interface EntryActions {
 /** Saved entries. Tapping one shows its details and buttons. */
 export function EntryList({ entries, ...actions }: EntryActions & { entries: Transaction[] }) {
   const [openId, setOpenId] = useState<string | null>(null);
+  const toggle = useCallback((id: string) => setOpenId((current) => (current === id ? null : id)), []);
   return (
-    <ul className="divide-y divide-slate-100">
+    <ul className="divide-y divide-neutral-100">
       {entries.map((tx) => (
         <EntryRow
           key={tx.id}
           tx={tx}
           open={openId === tx.id}
-          onToggle={() => setOpenId(openId === tx.id ? null : tx.id)}
+          onToggle={toggle}
           {...actions}
         />
       ))}
@@ -31,14 +32,15 @@ export function EntryList({ entries, ...actions }: EntryActions & { entries: Tra
   );
 }
 
-function EntryRow({
+// Rows already on the page are not drawn again when more are added below them
+const EntryRow = memo(function EntryRow({
   tx,
   open,
   onToggle,
   onEdit,
   onSettle,
   onDelete,
-}: EntryActions & { tx: Transaction; open: boolean; onToggle: () => void }) {
+}: EntryActions & { tx: Transaction; open: boolean; onToggle: (id: string) => void }) {
   const [deleting, setDeleting] = useState(false);
   const [copied, setCopied] = useState(false);
   const { paidWith, note } = readPaidWith(tx);
@@ -70,16 +72,16 @@ function EntryRow({
       <button
         type="button"
         aria-expanded={open}
-        onClick={onToggle}
-        className="w-full px-4 py-3.5 flex items-center gap-3 text-left active:bg-slate-50"
+        onClick={() => onToggle(tx.id)}
+        className="w-full px-4 py-3.5 flex items-center gap-3 text-left active:bg-neutral-50"
       >
-        <PersonAvatar name={tx.payeeName} fallback={<CategoryIcon category={tx.category} colorful />} />
+        <PersonAvatar name={tx.payeeName} fallback={<CategoryIcon category={tx.category} />} />
         <span className="flex-1 min-w-0">
-          <span className="block text-sm font-semibold text-slate-900 truncate">{tx.title}</span>
-          <span className="block text-xs text-slate-500 truncate mt-0.5">
+          <span className="block text-sm font-semibold text-neutral-900 truncate">{tx.title}</span>
+          <span className="block text-xs text-neutral-500 truncate mt-0.5">
             {tx.title === tx.payeeName ? tx.category : tx.payeeName}
           </span>
-          <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500 mt-1">
+          <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-neutral-500 mt-1">
             {formatEntryDateTime(tx)}
             {tx.status === 'completed' && <PaidWithLabel paidWith={paidWith} />}
           </span>
@@ -101,12 +103,12 @@ function EntryRow({
       </button>
       {open && (
         <div className="px-4 pb-4 space-y-3">
-          {details && <p className="text-xs text-slate-600 break-words">{details}</p>}
+          {details && <p className="text-xs text-neutral-600 break-words">{details}</p>}
           {tx.upiRef && (
             <button
               type="button"
               onClick={copyRef}
-              className="inline-flex items-center gap-1.5 text-xs text-slate-600 break-all text-left"
+              className="inline-flex items-center gap-1.5 text-xs text-neutral-600 break-all text-left"
             >
               Ref {tx.upiRef}
               {copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
@@ -125,7 +127,7 @@ function EntryRow({
             <button
               type="button"
               onClick={() => onEdit(tx)}
-              className="flex-1 py-2 text-xs font-semibold text-blue-700 bg-blue-50 rounded-xl"
+              className="flex-1 py-2 text-xs font-semibold text-brand bg-brand-soft rounded-xl"
             >
               Edit
             </button>
@@ -142,4 +144,4 @@ function EntryRow({
       )}
     </li>
   );
-}
+});

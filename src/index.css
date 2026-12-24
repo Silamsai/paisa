@@ -1,9 +1,28 @@
 @import "tailwindcss";
 
-@theme {
+@theme static {
   --font-display: "Plus Jakarta Sans", system-ui, sans-serif;
   --font-sans: "DM Sans", system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+
+  /* Paisa is black and white, with no grey fills. Colour is only for money, categories and warnings. */
+  --color-brand: #000000;
+  --color-brand-hover: #000000;
+  --color-on-brand: #ffffff;
+  --color-brand-soft: #ffffff;
+  --color-brand-soft-hover: #ffffff;
+  --color-brand-line: #000000;
+  --color-neutral-50: #ffffff;
+  --color-neutral-100: #ffffff;
+  /* Only thin lines around cards and between rows */
+  --color-neutral-200: #d4d4d4;
+  --color-neutral-300: #000000;
+  --color-neutral-400: #000000;
+  --color-neutral-500: #000000;
+  --color-neutral-600: #000000;
+  --color-neutral-700: #000000;
+  --color-neutral-800: #000000;
+  --color-neutral-900: #000000;
 }
 
 @layer base {
@@ -43,6 +62,30 @@
   }
 }
 
+/* Buttons, chips and notes are drawn with a line instead of a grey fill */
+.bg-neutral-50, .bg-neutral-100, .bg-brand-soft {
+  box-shadow: inset 0 0 0 1px var(--color-brand);
+}
+
+/* A thin bright edge like plastic, which also shows black cards on a black page */
+.card-face::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.22);
+}
+
+/* Fields in the money form light up green for money in and red for money out */
+.money-form :focus {
+  --tw-ring-color: var(--accent);
+}
+
+::placeholder {
+  color: var(--color-brand);
+  opacity: 0.55;
+}
+
 .no-scrollbar {
   scrollbar-width: none;
 }
@@ -74,24 +117,27 @@
   from { transform: translateX(-100%); }
 }
 
-/* Dark mode: the slate scale is flipped, so surfaces, borders and text follow.
+/* Dark mode: the neutral scale is flipped, so surfaces, borders and text follow.
    Screen only, so printed reports stay black on white. */
 @media screen {
   html.dark {
     color-scheme: dark;
-    --color-slate-50: #1a2536;
-    --color-slate-100: #1f2b3f;
-    --color-slate-200: #2c3a51;
-    --color-slate-300: #42516a;
-    --color-slate-400: #8291a9;
-    --color-slate-500: #9aa9bf;
-    --color-slate-600: #b6c2d3;
-    --color-slate-700: #cbd5e1;
-    --color-slate-800: #e2e8f0;
-    --color-slate-900: #f1f5f9;
-    --color-blue-50: #172a50;
-    --color-blue-100: #1d3566;
-    --color-blue-200: #2b4c8f;
+    --color-neutral-50: #000000;
+    --color-neutral-100: #000000;
+    --color-neutral-200: #404040;
+    --color-neutral-300: #ffffff;
+    --color-neutral-400: #ffffff;
+    --color-neutral-500: #ffffff;
+    --color-neutral-600: #ffffff;
+    --color-neutral-700: #ffffff;
+    --color-neutral-800: #ffffff;
+    --color-neutral-900: #ffffff;
+    --color-brand: #ffffff;
+    --color-brand-hover: #ffffff;
+    --color-on-brand: #000000;
+    --color-brand-soft: #000000;
+    --color-brand-soft-hover: #000000;
+    --color-brand-line: #ffffff;
     --color-amber-50: #35280e;
     --color-emerald-50: #0e3027;
     --color-emerald-100: #144236;
@@ -99,30 +145,29 @@
     --color-red-200: #6e2a2f;
   }
 
-  html.dark .bg-white { background-color: #131c2b; }
-  html.dark .bg-white\/95 { background-color: rgb(19 28 43 / 0.95); }
-  html.dark .bg-\[\#f4f6fa\] { background-color: #0b1220; }
-  html.dark .border-\[\#f4f6fa\] { border-color: #0b1220; }
+  html.dark .bg-white { background-color: #000000; }
+  html.dark .bg-\[\#ffffff\] { background-color: #000000; }
+  html.dark .border-\[\#ffffff\] { border-color: #000000; }
   html.dark .qr-paper { background-color: #ffffff; }
 
   /* These sit under white text, so they stay dark */
-  html.dark .bg-slate-900 { background-color: #060b14; }
-  html.dark .bg-slate-900:is(button) { background-color: #334155; }
-  html.dark .bg-slate-900 .text-slate-300 { color: #cbd5e1; }
+  html.dark .bg-neutral-900 { background-color: #000000; }
+  html.dark .bg-neutral-900 .text-neutral-300 { color: #ffffff; }
 
-  html.dark :is(.text-blue-700, .text-blue-800, .text-blue-900) { color: #8fb4ff; }
   html.dark .text-amber-700 { color: #fbbf24; }
   html.dark :is(.text-emerald-700, .text-emerald-800) { color: #4ade9f; }
   html.dark :is(.text-red-700, .text-red-900) { color: #fca5a5; }
-  html.dark .text-blue-200 { color: #bfdbfe; }
 
-  html.dark .recharts-cartesian-grid line { stroke: #2c3a51; }
+  html.dark .recharts-cartesian-grid line { stroke: #404040; }
   html.dark .recharts-default-tooltip {
-    background-color: #1f2b3f !important;
-    border-color: #42516a !important;
+    background-color: #000000 !important;
+    border-color: #ffffff !important;
   }
-  html.dark .recharts-tooltip-cursor { fill: #1f2b3f; }
-  html.dark .recharts-bar-rectangle path[fill='#1d4ed8'] { fill: #6b9bff; }
+
+  /* Black on black needs an edge */
+  html.dark :is(.sheet, .side-menu, [role='dialog'] > .bg-white, [role='alertdialog'] > .bg-white) {
+    outline: 1px solid var(--color-neutral-200);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

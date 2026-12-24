@@ -12,7 +12,7 @@ interface LimitWarningProps {
 export function LimitWarning({ limit, spent, onOpenLimit, onClose }: LimitWarningProps) {
   return (
     <div
-      className="fixed inset-0 z-50 bg-slate-950/45 flex items-center justify-center p-5"
+      className="fixed inset-0 z-50 bg-neutral-950/45 flex items-center justify-center p-5"
       role="alertdialog"
       aria-modal="true"
       aria-labelledby="limit-title"
@@ -24,10 +24,10 @@ export function LimitWarning({ limit, spent, onOpenLimit, onClose }: LimitWarnin
         >
           <TriangleAlert className="w-7 h-7" />
         </span>
-        <h2 id="limit-title" className="mt-4 font-display text-lg font-semibold text-slate-900">
+        <h2 id="limit-title" className="mt-4 font-display text-lg font-semibold text-neutral-900">
           You crossed your limit
         </h2>
-        <p className="mt-1.5 text-sm text-slate-600 tabular-nums">
+        <p className="mt-1.5 text-sm text-neutral-600 tabular-nums">
           You spent {formatINR(spent)} this month. Your limit is {formatINR(limit)}.
         </p>
         <button
@@ -39,7 +39,7 @@ export function LimitWarning({ limit, spent, onOpenLimit, onClose }: LimitWarnin
         >
           OK
         </button>
-        <button type="button" onClick={onOpenLimit} className="mt-2 w-full py-3 text-sm font-medium text-slate-600">
+        <button type="button" onClick={onOpenLimit} className="mt-2 w-full py-3 text-sm font-medium text-neutral-600">
           See my limit
         </button>
       </div>

@@ -10,26 +10,27 @@ const MANIFEST: Partial<ManifestOptions> = {
   name: 'Paisa',
   short_name: 'Paisa',
   description: 'Track money sent, pending dues and saved contacts.',
-  theme_color: '#131c2b',
-  background_color: '#0b1220',
+  theme_color: '#000000',
+  background_color: '#000000',
   display: 'standalone',
   start_url: '/',
   scope: '/',
+  // Raise v when the pictures change, or phones keep the old icon
   icons: [
     {
-      src: '/pwa-192x192.png',
+      src: '/pwa-192x192.png?v=4',
       sizes: '192x192',
       type: 'image/png',
       purpose: 'any',
     },
     {
-      src: '/pwa-512x512.png',
+      src: '/pwa-512x512.png?v=4',
       sizes: '512x512',
       type: 'image/png',
       purpose: 'any',
     },
     {
-      src: '/pwa-maskable-512x512.png',
+      src: '/pwa-maskable-512x512.png?v=4',
       sizes: '512x512',
       type: 'image/png',
       purpose: 'maskable',
@@ -38,7 +39,7 @@ const MANIFEST: Partial<ManifestOptions> = {
 };
 
 // Same app, but the phone's opening screen is light. index.html and settings.ts pick one.
-const LIGHT_MANIFEST = { ...MANIFEST, theme_color: '#1d4ed8', background_color: '#f4f6fa' };
+const LIGHT_MANIFEST = { ...MANIFEST, theme_color: '#000000', background_color: '#ffffff' };
 
 export default defineConfig(() => {
   return {
@@ -121,6 +122,19 @@ export default defineConfig(() => {
         },
       },
     ],
+    build: {
+      rolldownOptions: {
+        output: {
+          // Libraries change rarely, so phones keep them when only the app is updated
+          codeSplitting: {
+            groups: [
+              { name: 'firebase', test: /node_modules[\\/]@?firebase/ },
+              { name: 'react', test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/ },
+            ],
+          },
+        },
+      },
+    },
     // Pre-bundle pre-installed React hook libraries at boot so lazy discovery
     // with HMR disabled cannot split React across mismatched .vite/deps hashes.
     optimizeDeps: {

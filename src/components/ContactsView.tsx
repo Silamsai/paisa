@@ -12,6 +12,8 @@ import { PersonAvatar } from './PersonAvatar';
 import { canPickContacts, parseVcf, pickPhoneContacts, type ImportedPerson } from '../lib/contactImport';
 import { cleanPhoneNumber } from '../lib/contactMerge';
 import { ContactPhotosContext, personKey, shrinkPhoto, type ContactPhotos } from '../lib/contactPhotos';
+import { FILL } from '../lib/moneyColors';
+import { useShowMore } from '../lib/showMore';
 import { formatDisplayDate, formatINR } from '../lib/upi';
 import {
   CATEGORIES,
@@ -118,6 +120,8 @@ export function ContactsView({
       })
       .sort((a, b) => a.name.localeCompare(b.name));
   }, [contacts, search, typeFilter]);
+
+  const { count, endRef } = useShowMore(filtered.length, 25, `${search}|${typeFilter}`);
 
   const runImport = async (getPeople: () => Promise<ImportedPerson[]>, failure: string) => {
     setImportNotice(null);
@@ -228,7 +232,7 @@ export function ContactsView({
       {/* Import contacts */}
       <div
         className="rounded-3xl p-5"
-        style={{ background: '#1d4ed8', color: '#ffffff' }}
+        style={{ background: FILL.people, color: '#ffffff' }}
       >
         <p className="font-display text-lg font-semibold">Bring in your contacts</p>
         <p className="mt-0.5 text-xs">Names, numbers and photos, so you don&apos;t type them again.</p>
@@ -239,7 +243,7 @@ export function ContactsView({
             onClick={() => setShowImportSteps((v) => !v)}
             disabled={importing}
             className="flex-1 sm:flex-none px-5 py-3 inline-flex items-center justify-center gap-2 text-sm font-semibold rounded-2xl whitespace-nowrap disabled:opacity-60"
-            style={{ background: '#ffffff', color: '#1e40af' }}
+            style={{ background: '#ffffff', color: '#000000' }}
           >
             <Upload className="w-4 h-4" />
             {importing ? 'Importing...' : 'Import all'}
@@ -269,9 +273,9 @@ export function ContactsView({
       </div>
 
       {showImportSteps && (
-        <div className="bg-white border border-slate-200 rounded-3xl p-5">
-          <h2 className="font-display text-base font-semibold text-slate-900">Import everyone in 2 steps</h2>
-          <ol className="mt-3 space-y-3 text-sm text-slate-700 list-decimal pl-5">
+        <div className="bg-white border border-neutral-200 rounded-3xl p-5">
+          <h2 className="font-display text-base font-semibold text-neutral-900">Import everyone in 2 steps</h2>
+          <ol className="mt-3 space-y-3 text-sm text-neutral-700 list-decimal pl-5">
             <li>
               Open your phone&apos;s Contacts app and find <b>Export</b>. In Google Contacts it is under{' '}
               <b>Organise</b> or <b>Fix &amp; manage</b>, then <b>Export to file</b>. Other apps have it in
@@ -284,7 +288,7 @@ export function ContactsView({
             onClick={() => vcfInputRef.current?.click()}
             disabled={importing}
             className="mt-4 w-full sm:w-auto px-5 py-3 text-sm font-semibold rounded-2xl disabled:opacity-60"
-            style={{ background: '#1d4ed8', color: '#ffffff' }}
+            style={{ background: 'var(--color-brand)', color: 'var(--color-on-brand)' }}
           >
             {importing ? 'Importing...' : 'Choose the file'}
           </button>
@@ -292,21 +296,21 @@ export function ContactsView({
       )}
 
       {importNotice && (
-        <p className="p-3 text-sm font-medium text-blue-700 bg-blue-50 rounded-2xl" role="status">
+        <p className="p-3 text-sm font-medium text-brand bg-brand-soft rounded-2xl" role="status">
           {importNotice}
         </p>
       )}
 
       {/* Toolbar */}
-      <div className="bg-white border border-slate-200 rounded-3xl p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
+      <div className="bg-white border border-neutral-200 rounded-3xl p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
         <div className="relative flex-1 max-w-md">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <Search className="w-4 h-4 text-neutral-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search name, phone, UPI ID, or category..."
-            className="w-full pl-9 pr-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600"
+            className="w-full pl-9 pr-3 py-2 text-sm border border-neutral-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand"
           />
         </div>
 
@@ -318,8 +322,8 @@ export function ContactsView({
                 type="button"
                 onClick={() => setTypeFilter(t)}
                 aria-pressed={typeFilter === t}
-                className="px-3.5 py-1.5 text-xs font-semibold rounded-full transition-colors whitespace-nowrap shrink-0 text-slate-600 bg-slate-100"
-                style={typeFilter === t ? { background: '#1d4ed8', color: '#ffffff' } : undefined}
+                className="px-3.5 py-1.5 text-xs font-semibold rounded-full transition-colors whitespace-nowrap shrink-0 text-neutral-600 bg-neutral-100"
+                style={typeFilter === t ? { background: 'var(--color-brand)', color: 'var(--color-on-brand)' } : undefined}
               >
                 {t === 'all' ? 'All' : CONTACT_TYPE_LABELS[t].split(' ')[0]}
               </button>
@@ -330,7 +334,7 @@ export function ContactsView({
             type="button"
             onClick={openAdd}
             className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 text-sm font-semibold rounded-2xl whitespace-nowrap shrink-0"
-            style={{ background: '#1d4ed8', color: '#ffffff' }}
+            style={{ background: 'var(--color-brand)', color: 'var(--color-on-brand)' }}
           >
             <Plus className="w-3.5 h-3.5" />
             Add Person / Place
@@ -340,20 +344,20 @@ export function ContactsView({
 
       {/* Add/Edit Form Panel */}
       {showForm && (
-        <div className="sheet-backdrop max-sm:!my-0 fixed inset-0 z-50 flex items-end bg-slate-950/45 sm:static sm:z-auto sm:block sm:bg-transparent">
+        <div className="sheet-backdrop max-sm:!my-0 fixed inset-0 z-50 flex items-end bg-neutral-950/45 sm:static sm:z-auto sm:block sm:bg-transparent">
         <form
           onSubmit={handleSubmit}
-          className="sheet w-full sm:max-h-none overflow-y-auto bg-white border border-slate-200 rounded-t-2xl sm:rounded-xl p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:p-6 space-y-4"
+          className="sheet w-full sm:max-h-none overflow-y-auto bg-white border border-neutral-200 rounded-t-2xl sm:rounded-xl p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:p-6 space-y-4"
         >
           <div className="flex items-center justify-between">
-            <h3 className="font-display text-base font-semibold text-slate-900">
+            <h3 className="font-display text-base font-semibold text-neutral-900">
               {editingId ? 'Edit saved payee' : 'Add person or place'}
             </h3>
             <button
               type="button"
               onClick={() => setShowForm(false)}
               aria-label="Close form"
-              className="p-1.5 text-slate-500 hover:bg-slate-100 rounded-md"
+              className="p-1.5 text-neutral-500 hover:bg-neutral-100 rounded-md"
             >
               <X className="w-4 h-4" />
             </button>
@@ -364,7 +368,7 @@ export function ContactsView({
             <button
               type="button"
               onClick={() => photoInputRef.current?.click()}
-              className="px-3 py-2 text-xs font-medium text-blue-700 bg-blue-50 rounded-lg"
+              className="px-3 py-2 text-xs font-medium text-brand bg-brand-soft rounded-lg"
             >
               {photo ? 'Change photo' : 'Add photo'}
             </button>
@@ -372,7 +376,7 @@ export function ContactsView({
               <button
                 type="button"
                 onClick={() => setPhoto('')}
-                className="px-3 py-2 text-xs font-medium text-slate-600"
+                className="px-3 py-2 text-xs font-medium text-neutral-600"
               >
                 Remove
               </button>
@@ -389,7 +393,7 @@ export function ContactsView({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">Name</label>
+              <label className="block text-xs font-medium text-neutral-700 mb-1">Name</label>
               <input
                 type="text"
                 required
@@ -397,12 +401,12 @@ export function ContactsView({
                 value={form.name}
                 onChange={(e) => setForm({ ...form, name: e.target.value })}
                 placeholder="e.g. Rohan Sharma"
-                className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600"
+                className="w-full px-3 py-2 text-sm border border-neutral-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">
+              <label className="block text-xs font-medium text-neutral-700 mb-1">
                 Mobile number (optional)
               </label>
               <input
@@ -411,12 +415,12 @@ export function ContactsView({
                 value={phoneInput}
                 onChange={(e) => setPhoneInput(e.target.value)}
                 placeholder="9876543210"
-                className="w-full px-3 py-2 text-sm font-mono border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600"
+                className="w-full px-3 py-2 text-sm font-mono border border-neutral-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">
+              <label className="block text-xs font-medium text-neutral-700 mb-1">
                 UPI ID (optional)
               </label>
               <input
@@ -428,16 +432,16 @@ export function ContactsView({
                 value={form.upiId}
                 onChange={(e) => setForm({ ...form, upiId: e.target.value })}
                 placeholder="rohan@okaxis"
-                className="w-full px-3 py-2 text-sm font-mono border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600"
+                className="w-full px-3 py-2 text-sm font-mono border border-neutral-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">Type</label>
+              <label className="block text-xs font-medium text-neutral-700 mb-1">Type</label>
               <select
                 value={form.type}
                 onChange={(e) => setForm({ ...form, type: e.target.value as ContactType })}
-                className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-blue-600"
+                className="w-full px-3 py-2 text-sm border border-neutral-200 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-brand"
               >
                 {(['person', 'merchant', 'bill', 'family'] as const).map((t) => (
                   <option key={t} value={t}>
@@ -450,7 +454,7 @@ export function ContactsView({
 
           {quickUpiSuggestions.length > 0 && (
             <div className="flex flex-wrap items-center gap-2 text-xs">
-              <span className="text-slate-500">Quick UPI ID:</span>
+              <span className="text-neutral-500">Quick UPI ID:</span>
               {quickUpiSuggestions.map((handle) => {
                 const candidate = `${cleanPhoneNumber(phoneInput)}${handle}`;
                 return (
@@ -458,7 +462,7 @@ export function ContactsView({
                     key={handle}
                     type="button"
                     onClick={() => setForm({ ...form, upiId: candidate })}
-                    className="px-2.5 py-1 font-mono text-blue-700 bg-blue-50 hover:bg-blue-100 rounded-md transition-colors"
+                    className="px-2.5 py-1 font-mono text-brand bg-brand-soft hover:bg-brand-soft-hover rounded-md transition-colors"
                   >
                     {handle}
                   </button>
@@ -469,13 +473,13 @@ export function ContactsView({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">
+              <label className="block text-xs font-medium text-neutral-700 mb-1">
                 Default category
               </label>
               <select
                 value={form.category}
                 onChange={(e) => setForm({ ...form, category: e.target.value })}
-                className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-blue-600"
+                className="w-full px-3 py-2 text-sm border border-neutral-200 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-brand"
               >
                 {CATEGORIES.map((cat) => (
                   <option key={cat} value={cat}>
@@ -485,14 +489,14 @@ export function ContactsView({
               </select>
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">Notes</label>
+              <label className="block text-xs font-medium text-neutral-700 mb-1">Notes</label>
               <input
                 type="text"
                 maxLength={400}
                 value={form.notes}
                 onChange={(e) => setForm({ ...form, notes: e.target.value })}
                 placeholder="Optional reminder (e.g. rent due on 5th)"
-                className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600"
+                className="w-full px-3 py-2 text-sm border border-neutral-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand"
               />
             </div>
           </div>
@@ -507,14 +511,14 @@ export function ContactsView({
             <button
               type="button"
               onClick={() => setShowForm(false)}
-              className="px-4 py-2 text-xs font-medium text-slate-700 hover:bg-slate-100 rounded-lg"
+              className="px-4 py-2 text-xs font-medium text-neutral-700 hover:bg-neutral-100 rounded-lg"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={saving}
-              className="px-4 py-2 text-xs font-medium text-white bg-blue-700 hover:bg-blue-800 disabled:opacity-60 rounded-lg"
+              className="px-4 py-2 text-xs font-medium text-on-brand bg-brand hover:bg-brand-hover disabled:opacity-60 rounded-lg"
             >
               {saving ? 'Saving...' : editingId ? 'Update Payee' : 'Save Payee'}
             </button>
@@ -524,20 +528,20 @@ export function ContactsView({
       )}
 
       {/* Contacts list */}
-      <div className="bg-white border border-slate-200 rounded-3xl overflow-hidden">
+      <div className="bg-white border border-neutral-200 rounded-3xl overflow-hidden">
         {filtered.length === 0 ? (
           <div className="p-12 text-center">
-            <p className="text-sm font-medium text-slate-900">
+            <p className="text-sm font-medium text-neutral-900">
               {contacts.length === 0 ? 'No saved people or places yet' : 'No matching contacts'}
             </p>
-            <p className="mt-1 text-xs text-slate-500">
+            <p className="mt-1 text-xs text-neutral-500">
               Import contacts from your phone or add a frequent recipient to track totals.
             </p>
             {contacts.length === 0 && (
               <button
                 type="button"
                 onClick={openAdd}
-                className="mt-4 inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium text-white bg-blue-700 hover:bg-blue-800 rounded-lg"
+                className="mt-4 inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium text-on-brand bg-brand hover:bg-brand-hover rounded-lg"
               >
                 <Plus className="w-3.5 h-3.5" />
                 Add First Payee
@@ -545,8 +549,8 @@ export function ContactsView({
             )}
           </div>
         ) : (
-          <ul className="divide-y divide-slate-100">
-            {filtered.map((contact) => {
+          <ul className="divide-y divide-neutral-100">
+            {filtered.slice(0, count).map((contact) => {
               const stat = statsByContact.get(contact.id) ||
                 statsByContact.get(`name:${contact.name.toLowerCase()}`) || {
                   sent: 0,
@@ -561,44 +565,44 @@ export function ContactsView({
               return (
                 <li
                   key={contact.id}
-                  className="p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4 hover:bg-slate-50/70 transition-colors"
+                  className="p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4 hover:bg-neutral-50/70 transition-colors"
                 >
                   <div className="min-w-0 flex-1 flex items-center gap-3">
                     <PersonAvatar name={contact.name} />
                     <div className="min-w-0">
-                    <p className="text-sm font-semibold text-slate-900 break-words">{contact.name}</p>
-                    <p className="text-xs text-slate-500 mt-0.5">
+                    <p className="text-sm font-semibold text-neutral-900 break-words">{contact.name}</p>
+                    <p className="text-xs text-neutral-500 mt-0.5">
                       {CONTACT_TYPE_LABELS[contact.type]} · {contact.category}
                       {contact.upiId ? ` · ${contact.upiId}` : savedPhone ? ` · +91 ${savedPhone}` : ''}
                     </p>
                     {contact.notes && !contact.notes.startsWith('Phone:') && (
-                      <p className="text-xs text-slate-600 mt-1">{contact.notes}</p>
+                      <p className="text-xs text-neutral-600 mt-1">{contact.notes}</p>
                     )}
                     </div>
                   </div>
 
                   <div className="grid grid-cols-3 sm:flex sm:items-center gap-2 shrink-0">
                     <div className="min-w-0 px-3 py-2 rounded-xl bg-red-50">
-                      <p className="text-[11px] text-slate-600">Sent</p>
+                      <p className="text-[11px] text-neutral-600">Sent</p>
                       <p className="text-sm font-semibold text-red-700 truncate tabular-nums">
                         {formatINR(stat.sent)}
                       </p>
                     </div>
                     <div className="min-w-0 px-3 py-2 rounded-xl bg-emerald-50">
-                      <p className="text-[11px] text-slate-600">Received</p>
+                      <p className="text-[11px] text-neutral-600">Received</p>
                       <p className="text-sm font-semibold text-emerald-700 truncate tabular-nums">
                         {formatINR(stat.received)}
                       </p>
                     </div>
-                    <div className="min-w-0 px-3 py-2 rounded-xl bg-blue-50">
-                      <p className="text-[11px] text-slate-600">Pending</p>
+                    <div className="min-w-0 px-3 py-2 rounded-xl bg-brand-soft">
+                      <p className="text-[11px] text-neutral-600">Pending</p>
                       <p
                         className={`text-sm font-semibold truncate tabular-nums ${
                           stat.pendingPay > 0
-                            ? 'text-blue-700'
+                            ? 'text-brand'
                             : stat.pendingReceive > 0
-                              ? 'text-blue-700'
-                              : 'text-slate-600'
+                              ? 'text-brand'
+                              : 'text-neutral-600'
                         }`}
                       >
                         {stat.pendingPay > 0
@@ -609,8 +613,8 @@ export function ContactsView({
                       </p>
                     </div>
                     <div className="hidden xl:block text-right min-w-[78px]">
-                      <p className="text-[11px] text-slate-500">Last entry</p>
-                      <p className="text-xs text-slate-700 tabular-nums">
+                      <p className="text-[11px] text-neutral-500">Last entry</p>
+                      <p className="text-xs text-neutral-700 tabular-nums">
                         {stat.lastDate ? formatDisplayDate(stat.lastDate) : '—'}
                       </p>
                     </div>
@@ -626,7 +630,7 @@ export function ContactsView({
                             contactId: contact.id,
                           })
                         }
-                        className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold text-blue-700 bg-blue-50 rounded-xl whitespace-nowrap shrink-0"
+                        className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold text-brand bg-brand-soft rounded-xl whitespace-nowrap shrink-0"
                       >
                         <Plus className="w-3.5 h-3.5" />
                         Add Entry
@@ -635,7 +639,7 @@ export function ContactsView({
                         type="button"
                         onClick={() => openEdit(contact)}
                         aria-label={`Edit ${contact.name}`}
-                        className="p-2 flex items-center justify-center text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded-lg"
+                        className="p-2 flex items-center justify-center text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100 rounded-lg"
                       >
                         <Pencil className="w-3.5 h-3.5" />
                       </button>
@@ -643,7 +647,7 @@ export function ContactsView({
                         type="button"
                         onClick={() => onDeleteContact(contact.id)}
                         aria-label={`Delete ${contact.name}`}
-                        className="p-2 flex items-center justify-center text-slate-400 hover:text-red-700 hover:bg-red-50 rounded-lg"
+                        className="p-2 flex items-center justify-center text-neutral-400 hover:text-red-700 hover:bg-red-50 rounded-lg"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
@@ -652,6 +656,7 @@ export function ContactsView({
                 </li>
               );
             })}
+            <li ref={endRef} aria-hidden="true" />
           </ul>
         )}
       </div>

@@ -23,8 +23,8 @@ const THEMES = [
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section>
-      <h2 className="mb-2 px-1 font-display text-sm font-semibold text-slate-700">{title}</h2>
-      <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden divide-y divide-slate-100">
+      <h2 className="mb-2 px-1 font-display text-sm font-semibold text-neutral-700">{title}</h2>
+      <div className="bg-white border border-neutral-200 rounded-2xl overflow-hidden divide-y divide-neutral-100">
         {children}
       </div>
     </section>
@@ -55,16 +55,16 @@ function SwitchRow({
       className="disabled:opacity-60 w-full px-4 py-3 flex items-center gap-3 text-left"
     >
       <span className="flex-1 min-w-0">
-        <span className="block text-sm font-medium text-slate-900">{label}</span>
-        {hint && <span className="block mt-0.5 text-xs text-slate-500">{hint}</span>}
+        <span className="block text-sm font-medium text-neutral-900">{label}</span>
+        {hint && <span className="block mt-0.5 text-xs text-neutral-500">{hint}</span>}
       </span>
       <span
         aria-hidden="true"
-        className={`w-11 h-6 p-0.5 rounded-full shrink-0 transition-colors ${checked ? 'bg-blue-700' : 'bg-slate-300'}`}
+        className={`w-11 h-6 p-0.5 rounded-full shrink-0 transition-colors ${checked ? 'bg-brand' : 'bg-neutral-100'}`}
       >
         <span
           className={`block w-5 h-5 rounded-full transition-transform ${checked ? 'translate-x-5' : ''}`}
-          style={{ background: '#ffffff' }}
+          style={{ background: checked ? 'var(--color-on-brand)' : 'var(--color-brand)' }}
         />
       </span>
     </button>
@@ -105,8 +105,8 @@ export function SettingsView({
                 onClick={() => onChange({ theme: id })}
                 className={`py-3 px-1 flex flex-col items-center gap-2 text-xs font-medium rounded-xl border transition-colors ${
                   active
-                    ? 'border-blue-600 bg-blue-50 text-blue-700'
-                    : 'border-slate-200 text-slate-600'
+                    ? 'border-brand bg-brand text-on-brand'
+                    : 'border-neutral-200 text-neutral-600'
                 }`}
               >
                 <Icon className="w-5 h-5" />
@@ -130,14 +130,14 @@ export function SettingsView({
             type="button"
             onClick={alerts.sendNow}
             disabled={alerts.busy}
-            className="w-full px-4 py-3.5 flex items-center gap-3 text-sm font-medium text-blue-700 disabled:opacity-60 text-left"
+            className="w-full px-4 py-3.5 flex items-center gap-3 text-sm font-medium text-brand disabled:opacity-60 text-left"
           >
             <BellRing className="w-5 h-5" />
             Send one now
           </button>
         )}
         {(alerts.busy || alerts.message) && (
-          <p className="px-4 py-3 text-xs leading-relaxed text-slate-600" role="status">
+          <p className="px-4 py-3 text-xs leading-relaxed text-neutral-600" role="status">
             {alerts.busy ? 'Please wait...' : alerts.message}
           </p>
         )}
@@ -162,10 +162,10 @@ export function SettingsView({
           onClick={copyEmailKey}
           className="w-full px-4 py-3.5 flex items-center gap-3 text-left"
         >
-          <KeyRound className="w-5 h-5 text-slate-500 shrink-0" />
+          <KeyRound className="w-5 h-5 text-neutral-500 shrink-0" />
           <span className="flex-1 min-w-0">
-            <span className="block text-sm font-medium text-slate-900">Copy email key</span>
-            <span className="block mt-0.5 text-xs text-slate-500" role="status">
+            <span className="block text-sm font-medium text-neutral-900">Copy email key</span>
+            <span className="block mt-0.5 text-xs text-neutral-500" role="status">
               {copyResult || 'Needed once in Vercel. Keep it secret: it opens your Paisa data.'}
             </span>
           </span>
@@ -176,11 +176,11 @@ export function SettingsView({
         <button
           type="button"
           onClick={onOpenAccount}
-          className="w-full px-4 py-3.5 flex items-center gap-3 text-sm font-medium text-slate-900 text-left"
+          className="w-full px-4 py-3.5 flex items-center gap-3 text-sm font-medium text-neutral-900 text-left"
         >
-          <UserCircle className="w-5 h-5 text-slate-500" />
+          <UserCircle className="w-5 h-5 text-neutral-500" />
           <span className="flex-1">Profile, UPI ID and reports</span>
-          <ChevronRight className="w-4 h-4 text-slate-400" />
+          <ChevronRight className="w-4 h-4 text-neutral-400" />
         </button>
         <button
           type="button"

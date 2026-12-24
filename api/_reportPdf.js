@@ -23,7 +23,7 @@ export async function buildReportPdf(report) {
   ]);
 
   for (const fact of report.facts) {
-    put(fact, LEFT, page.y, WIDTH, { size: 10.5, color: '#334155' });
+    put(fact, LEFT, page.y, WIDTH, { size: 10.5, color: '#404040' });
     page.y += 19;
   }
   page.y += 12;
@@ -38,7 +38,7 @@ export async function buildReportPdf(report) {
         font: bold,
         align: 'right',
       });
-      doc.roundedRect(LEFT, page.y + 18, WIDTH, 6, 3).fill('#e2e8f0');
+      doc.roundedRect(LEFT, page.y + 18, WIDTH, 6, 3).fill('#e5e5e5');
       doc
         .roundedRect(LEFT, page.y + 18, Math.max(6, WIDTH * share), 6, 3)
         .fill(BAR_COLORS[index % BAR_COLORS.length]);
@@ -58,8 +58,8 @@ export async function buildReportPdf(report) {
   }
 
   const tableHead = () => {
-    doc.roundedRect(LEFT, page.y, WIDTH, 22, 5).fill('#eff6ff');
-    const style = { size: 9, font: bold, color: '#1d4ed8' };
+    doc.roundedRect(LEFT, page.y, WIDTH, 22, 5).fill('#f0f0f0');
+    const style = { size: 9, font: bold, color: '#000000' };
     put('Date', LEFT + 8, page.y + 5, 50, style);
     put('Details', LEFT + 62, page.y + 5, 200, style);
     put('Category', LEFT + 275, page.y + 5, 110, style);
@@ -82,7 +82,7 @@ export async function buildReportPdf(report) {
       color: incoming ? COLORS.in : DARK,
       align: 'right',
     });
-    doc.moveTo(LEFT, page.y + 18).lineTo(LEFT + WIDTH, page.y + 18).lineWidth(0.5).stroke('#e2e8f0');
+    doc.moveTo(LEFT, page.y + 18).lineTo(LEFT + WIDTH, page.y + 18).lineWidth(0.5).stroke('#e5e5e5');
     page.y += ROW;
   }
 

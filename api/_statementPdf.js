@@ -56,8 +56,8 @@ export async function buildStatementPdf({ owner, filter, entries, today }) {
   }
 
   const tableHead = () => {
-    doc.roundedRect(LEFT, page.y, WIDTH, 24, 6).fill('#eff6ff');
-    const style = { size: 9, font: bold, color: '#1d4ed8' };
+    doc.roundedRect(LEFT, page.y, WIDTH, 24, 6).fill('#f0f0f0');
+    const style = { size: 9, font: bold, color: '#000000' };
     put('Date', COLUMNS.date[0], page.y + 6, COLUMNS.date[1], style);
     put('Details', COLUMNS.details[0], page.y + 6, COLUMNS.details[1], style);
     put('Category', COLUMNS.category[0], page.y + 6, COLUMNS.category[1], style);
@@ -75,7 +75,7 @@ export async function buildStatementPdf({ owner, filter, entries, today }) {
       LEFT + 225,
       page.y + 3,
       WIDTH - 225,
-      { size: 9.5, font: bold, color: '#334155', align: 'right' },
+      { size: 9.5, font: bold, color: '#404040', align: 'right' },
     );
     page.y += 26;
     tableHead();
@@ -91,10 +91,10 @@ export async function buildStatementPdf({ owner, filter, entries, today }) {
       put(showDay(entry.date), COLUMNS.date[0], y + 6, COLUMNS.date[1], { size: 9, color: GREY });
       put(entry.payeeName, COLUMNS.details[0], nameY, COLUMNS.details[1], { size: 9.5, font: bold });
       if (small) put(small, COLUMNS.details[0], y + 14, COLUMNS.details[1], { size: 8, color: GREY });
-      put(entry.category, COLUMNS.category[0], y + 6, COLUMNS.category[1], { size: 9, color: '#334155' });
+      put(entry.category, COLUMNS.category[0], y + 6, COLUMNS.category[1], { size: 9, color: '#404040' });
       put(pending ? '-' : entry.paidWith, COLUMNS.paidWith[0], y + 6, COLUMNS.paidWith[1], {
         size: 9,
-        color: '#334155',
+        color: '#404040',
       });
       // A reminder can be saved without an amount
       put(entry.amount ? `${incoming ? '+' : '-'}${money(entry.amount)}` : 'Not set', COLUMNS.amount[0], pending ? y : y + 6, COLUMNS.amount[1], {
@@ -110,7 +110,7 @@ export async function buildStatementPdf({ owner, filter, entries, today }) {
           align: 'right',
         });
       }
-      doc.moveTo(LEFT, y + 29).lineTo(LEFT + WIDTH, y + 29).lineWidth(0.5).stroke('#e2e8f0');
+      doc.moveTo(LEFT, y + 29).lineTo(LEFT + WIDTH, y + 29).lineWidth(0.5).stroke('#e5e5e5');
       page.y += ROW;
     }
     page.y += 14;

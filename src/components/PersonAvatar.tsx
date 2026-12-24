@@ -20,7 +20,7 @@ export function PersonAvatar({ name, photo, fallback }: PersonAvatarProps) {
         src={src}
         alt=""
         referrerPolicy="no-referrer"
-        className="w-10 h-10 rounded-full object-cover shrink-0 bg-slate-100"
+        className="w-10 h-10 rounded-full object-cover shrink-0 bg-neutral-100"
       />
     );
   }
@@ -29,8 +29,7 @@ export function PersonAvatar({ name, photo, fallback }: PersonAvatarProps) {
   return (
     <span
       aria-hidden="true"
-      className="w-10 h-10 rounded-full flex items-center justify-center shrink-0 text-base font-semibold"
-      style={{ background: '#1d4ed8', color: '#ffffff' }}
+      className="w-10 h-10 rounded-full flex items-center justify-center shrink-0 text-base font-semibold bg-brand text-on-brand"
     >
       {(Array.from(name.trim())[0] ?? '?').toUpperCase()}
     </span>

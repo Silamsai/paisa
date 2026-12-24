@@ -1,17 +1,18 @@
 import { useState } from 'react';
 import { Delete } from 'lucide-react';
 import { calculate } from '../lib/calculate';
+import { FILL } from '../lib/moneyColors';
 import { formatINR } from '../lib/upi';
 
 export type MoneyTarget = 'received' | 'sent' | 'emi' | 'debts';
 
 const KEYS = ['C', '⌫', '%', '÷', '7', '8', '9', '×', '4', '5', '6', '-', '1', '2', '3', '+', '00', '0', '.', '='];
 
-const TARGETS: Array<{ id: MoneyTarget; label: string }> = [
-  { id: 'received', label: 'Money in' },
-  { id: 'sent', label: 'Money out' },
-  { id: 'emi', label: 'EMI' },
-  { id: 'debts', label: 'Debt' },
+const TARGETS: Array<{ id: MoneyTarget; label: string; fill: string }> = [
+  { id: 'received', label: 'Money in', fill: FILL.in },
+  { id: 'sent', label: 'Money out', fill: FILL.out },
+  { id: 'emi', label: 'EMI', fill: FILL.balance },
+  { id: 'debts', label: 'Debt', fill: FILL.later },
 ];
 
 export function CalculatorView({ onAdd }: { onAdd: (target: MoneyTarget, amount: number) => void }) {
@@ -35,18 +36,18 @@ export function CalculatorView({ onAdd }: { onAdd: (target: MoneyTarget, amount:
   return (
     // Fills the screen on phones, so the keys sit near the thumb
     <div className="max-w-sm mx-auto flex flex-col gap-4 min-h-[calc(100dvh-11.5rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] sm:min-h-[calc(100dvh-12.5rem)] lg:min-h-0">
-      <div className="bg-white border border-slate-200 rounded-3xl p-5 text-right flex-1 flex flex-col justify-end">
-        <p aria-label="Sum" className="min-h-6 text-base text-slate-500 break-all tabular-nums">
+      <div className="bg-white border border-neutral-200 rounded-3xl p-5 text-right flex-1 flex flex-col justify-end">
+        <p aria-label="Sum" className="min-h-6 text-base text-neutral-500 break-all tabular-nums">
           {line || '0'}
         </p>
-        <p role="status" className="mt-1 font-display text-4xl font-bold text-slate-900 break-all tabular-nums">
+        <p role="status" className="mt-1 font-display text-4xl font-bold text-neutral-900 break-all tabular-nums">
           {result === null ? '0' : result.toLocaleString('en-IN', { maximumFractionDigits: 8 })}
         </p>
       </div>
 
       {amount > 0 && (
-        <section className="bg-white border border-slate-200 rounded-3xl p-4">
-          <h2 className="text-sm font-semibold text-slate-900">Add {formatINR(amount)} to</h2>
+        <section className="bg-white border border-neutral-200 rounded-3xl p-4">
+          <h2 className="text-sm font-semibold text-neutral-900">Add {formatINR(amount)} to</h2>
           <div className="mt-2 grid grid-cols-4 gap-2">
             {TARGETS.map((target) => (
               <button
@@ -54,7 +55,7 @@ export function CalculatorView({ onAdd }: { onAdd: (target: MoneyTarget, amount:
                 type="button"
                 onClick={() => onAdd(target.id, amount)}
                 className="py-2.5 text-xs font-semibold rounded-xl whitespace-nowrap"
-                style={{ background: '#1d4ed8', color: '#ffffff' }}
+                style={{ background: target.fill, color: '#ffffff' }}
               >
                 {target.label}
               </button>
@@ -71,9 +72,9 @@ export function CalculatorView({ onAdd }: { onAdd: (target: MoneyTarget, amount:
             aria-label={key === '⌫' ? 'Delete last' : undefined}
             onClick={() => press(key)}
             className={`h-16 flex items-center justify-center text-xl font-semibold rounded-2xl active:scale-95 transition-transform ${
-              /[\d.]/.test(key) ? 'bg-white border border-slate-200 text-slate-900' : 'bg-blue-50 text-blue-700'
+              /[\d.]/.test(key) ? 'bg-white border border-neutral-200 text-neutral-900' : 'bg-brand-soft text-brand'
             }`}
-            style={key === '=' ? { background: '#1d4ed8', color: '#ffffff' } : undefined}
+            style={key === '=' ? { background: 'var(--color-brand)', color: 'var(--color-on-brand)' } : undefined}
           >
             {key === '⌫' ? <Delete className="w-6 h-6" /> : key}
           </button>

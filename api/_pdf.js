@@ -7,8 +7,8 @@ export const bold = readFileSync(new URL('./_assets/Poppins-SemiBold.ttf', impor
 
 export const LEFT = 40;
 export const WIDTH = 515;
-export const DARK = '#0f172a';
-export const GREY = '#64748b';
+export const DARK = '#000000';
+export const GREY = '#737373';
 const BOTTOM = 780;
 
 // Poppins has English and Hindi letters only. Emoji and other scripts would print as empty boxes.
@@ -55,9 +55,9 @@ export function startPdf(title) {
       return true;
     },
 
-    /** The blue band on top of the first page. */
+    /** The black band on top of the first page. */
     band(kind, heading) {
-      doc.rect(0, 0, 595.28, 104).fill(doc.linearGradient(0, 0, 595, 0).stop(0, '#1d4ed8').stop(1, '#0e7490'));
+      doc.rect(0, 0, 595.28, 104).fill('#000000');
       doc.save().roundedRect(LEFT, 30, 44, 44, 11).clip().image(logo, LEFT, 30, { width: 44 }).restore();
       doc.roundedRect(LEFT, 30, 44, 44, 11).lineWidth(1.2).stroke('#ffffff');
       put('Paisa', LEFT + 58, 37, 170, { size: 20, font: bold, color: '#ffffff' });
@@ -68,7 +68,7 @@ export function startPdf(title) {
       put(heading, 200, 45 + (18 - size) / 2, 355, { size, font: bold, color: '#ffffff', align: 'right' });
     },
 
-    /** Coloured boxes next to each other: [label, text, colour]. */
+    /** Filled boxes next to each other: [label, text, colour]. */
     boxes(items) {
       const gap = 10;
       const width = (WIDTH - gap * (items.length - 1)) / items.length;

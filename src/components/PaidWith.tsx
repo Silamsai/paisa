@@ -18,7 +18,7 @@ export function PaidWithLabel({ paidWith }: { paidWith: string }) {
         <span
           aria-hidden="true"
           className="w-4 h-4 rounded flex items-center justify-center"
-          style={{ background: '#1d4ed8', color: '#ffffff' }}
+          style={{ background: 'var(--color-brand)', color: 'var(--color-on-brand)' }}
         >
           <Icon className="w-3 h-3" />
         </span>
@@ -41,7 +41,7 @@ export function PaidWithPicker({
 }) {
   return (
     <div role="group" aria-label={label}>
-      <p className="mb-1 text-xs font-medium text-slate-700">{label}</p>
+      <p className="mb-1 text-xs font-medium text-neutral-700">{label}</p>
       <div className="grid grid-cols-4 gap-1.5">
         {PAID_WITH.map((name) => (
           <button
@@ -49,8 +49,8 @@ export function PaidWithPicker({
             type="button"
             aria-pressed={value === name}
             onClick={() => onChange(name)}
-            className="min-w-0 px-1 py-2 text-[11px] font-semibold rounded-xl bg-slate-100 text-slate-700 whitespace-nowrap"
-            style={value === name ? { background: '#1d4ed8', color: '#ffffff' } : undefined}
+            className="min-w-0 px-1 py-2 text-[11px] font-semibold rounded-xl bg-neutral-100 text-neutral-700 whitespace-nowrap"
+            style={value === name ? { background: 'var(--color-brand)', color: 'var(--color-on-brand)' } : undefined}
           >
             {name}
           </button>

@@ -197,26 +197,26 @@ export function AccountView({
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         <form
           onSubmit={handleSubmit}
-          className="lg:col-span-8 bg-white border border-slate-200 rounded-xl p-4 sm:p-6 space-y-5"
+          className="lg:col-span-8 bg-white border border-neutral-200 rounded-xl p-4 sm:p-6 space-y-5"
         >
-          <div className="flex items-center gap-4 pb-5 border-b border-slate-100">
+          <div className="flex items-center gap-4 pb-5 border-b border-neutral-100">
             {user.photoURL ? (
               <img
                 src={user.photoURL}
                 alt={displayName || 'Account'}
                 referrerPolicy="no-referrer"
-                className="w-14 h-14 rounded-full object-cover border border-slate-200 shrink-0"
+                className="w-14 h-14 rounded-full object-cover border border-neutral-200 shrink-0"
               />
             ) : (
-              <div className="w-14 h-14 rounded-full bg-blue-700 text-white text-xl font-semibold flex items-center justify-center shrink-0">
+              <div className="w-14 h-14 rounded-full bg-brand text-on-brand text-xl font-semibold flex items-center justify-center shrink-0">
                 {(displayName || user.email || 'U').slice(0, 1).toUpperCase()}
               </div>
             )}
             <div className="min-w-0">
-              <h2 className="font-display text-lg font-semibold text-slate-900 truncate">
+              <h2 className="font-display text-lg font-semibold text-neutral-900 truncate">
                 {displayName || 'Your Account'}
               </h2>
-              <p className="text-xs text-slate-500 truncate mt-0.5">
+              <p className="text-xs text-neutral-500 truncate mt-0.5">
                 {occupation ? `${occupation} · ` : ''}
                 {user.email}
               </p>
@@ -227,7 +227,7 @@ export function AccountView({
             <div>
               <label
                 htmlFor="acc-name"
-                className="block text-xs font-medium text-slate-700 mb-1.5"
+                className="block text-xs font-medium text-neutral-700 mb-1.5"
               >
                 Full name
               </label>
@@ -238,14 +238,14 @@ export function AccountView({
                 value={displayName}
                 onChange={(e) => setDisplayName(e.target.value)}
                 placeholder="Your name"
-                className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600"
+                className="w-full px-3 py-2 text-sm border border-neutral-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand"
               />
             </div>
 
             <div>
               <label
                 htmlFor="acc-occupation"
-                className="block text-xs font-medium text-slate-700 mb-1.5"
+                className="block text-xs font-medium text-neutral-700 mb-1.5"
               >
                 What you do (occupation / role)
               </label>
@@ -256,7 +256,7 @@ export function AccountView({
                 value={occupation}
                 onChange={(e) => setOccupation(e.target.value)}
                 placeholder="e.g. Student, Engineer, Business Owner"
-                className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600"
+                className="w-full px-3 py-2 text-sm border border-neutral-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand"
               />
             </div>
           </div>
@@ -265,7 +265,7 @@ export function AccountView({
             <div>
               <label
                 htmlFor="acc-upi"
-                className="block text-xs font-medium text-slate-700 mb-1.5"
+                className="block text-xs font-medium text-neutral-700 mb-1.5"
               >
                 Your UPI ID (to receive money)
               </label>
@@ -279,8 +279,8 @@ export function AccountView({
                 value={defaultUpiId}
                 onChange={(e) => setDefaultUpiId(e.target.value)}
                 placeholder="e.g. yourname@okaxis"
-                className={`w-full px-3 py-2 text-sm font-mono border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600 ${
-                  !isUpiValid ? 'border-red-400' : 'border-slate-200'
+                className={`w-full px-3 py-2 text-sm font-mono border rounded-lg focus:outline-none focus:ring-2 focus:ring-brand ${
+                  !isUpiValid ? 'border-red-400' : 'border-neutral-200'
                 }`}
               />
             </div>
@@ -301,7 +301,7 @@ export function AccountView({
             <button
               type="submit"
               disabled={saving}
-              className="w-full sm:w-auto justify-center inline-flex items-center gap-2 px-5 py-2.5 text-sm font-medium text-white bg-blue-700 hover:bg-blue-800 disabled:opacity-60 rounded-lg transition-colors whitespace-nowrap shrink-0"
+              className="w-full sm:w-auto justify-center inline-flex items-center gap-2 px-5 py-2.5 text-sm font-medium text-on-brand bg-brand hover:bg-brand-hover disabled:opacity-60 rounded-lg transition-colors whitespace-nowrap shrink-0"
             >
               <Save className="w-4 h-4" />
               {saving ? 'Saving...' : 'Save Account Details'}
@@ -310,15 +310,15 @@ export function AccountView({
         </form>
 
         {/* Personal Receive QR */}
-        <section className="lg:col-span-4 bg-white border border-slate-200 rounded-xl p-6 flex flex-col items-center text-center">
-          <h3 className="font-display text-sm font-semibold text-slate-900">
+        <section className="lg:col-span-4 bg-white border border-neutral-200 rounded-xl p-6 flex flex-col items-center text-center">
+          <h3 className="font-display text-sm font-semibold text-neutral-900">
             Your Receive QR
           </h3>
-          <p className="mt-1 text-xs text-slate-500">
+          <p className="mt-1 text-xs text-neutral-500">
             Let anyone scan to pay you directly
           </p>
 
-          <div className="qr-paper mt-4 p-4 border border-slate-200 rounded-xl bg-white">
+          <div className="qr-paper mt-4 p-4 border border-neutral-200 rounded-xl bg-white">
             {receiveQrLink ? (
               <QRCodeSVG
                 value={receiveQrLink}
@@ -328,7 +328,7 @@ export function AccountView({
                 fgColor="#0F172A"
               />
             ) : (
-              <div className="w-[168px] h-[168px] bg-slate-50 rounded-lg flex items-center justify-center px-4 text-xs text-slate-500 leading-relaxed">
+              <div className="w-[168px] h-[168px] bg-neutral-50 rounded-lg flex items-center justify-center px-4 text-xs text-neutral-500 leading-relaxed">
                 Add your UPI ID above and save to display your personal QR code.
               </div>
             )}
@@ -338,7 +338,7 @@ export function AccountView({
             <button
               type="button"
               onClick={handleCopyUpi}
-              className="mt-4 inline-flex items-center gap-1.5 text-xs font-mono font-medium text-blue-700 hover:text-blue-800"
+              className="mt-4 inline-flex items-center gap-1.5 text-xs font-mono font-medium text-brand hover:text-brand-hover"
             >
               {copiedUpi ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
               {copiedUpi ? 'Copied!' : cleanUpi}
@@ -348,19 +348,19 @@ export function AccountView({
       </div>
 
       {/* Financial Report Section */}
-      <section className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-        <div className="px-6 py-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <section className="bg-white border border-neutral-200 rounded-xl overflow-hidden">
+        <div className="px-6 py-4 border-b border-neutral-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
-            <h2 className="font-display text-base font-semibold text-slate-900">
+            <h2 className="font-display text-base font-semibold text-neutral-900">
               Money Report ({periodTitle})
             </h2>
-            <p className="text-xs text-slate-500 mt-0.5 tabular-nums">
+            <p className="text-xs text-neutral-500 mt-0.5 tabular-nums">
               {report.count} {report.count === 1 ? 'entry' : 'entries'} included
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2 print:hidden">
-            <div className="inline-flex items-center p-1 bg-slate-100 rounded-lg">
+            <div className="inline-flex items-center p-1 bg-neutral-100 rounded-lg">
               {(
                 [
                   { id: 'this_month', label: 'This Month' },
@@ -374,8 +374,8 @@ export function AccountView({
                   onClick={() => setPeriod(p.id)}
                   className={`px-3 py-1 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
                     period === p.id
-                      ? 'bg-white text-slate-900 shadow-xs'
-                      : 'text-slate-600 hover:text-slate-900'
+                      ? 'bg-brand text-on-brand'
+                      : 'text-neutral-600 hover:text-neutral-900'
                   }`}
                 >
                   {p.label}
@@ -394,7 +394,7 @@ export function AccountView({
                 }
               }}
               disabled={periodTransactions.length === 0 || exporting}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 border border-slate-200 hover:bg-slate-50 disabled:opacity-50 rounded-lg whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-neutral-700 border border-neutral-200 hover:bg-neutral-50 disabled:opacity-50 rounded-lg whitespace-nowrap shrink-0"
             >
               <Download className="w-3.5 h-3.5" />
               {exporting ? 'Making your PDF...' : 'Export PDF'}
@@ -403,21 +403,21 @@ export function AccountView({
         </div>
 
         {/* Summary strip */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-slate-200 border-b border-slate-200">
+        <div className="grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-neutral-200 border-b border-neutral-200">
           <div className="p-5">
-            <p className="text-xs text-slate-500">Total received</p>
+            <p className="text-xs text-neutral-500">Total received</p>
             <p className="mt-1.5 font-mono text-xl font-semibold text-emerald-700 tabular-nums">
               {formatINR(report.received)}
             </p>
           </div>
           <div className="p-5">
-            <p className="text-xs text-slate-500">Total sent</p>
-            <p className="mt-1.5 font-mono text-xl font-semibold text-slate-900 tabular-nums">
+            <p className="text-xs text-neutral-500">Total sent</p>
+            <p className="mt-1.5 font-mono text-xl font-semibold text-neutral-900 tabular-nums">
               {formatINR(report.sent)}
             </p>
           </div>
           <div className="p-5">
-            <p className="text-xs text-slate-500">Net balance</p>
+            <p className="text-xs text-neutral-500">Net balance</p>
             <p
               className={`mt-1.5 font-mono text-xl font-semibold tabular-nums ${
                 report.net >= 0 ? 'text-emerald-700' : 'text-red-700'
@@ -428,43 +428,43 @@ export function AccountView({
             </p>
           </div>
           <div className="p-5">
-            <p className="text-xs text-slate-500">Pending (pay / receive)</p>
+            <p className="text-xs text-neutral-500">Pending (pay / receive)</p>
             <p className="mt-1.5 font-mono text-sm font-semibold text-amber-700 tabular-nums">
               {formatINR(report.pendingPay)} /{' '}
-              <span className="text-blue-700">{formatINR(report.pendingReceive)}</span>
+              <span className="text-brand">{formatINR(report.pendingReceive)}</span>
             </p>
           </div>
         </div>
 
         {/* Breakdown tables */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 divide-y lg:divide-y-0 lg:divide-x divide-slate-200">
+        <div className="grid grid-cols-1 lg:grid-cols-2 divide-y lg:divide-y-0 lg:divide-x divide-neutral-200">
           <div className="p-4 sm:p-6">
-            <h3 className="font-display text-sm font-semibold text-slate-900 mb-3">
+            <h3 className="font-display text-sm font-semibold text-neutral-900 mb-3">
               Spending by category
             </h3>
             {report.categories.length === 0 ? (
-              <p className="text-xs text-slate-500">No completed spending in this period.</p>
+              <p className="text-xs text-neutral-500">No completed spending in this period.</p>
             ) : (
               <table className="w-full text-left text-xs">
                 <thead>
-                  <tr className="border-b border-slate-200 text-slate-500">
+                  <tr className="border-b border-neutral-200 text-neutral-500">
                     <th className="py-2 font-medium">Category</th>
                     <th className="py-2 font-medium text-right">Entries</th>
                     <th className="py-2 font-medium text-right">Share</th>
                     <th className="py-2 font-medium text-right">Amount</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="divide-y divide-neutral-100">
                   {report.categories.map((c) => (
                     <tr key={c.name}>
-                      <td className="py-2.5 font-medium text-slate-800">{c.name}</td>
-                      <td className="py-2.5 text-right text-slate-500 font-mono tabular-nums">
+                      <td className="py-2.5 font-medium text-neutral-800">{c.name}</td>
+                      <td className="py-2.5 text-right text-neutral-500 font-mono tabular-nums">
                         {c.count}
                       </td>
-                      <td className="py-2.5 text-right text-slate-500 font-mono tabular-nums">
+                      <td className="py-2.5 text-right text-neutral-500 font-mono tabular-nums">
                         {c.share}%
                       </td>
-                      <td className="py-2.5 text-right font-medium text-slate-900 font-mono tabular-nums">
+                      <td className="py-2.5 text-right font-medium text-neutral-900 font-mono tabular-nums">
                         {formatINR(c.amount)}
                       </td>
                     </tr>
@@ -475,28 +475,28 @@ export function AccountView({
           </div>
 
           <div className="p-4 sm:p-6">
-            <h3 className="font-display text-sm font-semibold text-slate-900 mb-3">
+            <h3 className="font-display text-sm font-semibold text-neutral-900 mb-3">
               Top people & places paid
             </h3>
             {report.topPayees.length === 0 ? (
-              <p className="text-xs text-slate-500">No outgoing payments in this period.</p>
+              <p className="text-xs text-neutral-500">No outgoing payments in this period.</p>
             ) : (
               <table className="w-full text-left text-xs">
                 <thead>
-                  <tr className="border-b border-slate-200 text-slate-500">
+                  <tr className="border-b border-neutral-200 text-neutral-500">
                     <th className="py-2 font-medium">Payee / Place</th>
                     <th className="py-2 font-medium text-right">Payments</th>
                     <th className="py-2 font-medium text-right">Total Sent</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="divide-y divide-neutral-100">
                   {report.topPayees.map((p) => (
                     <tr key={p.name}>
-                      <td className="py-2.5 font-medium text-slate-800">{p.name}</td>
-                      <td className="py-2.5 text-right text-slate-500 font-mono tabular-nums">
+                      <td className="py-2.5 font-medium text-neutral-800">{p.name}</td>
+                      <td className="py-2.5 text-right text-neutral-500 font-mono tabular-nums">
                         {p.count}
                       </td>
-                      <td className="py-2.5 text-right font-medium text-slate-900 font-mono tabular-nums">
+                      <td className="py-2.5 text-right font-medium text-neutral-900 font-mono tabular-nums">
                         {formatINR(p.amount)}
                       </td>
                     </tr>
@@ -511,13 +511,13 @@ export function AccountView({
       <CashflowCard transactions={transactions} />
 
       {/* Reset / Clear Test Data */}
-      <section className="bg-white border border-slate-200 rounded-xl p-6 space-y-4 print:hidden">
+      <section className="bg-white border border-neutral-200 rounded-xl p-6 space-y-4 print:hidden">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
-            <h2 className="font-display text-base font-semibold text-slate-900">
+            <h2 className="font-display text-base font-semibold text-neutral-900">
               Reset test data
             </h2>
-            <p className="mt-1 text-xs text-slate-500 leading-relaxed tabular-nums">
+            <p className="mt-1 text-xs text-neutral-500 leading-relaxed tabular-nums">
               Clear saved entries to start fresh at ₹0 before tracking real money. Currently{' '}
               {transactions.length} {transactions.length === 1 ? 'transaction' : 'transactions'} and{' '}
               {contactCount} {contactCount === 1 ? 'contact' : 'contacts'}.
@@ -540,7 +540,7 @@ export function AccountView({
                 setClearError(null);
                 setClearStep('transactions');
               }}
-              className="inline-flex items-center gap-2 px-4 py-2 text-xs font-medium text-slate-700 border border-slate-200 hover:bg-slate-50 disabled:opacity-50 rounded-lg transition-colors whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-2 px-4 py-2 text-xs font-medium text-neutral-700 border border-neutral-200 hover:bg-neutral-50 disabled:opacity-50 rounded-lg transition-colors whitespace-nowrap shrink-0"
             >
               <Trash2 className="w-3.5 h-3.5" />
               Clear All Transactions (Reset to ₹0)
@@ -571,7 +571,7 @@ export function AccountView({
                 type="button"
                 disabled={clearing}
                 onClick={() => setClearStep('idle')}
-                className="px-3 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 disabled:opacity-50 rounded-lg"
+                className="px-3 py-1.5 text-xs font-medium text-neutral-700 bg-white border border-neutral-200 hover:bg-neutral-50 disabled:opacity-50 rounded-lg"
               >
                 Cancel
               </button>

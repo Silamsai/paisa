@@ -14,6 +14,12 @@ const inrPreciseFormatter = new Intl.NumberFormat('en-IN', {
   minimumFractionDigits: 2,
 });
 
+// Made once: building one of these for every row makes long lists slow
+const dayFormatter = new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short' });
+const dayYearFormatter = new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+const monthFormatter = new Intl.DateTimeFormat('en-IN', { month: 'long', year: 'numeric' });
+const timeFormatter = new Intl.DateTimeFormat('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true });
+
 export function formatINR(amount: number, precise = false): string {
   const safe = Number.isFinite(amount) ? amount : 0;
   return precise ? inrPreciseFormatter.format(safe) : inrFormatter.format(safe);
@@ -49,11 +55,7 @@ export function formatDisplayDate(isoDate: string): string {
   if (!isoDate || !/^\d{4}-\d{2}-\d{2}$/.test(isoDate)) return '—';
   const [y, m, d] = isoDate.split('-').map(Number);
   const dt = new Date(y, m - 1, d);
-  return dt.toLocaleDateString('en-IN', {
-    day: 'numeric',
-    month: 'short',
-    year: dt.getFullYear() === new Date().getFullYear() ? undefined : 'numeric',
-  });
+  return (dt.getFullYear() === new Date().getFullYear() ? dayFormatter : dayYearFormatter).format(dt);
 }
 
 /** A reminder can be saved, and marked done, without an amount. */
@@ -67,13 +69,13 @@ export function formatEntryDateTime({ date, createdAt }: Transaction): string {
   const day = formatDisplayDate(date);
   const saved = createdAt?.toDate();
   if (!saved || toIsoDate(saved) !== date) return day;
-  return `${day}, ${saved.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true })}`;
+  return `${day}, ${timeFormatter.format(saved)}`;
 }
 
 /** "December 2026" from YYYY-MM. */
 export function formatMonth(monthKey: string): string {
   const [y, m] = monthKey.split('-').map(Number);
-  return new Date(y, m - 1, 1).toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
+  return monthFormatter.format(new Date(y, m - 1, 1));
 }
 
 export function currentMonthKey(): string {

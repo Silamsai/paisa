@@ -51,7 +51,7 @@ export function useSettings() {
       document.documentElement.classList.toggle('dark', dark);
       document
         .querySelector('meta[name="theme-color"]')
-        ?.setAttribute('content', dark ? '#131c2b' : '#1d4ed8');
+        ?.setAttribute('content', dark ? '#000000' : '#000000');
       // The phone's own opening screen takes its colour from this file
       document
         .querySelector('link[rel="manifest"]')

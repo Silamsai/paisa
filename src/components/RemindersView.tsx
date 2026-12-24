@@ -1,6 +1,7 @@
 import { ArrowDownLeft, ArrowUpRight, Check, Pencil, Trash2 } from 'lucide-react';
 import { CategoryIcon } from './CategoryIcon';
 import { PersonAvatar } from './PersonAvatar';
+import { FILL } from '../lib/moneyColors';
 import { formatDisplayDate, formatINR, todayIso } from '../lib/upi';
 import type { Owed } from '../lib/owed';
 import type { Transaction } from '../types/finance';
@@ -47,7 +48,7 @@ export function RemindersView({
           type="button"
           onClick={() => onOpenNew({ status: 'pending', direction: 'received' })}
           className="p-4 rounded-3xl text-left active:scale-[0.98] transition-transform"
-          style={{ background: '#1d4ed8', color: '#ffffff' }}
+          style={{ background: FILL.in, color: '#ffffff' }}
         >
           <ArrowDownLeft className="w-6 h-6" />
           <span className="block mt-2 text-sm font-semibold">Remind me: money coming</span>
@@ -57,7 +58,7 @@ export function RemindersView({
           type="button"
           onClick={() => onOpenNew({ status: 'pending', direction: 'sent' })}
           className="p-4 rounded-3xl text-left active:scale-[0.98] transition-transform"
-          style={{ background: '#1d4ed8', color: '#ffffff' }}
+          style={{ background: FILL.out, color: '#ffffff' }}
         >
           <ArrowUpRight className="w-6 h-6" />
           <span className="block mt-2 text-sm font-semibold">Remind me: money to send</span>
@@ -68,7 +69,7 @@ export function RemindersView({
       {duePayments.length > 0 && (
         <section>
           <h2 className="mb-2 px-1 font-display text-sm font-semibold text-red-700">Loans and cards to pay</h2>
-          <ul className="bg-white border border-slate-200 rounded-3xl divide-y divide-slate-100 overflow-hidden">
+          <ul className="bg-white border border-neutral-200 rounded-3xl divide-y divide-neutral-100 overflow-hidden">
             {duePayments.map((item) => (
               <li key={item.id}>
                 <button
@@ -77,8 +78,8 @@ export function RemindersView({
                   className="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left"
                 >
                   <span className="min-w-0">
-                    <span className="block text-sm font-semibold text-slate-900 truncate">{item.name}</span>
-                    <span className="block text-xs text-slate-500">
+                    <span className="block text-sm font-semibold text-neutral-900 truncate">{item.name}</span>
+                    <span className="block text-xs text-neutral-500">
                       {item.nextDate < today ? 'Late, was due' : 'Due'} {formatDisplayDate(item.nextDate)}
                     </span>
                   </span>
@@ -93,9 +94,9 @@ export function RemindersView({
       )}
 
       {groups.length === 0 && duePayments.length === 0 && (
-        <div className="bg-white border border-slate-200 rounded-3xl p-8 text-center">
-          <p className="text-sm font-semibold text-slate-900">No reminders</p>
-          <p className="mt-1 text-xs text-slate-500">
+        <div className="bg-white border border-neutral-200 rounded-3xl p-8 text-center">
+          <p className="text-sm font-semibold text-neutral-900">No reminders</p>
+          <p className="mt-1 text-xs text-neutral-500">
             Add money you&apos;re waiting for or need to send, with a date and a note.
           </p>
         </div>
@@ -105,12 +106,12 @@ export function RemindersView({
         <section key={group.title}>
           <h2
             className={`mb-2 px-1 font-display text-sm font-semibold ${
-              group.title === 'Late' ? 'text-red-700' : 'text-slate-700'
+              group.title === 'Late' ? 'text-red-700' : 'text-neutral-700'
             }`}
           >
             {group.title}
           </h2>
-          <ul className="bg-white border border-slate-200 rounded-3xl divide-y divide-slate-100 overflow-hidden">
+          <ul className="bg-white border border-neutral-200 rounded-3xl divide-y divide-neutral-100 overflow-hidden">
             {group.items.map((item) => {
               const incoming = item.direction === 'received';
               return (
@@ -121,15 +122,15 @@ export function RemindersView({
                       fallback={<CategoryIcon category={item.category} />}
                     />
                     <div className="flex-1 min-w-0">
-                      <p className="text-sm font-semibold text-slate-900 truncate">{item.payeeName}</p>
-                      <p className="mt-0.5 text-xs text-slate-500">
+                      <p className="text-sm font-semibold text-neutral-900 truncate">{item.payeeName}</p>
+                      <p className="mt-0.5 text-xs text-neutral-500">
                         {incoming ? 'Coming to you' : 'To send'}
                         {item.dueDate ? ` · ${formatDisplayDate(item.dueDate)}` : ''}
                       </p>
                       {item.title !== item.payeeName && (
-                        <p className="mt-1 text-xs text-slate-600 break-words">{item.title}</p>
+                        <p className="mt-1 text-xs text-neutral-600 break-words">{item.title}</p>
                       )}
-                      {item.notes && <p className="mt-1 text-xs text-slate-600 break-words">{item.notes}</p>}
+                      {item.notes && <p className="mt-1 text-xs text-neutral-600 break-words">{item.notes}</p>}
                     </div>
                     <p
                       className={`font-display text-base font-bold tabular-nums whitespace-nowrap ${
@@ -143,7 +144,7 @@ export function RemindersView({
                     <button
                       type="button"
                       onClick={() => onSettle(item)}
-                      className="flex-1 sm:flex-none sm:px-5 py-2 inline-flex items-center justify-center gap-1.5 text-xs font-semibold text-blue-700 bg-blue-50 rounded-xl"
+                      className="flex-1 sm:flex-none sm:px-5 py-2 inline-flex items-center justify-center gap-1.5 text-xs font-semibold text-emerald-700 bg-emerald-50 rounded-xl"
                     >
                       <Check className="w-4 h-4" />
                       {incoming ? 'I got it' : 'I sent it'}
@@ -152,7 +153,7 @@ export function RemindersView({
                       type="button"
                       onClick={() => onEdit(item)}
                       aria-label={`Edit reminder for ${item.payeeName}`}
-                      className="p-2 flex items-center justify-center text-slate-500 bg-slate-100 rounded-xl"
+                      className="p-2 flex items-center justify-center text-neutral-500 bg-neutral-100 rounded-xl"
                     >
                       <Pencil className="w-4 h-4" />
                     </button>

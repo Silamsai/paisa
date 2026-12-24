@@ -11,6 +11,10 @@ interface State {
   errorMessage: string;
 }
 
+/** A page's file could not be loaded: no internet, or the app was updated while it was open. */
+const PAGE_LOAD_ERROR = /dynamically imported module|importing a module script|unable to preload/i;
+const RELOADED_AT_KEY = 'paisa_reloaded_at';
+
 export class ErrorBoundary extends Component<Props, State> {
   public state: State = {
     hasError: false,
@@ -30,7 +34,9 @@ export class ErrorBoundary extends Component<Props, State> {
         }
       }
     } catch {
-      if (error.message) {
+      if (PAGE_LOAD_ERROR.test(error.message)) {
+        message = 'This page could not be loaded. Check your internet, then reload.';
+      } else if (error.message) {
         message = error.message;
       }
     }
@@ -40,6 +46,16 @@ export class ErrorBoundary extends Component<Props, State> {
   public componentDidCatch(error: Error, errorInfo: ErrorInfo) {
     console.error('ErrorBoundary caught error:', error, errorInfo);
     hideSplash();
+    // Reloading gets the updated app. Only once a minute, so it can't go round and round.
+    if (PAGE_LOAD_ERROR.test(error.message) && navigator.onLine) {
+      try {
+        if (Date.now() - Number(sessionStorage.getItem(RELOADED_AT_KEY)) < 60_000) return;
+        sessionStorage.setItem(RELOADED_AT_KEY, String(Date.now()));
+        window.location.reload();
+      } catch {
+        // Storage is blocked: the reload button is still there
+      }
+    }
   }
 
   private handleReload = () => {
@@ -50,18 +66,18 @@ export class ErrorBoundary extends Component<Props, State> {
   public render() {
     if (this.state.hasError) {
       return (
-        <div className="min-h-screen flex items-center justify-center bg-[#f4f6fa] p-6">
-          <div className="w-full max-w-md bg-white border border-slate-200 rounded-xl p-8">
-            <h1 className="font-display text-xl font-semibold text-slate-900">
+        <div className="min-h-screen flex items-center justify-center bg-[#ffffff] p-6">
+          <div className="w-full max-w-md bg-white border border-neutral-200 rounded-xl p-8">
+            <h1 className="font-display text-xl font-semibold text-neutral-900">
               Something went wrong
             </h1>
-            <p className="mt-2 text-sm text-slate-600 leading-relaxed break-words">
+            <p className="mt-2 text-sm text-neutral-600 leading-relaxed break-words">
               {this.state.errorMessage}
             </p>
             <button
               type="button"
               onClick={this.handleReload}
-              className="mt-6 inline-flex items-center gap-2 px-4 py-2.5 text-sm font-medium text-white bg-blue-700 hover:bg-blue-800 rounded-lg transition-colors whitespace-nowrap shrink-0"
+              className="mt-6 inline-flex items-center gap-2 px-4 py-2.5 text-sm font-medium text-on-brand bg-brand hover:bg-brand-hover rounded-lg transition-colors whitespace-nowrap shrink-0"
             >
               <RotateCcw className="w-4 h-4" />
               Reload Paisa

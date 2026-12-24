@@ -1,12 +1,13 @@
-import { useMemo, useState } from 'react';
+import { memo, useMemo, useState } from 'react';
 import { ArrowDownLeft, ArrowUpRight, FileDown } from 'lucide-react';
 import { EntryList, type EntryActions } from './EntryList';
 import { entryTotals, newestFirst } from '../lib/entries';
+import { useShowMore } from '../lib/showMore';
 import { formatINR, formatMonth } from '../lib/upi';
 import { CATEGORIES, type Transaction } from '../types/finance';
 
 const FILTERS: Array<{ id: string; label: string; color: string; shows: (tx: Transaction) => boolean }> = [
-  { id: 'all', label: 'All', color: '#1d4ed8', shows: () => true },
+  { id: 'all', label: 'All', color: 'var(--color-brand)', shows: () => true },
   {
     id: 'in',
     label: 'Money in',
@@ -23,7 +24,7 @@ const FILTERS: Array<{ id: string; label: string; color: string; shows: (tx: Tra
 ];
 
 const SELECT =
-  'min-w-0 px-3 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-200 rounded-2xl focus:outline-none focus:ring-2 focus:ring-blue-600';
+  'min-w-0 px-3 py-2 text-sm font-medium text-neutral-700 bg-white border border-neutral-200 rounded-2xl focus:outline-none focus:ring-2 focus:ring-brand';
 
 // A month always keeps its colour, and months next to each other look different
 const MONTH_COLORS = [
@@ -33,7 +34,7 @@ const MONTH_COLORS = [
   'linear-gradient(120deg, #be185d, #9d174d)',
 ];
 
-function MonthCard({ monthKey, items }: { monthKey: string; items: Transaction[] }) {
+const MonthCard = memo(function MonthCard({ monthKey, items }: { monthKey: string; items: Transaction[] }) {
   const { sent, received } = entryTotals(items);
   const totals = [
     { label: 'In', amount: received, icon: ArrowDownLeft },
@@ -69,9 +70,9 @@ function MonthCard({ monthKey, items }: { monthKey: string; items: Transaction[]
       </div>
     </div>
   );
-}
+});
 
-/** Every saved entry, one coloured card for each month. */
+/** Every saved entry, one card for each month. */
 export function TransactionsView({
   transactions,
   onExportPdf,
@@ -105,6 +106,19 @@ export function TransactionsView({
     return Array.from(byMonth);
   }, [filtered]);
 
+  const { count, endRef } = useShowMore(filtered.length, 20, `${filterId}|${category}|${month}`);
+  // The month cards still add up everything, only the rows below them come in parts
+  const shownMonths = useMemo(() => {
+    let left = count;
+    const shown: Array<{ key: string; items: Transaction[]; rows: Transaction[] }> = [];
+    for (const [key, items] of months) {
+      if (left <= 0) break;
+      shown.push({ key, items, rows: items.slice(0, left) });
+      left -= items.length;
+    }
+    return shown;
+  }, [months, count]);
+
   const allMonths = useMemo(
     () => Array.from(new Set(transactions.map((tx) => tx.date.slice(0, 7)))).sort().reverse(),
     [transactions],
@@ -135,8 +149,8 @@ export function TransactionsView({
               type="button"
               aria-pressed={active}
               onClick={() => setFilterId(filter.id)}
-              className="py-2.5 text-xs font-semibold rounded-2xl whitespace-nowrap bg-white border border-slate-200 text-slate-700"
-              style={active ? { background: filter.color, borderColor: filter.color, color: '#ffffff' } : undefined}
+              className="py-2.5 text-xs font-semibold rounded-2xl whitespace-nowrap bg-white border border-neutral-200 text-neutral-700"
+              style={active ? { background: filter.color, borderColor: filter.color, color: filter.id === 'all' ? 'var(--color-on-brand)' : '#ffffff' } : undefined}
             >
               {filter.label}
             </button>
@@ -176,7 +190,7 @@ export function TransactionsView({
           type="button"
           onClick={handleExport}
           disabled={filtered.length === 0 || exporting}
-          className="col-span-2 py-3 inline-flex items-center justify-center gap-2 text-sm font-semibold text-blue-700 bg-blue-50 disabled:opacity-50 rounded-2xl"
+          className="col-span-2 py-3 inline-flex items-center justify-center gap-2 text-sm font-semibold text-brand bg-brand-soft disabled:opacity-50 rounded-2xl"
         >
           <FileDown className="w-4 h-4" />
           {exporting ? 'Making your PDF...' : 'Export PDF'}
@@ -184,11 +198,11 @@ export function TransactionsView({
       </div>
 
       {months.length === 0 && (
-        <div className="bg-white border border-slate-200 rounded-3xl p-10 text-center">
-          <p className="text-sm font-semibold text-slate-900">
+        <div className="bg-white border border-neutral-200 rounded-3xl p-10 text-center">
+          <p className="text-sm font-semibold text-neutral-900">
             {transactions.length === 0 ? 'Nothing saved yet' : 'Nothing here'}
           </p>
-          <p className="mt-1 text-xs text-slate-500">
+          <p className="mt-1 text-xs text-neutral-500">
             {transactions.length === 0
               ? 'Tap + to add money that came in or went out.'
               : 'No entries match what you picked above.'}
@@ -201,7 +215,7 @@ export function TransactionsView({
                 setCategory('all');
                 setMonth('all');
               }}
-              className="mt-4 px-4 py-2 text-xs font-semibold text-blue-700 bg-blue-50 rounded-xl"
+              className="mt-4 px-4 py-2 text-xs font-semibold text-brand bg-brand-soft rounded-xl"
             >
               Show all
             </button>
@@ -209,16 +223,17 @@ export function TransactionsView({
         </div>
       )}
 
-      {months.map(([key, items]) => (
+      {shownMonths.map(({ key, items, rows }) => (
         <section
           key={key}
           aria-label={formatMonth(key)}
-          className="bg-white border border-slate-200 rounded-3xl overflow-hidden"
+          className="bg-white border border-neutral-200 rounded-3xl overflow-hidden"
         >
           <MonthCard monthKey={key} items={items} />
-          <EntryList entries={items} {...actions} />
+          <EntryList entries={rows} {...actions} />
         </section>
       ))}
+      <div ref={endRef} />
     </div>
   );
 }

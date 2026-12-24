@@ -21,10 +21,10 @@ function htmlRow(item) {
   const small = [incoming ? 'Coming to you' : 'To send', showDay(item.dueDate), details(item)]
     .filter(Boolean)
     .join(' · ');
-  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-bottom:8px;background:#f8fafc;border-radius:10px"><tr>
+  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-bottom:8px;background:#f5f5f5;border-radius:10px"><tr>
 <td width="4" style="background:${incoming ? COLORS.in : COLORS.out};border-radius:10px 0 0 10px"></td>
 <td style="padding:12px 14px"><div style="font-size:15px;font-weight:bold">${escapeHtml(item.payeeName)}</div>
-<div style="margin-top:2px;font-size:13px;line-height:1.4;color:#475569">${escapeHtml(small)}</div></td>
+<div style="margin-top:2px;font-size:13px;line-height:1.4;color:#525252">${escapeHtml(small)}</div></td>
 <td align="right" style="padding:12px 14px;font-size:16px;font-weight:bold;white-space:nowrap;color:${incoming ? COLORS.in : COLORS.out}">${amountText(item)}</td>
 </tr></table>`;
 }
@@ -85,7 +85,7 @@ export function buildReminderEmail(items, now, notice = '') {
       body: sections
         .map(
           ([title, list]) =>
-            `<h2 style="margin:16px 0 8px;font-size:14px;color:${title === 'Late' ? '#b91c1c' : '#334155'}">${title}</h2>${list.map(htmlRow).join('')}`,
+            `<h2 style="margin:16px 0 8px;font-size:14px;color:${title === 'Late' ? '#b91c1c' : '#404040'}">${title}</h2>${list.map(htmlRow).join('')}`,
         )
         .join(''),
       button: sections.length > 0 ? 'Mark as done in Paisa' : 'Open Paisa',
