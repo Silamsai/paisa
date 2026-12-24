@@ -36,8 +36,43 @@
           document.documentElement.classList.add('dark');
       } catch (e) {}
     </script>
+    <style>
+      /* Here and not in index.css, so the opening logo shows before anything else loads */
+      html { background: #f4f6fa; }
+      html.dark { background: #0b1220; color-scheme: dark; }
+      #splash {
+        position: fixed; inset: 0; z-index: 100; display: flex; flex-direction: column;
+        align-items: center; justify-content: center; gap: 18px;
+        background: #f4f6fa; color: #0f172a; transition: opacity 0.25s;
+      }
+      html.dark #splash { background: #0b1220; color: #f1f5f9; }
+      #splash.gone { opacity: 0; pointer-events: none; }
+      #splash svg { width: 96px; height: 96px; border-radius: 26px; background: #1d4ed8; animation: splash-pop 0.5s cubic-bezier(0.3, 1.5, 0.6, 1) both; }
+      #splash path { stroke-dasharray: 1; animation: splash-draw 0.6s 0.3s ease-out both; }
+      #splash path + path { animation-duration: 0.3s; animation-delay: 0.75s; }
+      #splash b { font: 700 28px 'Plus Jakarta Sans', system-ui, sans-serif; animation: splash-rise 0.4s 0.8s ease-out both; }
+      @keyframes splash-pop { from { opacity: 0; transform: scale(0.6); } }
+      @keyframes splash-draw { from { stroke-dashoffset: 1; opacity: 0; } 1% { opacity: 1; } to { stroke-dashoffset: 0; } }
+      @keyframes splash-rise { from { opacity: 0; transform: translateY(10px); } }
+      @media (prefers-reduced-motion: reduce) { #splash * { animation: none !important; } }
+    </style>
   </head>
   <body class="bg-[#f4f6fa] text-slate-900 antialiased selection:bg-blue-100 selection:text-blue-900">
+    <script>
+      // The phone draws its own first screen from the manifest, so dark mode has a dark one
+      if (document.documentElement.classList.contains('dark')) {
+        document.querySelector('meta[name="theme-color"]').content = '#131c2b';
+        var manifest = document.querySelector('link[rel="manifest"]');
+        if (manifest) manifest.href = '/manifest-dark.webmanifest';
+      }
+    </script>
+    <div id="splash" role="status" aria-label="Opening Paisa">
+      <svg viewBox="-6 -6 36 36" fill="none" stroke="#ffffff" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path pathLength="1" stroke-width="2.4" d="M7 5H14.5C16.9853 5 19 7.01472 19 9.5C19 11.9853 16.9853 14 14.5 14H10.5V19.5" />
+        <path pathLength="1" stroke-width="2.2" d="M7 9.5H15.5" />
+      </svg>
+      <b>Paisa</b>
+    </div>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

@@ -1,3 +1,4 @@
+import { EMI_CATEGORY, emiToContact, type Emi } from './emi';
 import {
   collection,
   deleteDoc,
@@ -151,6 +152,39 @@ export async function updateContact(
     });
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+/** Adds the EMI to Money out and counts it as paid, both or neither. */
+export async function payEmi(uid: string, emi: Emi, date: string): Promise<void> {
+  const path = `users/${uid}/transactions`;
+  const batch = writeBatch(db);
+  batch.set(doc(db, 'users', uid, 'transactions', generateDocId('txn')), {
+    ownerId: uid,
+    title: `EMI ${emi.paid + 1} of ${emi.count}`,
+    payeeName: sanitizeText(emi.name, FIELD_LIMITS.payeeNameMax),
+    payeeUpiId: '',
+    contactId: '',
+    direction: 'sent',
+    status: 'completed',
+    amount: toStoredAmount(emi.amount),
+    category: EMI_CATEGORY,
+    paymentMethod: 'bank',
+    upiRef: '',
+    date,
+    dueDate: '',
+    notes: '',
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  });
+  batch.update(doc(db, 'users', uid, 'contacts', emi.id), {
+    notes: emiToContact({ ...emi, paid: emi.paid + 1 }).notes,
+    updatedAt: serverTimestamp(),
+  });
+  try {
+    await batch.commit();
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
   }
 }
 
@@ -310,6 +344,39 @@ export async function settlePendingTransaction(
     });
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+/** Takes part of a debt off what is left, and saves that part as money moved. */
+export async function payPartOfDebt(uid: string, debt: Transaction, amount: number): Promise<void> {
+  const path = `users/${uid}/transactions`;
+  const batch = writeBatch(db);
+  batch.set(doc(db, 'users', uid, 'transactions', generateDocId('txn')), {
+    ownerId: uid,
+    title: 'Part of a debt',
+    payeeName: debt.payeeName,
+    payeeUpiId: debt.payeeUpiId,
+    contactId: '',
+    direction: debt.direction,
+    status: 'completed',
+    amount: toStoredAmount(amount),
+    category: debt.category,
+    paymentMethod: 'upi',
+    upiRef: '',
+    date: todayIso(),
+    dueDate: '',
+    notes: '',
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  });
+  batch.update(doc(db, 'users', uid, 'transactions', debt.id), {
+    amount: toStoredAmount(debt.amount - amount),
+    updatedAt: serverTimestamp(),
+  });
+  try {
+    await batch.commit();
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
   }
 }
 

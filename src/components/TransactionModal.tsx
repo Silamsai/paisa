@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
 import { ChevronDown, X } from 'lucide-react';
+import { PaidWithPicker } from './PaidWith';
+import { readPaidWith, storePaidWith } from '../lib/paidWith';
 import { formatINR, offsetDaysIso, todayIso } from '../lib/upi';
 import {
   CATEGORIES,
-  PAYMENT_METHOD_LABELS,
   type Contact,
   type PaymentMethod,
   type Transaction,
@@ -12,11 +13,22 @@ import {
 } from '../types/finance';
 import type { TransactionInput } from '../lib/firestoreService';
 
-const INCOME_CATEGORIES = ['Salary & Income', 'Freelance', 'Repayment', 'Family & Friends', 'Other'];
+const INCOME_CATEGORIES = ['Salary & Income', 'Freelance', 'Repayment', 'Debt', 'Family & Friends', 'Other'];
 const SPENDING_CATEGORIES = CATEGORIES.filter((c) => c !== 'Salary & Income' && c !== 'Freelance');
 
 function categoriesFor(direction: TransactionDirection): string[] {
   return [...(direction === 'received' ? INCOME_CATEGORIES : SPENDING_CATEGORIES)];
+}
+
+function lastPaidWith(transactions: Transaction[]): string {
+  const latest = transactions
+    .filter((t) => t.status === 'completed')
+    .reduce<Transaction | null>(
+      (last, t) =>
+        !last || (t.createdAt?.toMillis() ?? 0) > (last.createdAt?.toMillis() ?? 0) ? t : last,
+      null,
+    );
+  return latest ? readPaidWith(latest).paidWith : 'Other UPI';
 }
 
 interface TransactionModalProps {
@@ -61,7 +73,7 @@ export function TransactionModal({
   const [status, setStatus] = useState<TransactionStatus>('completed');
   const [amount, setAmount] = useState('');
   const [category, setCategory] = useState<string>('Food & Dining');
-  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('upi');
+  const [paidWith, setPaidWith] = useState('Other UPI');
   const [upiRef, setUpiRef] = useState('');
   const [date, setDate] = useState(todayIso());
   const [dueDate, setDueDate] = useState('');
@@ -81,13 +93,20 @@ export function TransactionModal({
     setStatus(initial?.status || 'completed');
     setAmount(initial?.amount ? String(initial.amount) : '');
     setCategory(initial?.category || (initial?.direction === 'received' ? 'Salary & Income' : 'Food & Dining'));
-    setPaymentMethod(initial?.paymentMethod || 'upi');
+    const saved = readPaidWith({
+      paymentMethod: initial?.paymentMethod || 'upi',
+      notes: initial?.notes || '',
+    });
+    // A new entry starts with whatever was used last
+    const isNew = mode === 'settle' || (mode === 'create' && !initial?.notes);
+    setPaidWith(isNew ? lastPaidWith(transactions) : saved.paidWith);
     setUpiRef(initial?.upiRef || '');
     setDate(mode === 'settle' ? todayIso() : initial?.date || todayIso());
     setDueDate(initial?.dueDate || (mode === 'create' && initial?.status === 'pending' ? offsetDaysIso(1) : ''));
-    setNotes(initial?.notes || '');
+    setNotes(saved.note);
     setShowMore(mode === 'edit' && initial?.status !== 'pending');
     setError(null);
+    // Only when the form opens, so new data arriving doesn't reset what is being typed
   }, [open, mode, initial]);
 
   if (!open) return null;
@@ -141,6 +160,10 @@ export function TransactionModal({
     e.preventDefault();
     // The description is optional, so fall back to who the money involved
     const savedTitle = title.trim() || payeeName;
+    const payment = 
+      isReminder && mode !== 'settle'
+        ? { paymentMethod: 'upi' as const, notes }
+        : storePaidWith(paidWith, notes);
     setError(null);
     setSaving(true);
     try {
@@ -148,9 +171,8 @@ export function TransactionModal({
         await onConfirmSettle(initial.id, {
           addedAmount: settleWithoutAmount ? Number(amount) : 0,
           upiRef,
-          paymentMethod,
+          ...payment,
           date,
-          notes,
         });
       } else if (mode === 'edit' && initial?.id && initial.status) {
         await onSaveEdit(
@@ -163,11 +185,10 @@ export function TransactionModal({
             direction,
             amount: Number(amount),
             category,
-            paymentMethod,
+            ...payment,
             upiRef,
             date,
             dueDate: status === 'pending' ? dueDate : '',
-            notes,
           },
           initial.status,
         );
@@ -181,11 +202,10 @@ export function TransactionModal({
           status,
           amount: Number(amount),
           category,
-          paymentMethod,
+          ...payment,
           upiRef,
           date,
           dueDate: status === 'pending' ? dueDate : '',
-          notes,
         });
       }
       onClose();
@@ -265,7 +285,12 @@ export function TransactionModal({
                   />
                 </div>
               )}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <PaidWithPicker
+                label={initial?.direction === 'received' ? 'Received in' : 'Paid with'}
+                value={paidWith}
+                onChange={setPaidWith}
+              />
+              <div>
                 <div>
                   <label className="block text-xs font-medium text-slate-700 mb-1">
                     Date
@@ -277,20 +302,6 @@ export function TransactionModal({
                     onChange={(e) => setDate(e.target.value)}
                     className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600"
                   />
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">Method</label>
-                  <select
-                    value={paymentMethod}
-                    onChange={(e) => setPaymentMethod(e.target.value as PaymentMethod)}
-                    className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-blue-600"
-                  >
-                    {(['upi', 'bank', 'card', 'cash'] as const).map((m) => (
-                      <option key={m} value={m}>
-                        {PAYMENT_METHOD_LABELS[m]}
-                      </option>
-                    ))}
-                  </select>
                 </div>
               </div>
               <div>
@@ -310,7 +321,7 @@ export function TransactionModal({
                 <label className="block text-xs font-medium text-slate-700 mb-1">Notes</label>
                 <input
                   type="text"
-                  maxLength={400}
+                  maxLength={370}
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
                   placeholder="Optional settlement note"
@@ -330,7 +341,7 @@ export function TransactionModal({
                     className="px-3 py-2 text-sm font-semibold rounded-md transition-colors whitespace-nowrap text-slate-600"
                     style={
                       direction === d
-                        ? { background: d === 'sent' ? '#dc2626' : '#0f766e', color: '#ffffff' }
+                        ? { background: '#1d4ed8', color: '#ffffff' }
                         : undefined
                     }
                   >
@@ -392,6 +403,14 @@ export function TransactionModal({
                 </datalist>
               </div>
 
+              {!isReminder && (
+                <PaidWithPicker
+                  label={direction === 'received' ? 'Received in' : 'Paid with'}
+                  value={paidWith}
+                  onChange={setPaidWith}
+                />
+              )}
+
               <div className="grid grid-cols-2 gap-3">
                 <div className="min-w-0">
                   <label className="block text-xs font-medium text-slate-700 mb-1">Category</label>
@@ -428,7 +447,7 @@ export function TransactionModal({
                 <input
                   id="tx-notes"
                   type="text"
-                  maxLength={400}
+                  maxLength={370}
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
                   placeholder="Type anything to remember"
@@ -481,21 +500,7 @@ export function TransactionModal({
                     />
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div>
-                      <label className="block text-xs font-medium text-slate-700 mb-1">Method</label>
-                      <select
-                        value={paymentMethod}
-                        onChange={(e) => setPaymentMethod(e.target.value as PaymentMethod)}
-                        className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-blue-600"
-                      >
-                        {(['upi', 'bank', 'card', 'cash'] as const).map((m) => (
-                          <option key={m} value={m}>
-                            {PAYMENT_METHOD_LABELS[m]}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
+                  <div>
                     {!isReminder && (
                       <div>
                         <label className="block text-xs font-medium text-slate-700 mb-1">

@@ -20,7 +20,6 @@ interface AccountViewProps {
   onSaveProfile: (details: {
     displayName: string;
     occupation: string;
-    monthlyBudget: number;
     defaultUpiId: string;
   }) => Promise<void>;
   onClearData: (includeContacts: boolean) => Promise<void>;
@@ -44,9 +43,6 @@ export function AccountView({
     profile?.displayName || user.displayName || '',
   );
   const [occupation, setOccupation] = useState(profile?.occupation || '');
-  const [monthlyBudget, setMonthlyBudget] = useState(
-    profile?.monthlyBudget ? String(profile.monthlyBudget) : '',
-  );
   const [defaultUpiId, setDefaultUpiId] = useState(profile?.defaultUpiId || '');
   const [saving, setSaving] = useState(false);
   const [saveMessage, setSaveMessage] = useState<string | null>(null);
@@ -61,7 +57,6 @@ export function AccountView({
   useEffect(() => {
     setDisplayName(profile?.displayName || user.displayName || '');
     setOccupation(profile?.occupation || '');
-    setMonthlyBudget(profile?.monthlyBudget ? String(profile.monthlyBudget) : '');
     setDefaultUpiId(profile?.defaultUpiId || '');
   }, [profile, user.displayName]);
 
@@ -148,18 +143,11 @@ export function AccountView({
       setSaveError('UPI ID must look like name@bank (e.g. yourname@okaxis).');
       return;
     }
-    const parsedBudget = monthlyBudget.trim() === '' ? 0 : Number(monthlyBudget);
-    if (!Number.isFinite(parsedBudget) || parsedBudget < 0) {
-      setSaveError('Monthly budget must be 0 or greater.');
-      return;
-    }
-
     setSaving(true);
     try {
       await onSaveProfile({
         displayName: displayName.trim(),
         occupation: occupation.trim(),
-        monthlyBudget: parsedBudget,
         defaultUpiId: cleanUpi,
       });
       setSaveMessage('Account details saved.');
@@ -292,26 +280,6 @@ export function AccountView({
                 className={`w-full px-3 py-2 text-sm font-mono border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600 ${
                   !isUpiValid ? 'border-red-400' : 'border-slate-200'
                 }`}
-              />
-            </div>
-
-            <div>
-              <label
-                htmlFor="acc-budget"
-                className="block text-xs font-medium text-slate-700 mb-1.5"
-              >
-                Monthly spending budget (INR)
-              </label>
-              <input
-                id="acc-budget"
-                type="number"
-                inputMode="decimal"
-                min="0"
-                step="100"
-                value={monthlyBudget}
-                onChange={(e) => setMonthlyBudget(e.target.value)}
-                placeholder="e.g. 30000"
-                className="w-full px-3 py-2 text-sm font-mono border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600 tabular-nums"
               />
             </div>
           </div>
@@ -595,7 +563,7 @@ export function AccountView({
           <div className="p-4 bg-red-50 border border-red-200 rounded-lg flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <p className="text-xs font-medium text-red-900">
               {clearStep === 'all'
-                ? 'Permanently delete all transactions and saved contacts? Your Google profile and Receive QR stay intact.'
+                ? 'Permanently delete all transactions, saved contacts and EMIs? Your Google profile and Receive QR stay intact.'
                 : 'Permanently delete all transactions and reset all balances to ₹0? Your saved contacts will be kept.'}
             </p>
             <div className="flex items-center gap-2 shrink-0">

@@ -1,0 +1,172 @@
+import { useState } from 'react';
+import { Check, Pencil, Plus, Trash2 } from 'lucide-react';
+import { EmiForm } from './EmiForm';
+import { PersonAvatar } from './PersonAvatar';
+import { emiTotals, type Emi, type EmiInput } from '../lib/emi';
+import { formatDisplayDate, formatINR, todayIso } from '../lib/upi';
+
+interface EmiViewProps {
+  emis: Emi[];
+  /** Opens the form with this monthly amount, when it comes from the calculator. */
+  startAmount: number;
+  onSave: (id: string | null, input: EmiInput) => Promise<void>;
+  onMarkPaid: (emi: Emi) => Promise<void>;
+  onDelete: (emi: Emi) => Promise<void>;
+}
+
+/** Every loan being paid back monthly, with what is paid, left and due next. */
+export function EmiView({ emis, startAmount, onSave, onMarkPaid, onDelete }: EmiViewProps) {
+  const [editing, setEditing] = useState<Emi | 'new' | null>(startAmount > 0 ? 'new' : null);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const today = todayIso();
+
+  const rows = emis
+    .map((emi) => ({ emi, totals: emiTotals(emi) }))
+    .sort(
+      (a, b) =>
+        Number(a.totals.finished) - Number(b.totals.finished) ||
+        a.totals.nextDate.localeCompare(b.totals.nextDate),
+    );
+  const running = rows.filter((row) => !row.totals.finished);
+  const everyMonth = running.reduce((sum, row) => sum + row.emi.amount, 0);
+  const left = running.reduce((sum, row) => sum + row.totals.left, 0);
+
+  const run = async (emi: Emi, action: (emi: Emi) => Promise<void>) => {
+    setBusyId(emi.id);
+    try {
+      await action(emi);
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  return (
+    <div className="max-w-3xl mx-auto space-y-4">
+      <section
+        className="rounded-3xl p-5"
+        style={{ background: '#1d4ed8', color: '#ffffff' }}
+      >
+        <div className="grid grid-cols-2 gap-3">
+          <div className="min-w-0">
+            <p className="text-xs font-medium">You pay every month</p>
+            <p className="mt-0.5 font-display text-2xl font-bold tabular-nums break-words">{formatINR(everyMonth)}</p>
+          </div>
+          <div className="min-w-0">
+            <p className="text-xs font-medium">Left to pay in all</p>
+            <p className="mt-0.5 font-display text-2xl font-bold tabular-nums break-words">{formatINR(left)}</p>
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={() => setEditing('new')}
+          className="mt-4 w-full sm:w-auto sm:px-8 py-3 inline-flex items-center justify-center gap-2 text-sm font-semibold rounded-2xl"
+          style={{ background: '#ffffff', color: '#1e40af' }}
+        >
+          <Plus className="w-4 h-4" />
+          Add an EMI
+        </button>
+      </section>
+
+      {rows.length === 0 && (
+        <div className="bg-white border border-slate-200 rounded-3xl p-8 text-center">
+          <p className="text-sm font-semibold text-slate-900">No EMIs yet</p>
+          <p className="mt-1 text-xs text-slate-500">
+            Add a loan or a phone on EMI, and Paisa works out what is left and when the next one is due.
+          </p>
+        </div>
+      )}
+
+      {rows.map(({ emi, totals }) => {
+        const late = !totals.finished && totals.nextDate < today;
+        const facts = [
+          ['You took', formatINR(emi.loan)],
+          ['Pay back in all', formatINR(totals.total)],
+          ['Extra you pay', formatINR(Math.max(0, totals.extra))],
+          ['Left to pay', formatINR(totals.left)],
+          ['First EMI', formatDisplayDate(emi.firstDate)],
+          ['Last EMI', formatDisplayDate(totals.lastDate)],
+        ];
+        return (
+          <article key={emi.id} aria-label={emi.name} className="bg-white border border-slate-200 rounded-3xl p-4">
+            <div className="flex items-center gap-3">
+              <PersonAvatar name={emi.name} />
+              <div className="flex-1 min-w-0">
+                <h2 className="text-base font-semibold text-slate-900 truncate">{emi.name}</h2>
+                <p className={`text-xs font-medium ${late ? 'text-red-700' : 'text-slate-500'}`}>
+                  {totals.finished
+                    ? 'All paid'
+                    : `${late ? 'Late, was due' : 'Next EMI'} ${formatDisplayDate(totals.nextDate)}`}
+                </p>
+              </div>
+              <p className="text-right">
+                <span className="block font-display text-lg font-bold text-slate-900 tabular-nums">
+                  {formatINR(emi.amount)}
+                </span>
+                <span className="block text-xs text-slate-500">a month</span>
+              </p>
+            </div>
+
+            <div className="mt-4 h-2.5 bg-slate-100 rounded-full overflow-hidden">
+              <div
+                className="h-full rounded-full"
+                style={{ width: `${(emi.paid / emi.count) * 100}%`, background: '#1d4ed8' }}
+              />
+            </div>
+            <p className="mt-1.5 text-xs text-slate-600 tabular-nums">
+              {emi.paid} of {emi.count} paid · {emi.count - emi.paid} left
+            </p>
+
+            <dl className="mt-3 grid grid-cols-2 sm:grid-cols-3 gap-2">
+              {facts.map(([label, value]) => (
+                <div key={label} className="px-3 py-2 bg-slate-50 rounded-xl">
+                  <dt className="text-[11px] text-slate-600">{label}</dt>
+                  <dd className="text-sm font-semibold text-slate-900 tabular-nums">{value}</dd>
+                </div>
+              ))}
+            </dl>
+
+            <div className="mt-3 flex gap-2">
+              {!totals.finished && (
+                <button
+                  type="button"
+                  disabled={busyId === emi.id}
+                  onClick={() => run(emi, onMarkPaid)}
+                  className="flex-1 sm:flex-none sm:px-6 py-2 inline-flex items-center justify-center gap-1.5 text-xs font-semibold text-blue-700 bg-blue-50 rounded-xl disabled:opacity-60"
+                >
+                  <Check className="w-4 h-4" />
+                  Mark EMI {emi.paid + 1} paid
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setEditing(emi)}
+                aria-label={`Edit ${emi.name}`}
+                className="p-2 flex items-center justify-center text-slate-600 bg-slate-100 rounded-xl"
+              >
+                <Pencil className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                disabled={busyId === emi.id}
+                onClick={() => run(emi, onDelete)}
+                aria-label={`Delete ${emi.name}`}
+                className="p-2 flex items-center justify-center text-red-700 bg-red-50 rounded-xl disabled:opacity-60"
+              >
+                <Trash2 className="w-4 h-4" />
+              </button>
+            </div>
+          </article>
+        );
+      })}
+
+      {editing && (
+        <EmiForm
+          emi={editing === 'new' ? null : editing}
+          startAmount={startAmount}
+          onSave={(input) => onSave(editing === 'new' ? null : editing.id, input)}
+          onClose={() => setEditing(null)}
+        />
+      )}
+    </div>
+  );
+}

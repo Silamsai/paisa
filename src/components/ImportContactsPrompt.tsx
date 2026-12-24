@@ -4,21 +4,18 @@ import { canPickContacts, pickPhoneContacts, type ImportedPerson } from '../lib/
 
 interface ImportContactsPromptProps {
   onImport: (people: ImportedPerson[]) => Promise<void>;
-  onOpenPeople: () => void;
+  /** Opens People, where the steps for importing everyone are. */
+  onImportAll: () => void;
   onClose: () => void;
 }
 
 /** Offered once after each sign-in. The browser opens its contact list only after a tap. */
-export function ImportContactsPrompt({ onImport, onOpenPeople, onClose }: ImportContactsPromptProps) {
+export function ImportContactsPrompt({ onImport, onImportAll, onClose }: ImportContactsPromptProps) {
   const [importing, setImporting] = useState(false);
   const [error, setError] = useState('');
   const canPick = canPickContacts();
 
   const handleChoose = async () => {
-    if (!canPick) {
-      onOpenPeople();
-      return;
-    }
     setError('');
     setImporting(true);
     try {
@@ -42,7 +39,7 @@ export function ImportContactsPrompt({ onImport, onOpenPeople, onClose }: Import
       <div className="w-full sm:max-w-sm bg-white rounded-t-3xl sm:rounded-3xl p-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] text-center">
         <span
           className="mx-auto w-14 h-14 rounded-full flex items-center justify-center"
-          style={{ background: 'linear-gradient(135deg, #4f46e5, #7c3aed)', color: '#ffffff' }}
+          style={{ background: '#1d4ed8', color: '#ffffff' }}
         >
           <Users className="w-7 h-7" />
         </span>
@@ -50,9 +47,8 @@ export function ImportContactsPrompt({ onImport, onOpenPeople, onClose }: Import
           Import your contacts?
         </h2>
         <p className="mt-1.5 text-sm text-slate-600">
-          {canPick
-            ? 'Choose the people you pay or get money from. Their photos come too, if your phone has them.'
-            : "This browser can't open your contacts, but you can import them from a file."}
+          Bring in everyone at once from a contacts file{canPick ? ', or pick a few people from your phone' : ''}.
+          Photos come too, if your contacts have them.
         </p>
         {error && (
           <p className="mt-3 text-xs font-medium text-red-700" role="alert">
@@ -61,13 +57,23 @@ export function ImportContactsPrompt({ onImport, onOpenPeople, onClose }: Import
         )}
         <button
           type="button"
-          onClick={handleChoose}
+          onClick={onImportAll}
           disabled={importing}
           className="mt-5 w-full py-3 text-sm font-semibold rounded-2xl disabled:opacity-60"
-          style={{ background: '#4f46e5', color: '#ffffff' }}
+          style={{ background: '#1d4ed8', color: '#ffffff' }}
         >
-          {importing ? 'Importing...' : canPick ? 'Choose contacts' : 'See how'}
+          Import all contacts
         </button>
+        {canPick && (
+          <button
+            type="button"
+            onClick={handleChoose}
+            disabled={importing}
+            className="mt-2 w-full py-3 text-sm font-semibold text-slate-800 bg-slate-100 rounded-2xl disabled:opacity-60"
+          >
+            {importing ? 'Importing...' : 'Pick a few'}
+          </button>
+        )}
         <button
           type="button"
           onClick={onClose}

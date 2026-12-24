@@ -2,10 +2,14 @@ import { ArrowDownLeft, ArrowUpRight, Check, Pencil, Trash2 } from 'lucide-react
 import { CategoryIcon } from './CategoryIcon';
 import { PersonAvatar } from './PersonAvatar';
 import { formatDisplayDate, formatINR, todayIso } from '../lib/upi';
+import type { Emi } from '../lib/emi';
 import type { Transaction } from '../types/finance';
 
 interface RemindersViewProps {
   transactions: Transaction[];
+  /** EMIs due today or late. */
+  dueEmis: Emi[];
+  onOpenEmis: () => void;
   onOpenNew: (defaults?: Partial<Transaction>) => void;
   onEdit: (tx: Transaction) => void;
   onSettle: (tx: Transaction) => void;
@@ -13,7 +17,15 @@ interface RemindersViewProps {
 }
 
 /** Money expected in or to be sent later. Each reminder is an entry that is still pending. */
-export function RemindersView({ transactions, onOpenNew, onEdit, onSettle, onDelete }: RemindersViewProps) {
+export function RemindersView({
+  transactions,
+  dueEmis,
+  onOpenEmis,
+  onOpenNew,
+  onEdit,
+  onSettle,
+  onDelete,
+}: RemindersViewProps) {
   const today = todayIso();
   const reminders = transactions
     .filter((t) => t.status === 'pending')
@@ -35,7 +47,7 @@ export function RemindersView({ transactions, onOpenNew, onEdit, onSettle, onDel
           type="button"
           onClick={() => onOpenNew({ status: 'pending', direction: 'received' })}
           className="p-4 rounded-3xl text-left active:scale-[0.98] transition-transform"
-          style={{ background: 'linear-gradient(120deg, #0f766e, #15803d)', color: '#ffffff' }}
+          style={{ background: '#1d4ed8', color: '#ffffff' }}
         >
           <ArrowDownLeft className="w-6 h-6" />
           <span className="block mt-2 text-sm font-semibold">Remind me: money coming</span>
@@ -45,7 +57,7 @@ export function RemindersView({ transactions, onOpenNew, onEdit, onSettle, onDel
           type="button"
           onClick={() => onOpenNew({ status: 'pending', direction: 'sent' })}
           className="p-4 rounded-3xl text-left active:scale-[0.98] transition-transform"
-          style={{ background: 'linear-gradient(120deg, #dc2626, #db2777)', color: '#ffffff' }}
+          style={{ background: '#1d4ed8', color: '#ffffff' }}
         >
           <ArrowUpRight className="w-6 h-6" />
           <span className="block mt-2 text-sm font-semibold">Remind me: money to send</span>
@@ -53,7 +65,18 @@ export function RemindersView({ transactions, onOpenNew, onEdit, onSettle, onDel
         </button>
       </div>
 
-      {groups.length === 0 && (
+      {dueEmis.length > 0 && (
+        <button type="button" onClick={onOpenEmis} className="w-full p-4 text-left bg-red-50 rounded-3xl">
+          <span className="block text-sm font-semibold text-red-700">
+            {dueEmis.length} {dueEmis.length === 1 ? 'EMI' : 'EMIs'} to pay
+          </span>
+          <span className="block mt-0.5 text-xs text-slate-600">
+            {dueEmis.map((emi) => `${emi.name} ${formatINR(emi.amount)}`).join(', ')}
+          </span>
+        </button>
+      )}
+
+      {groups.length === 0 && dueEmis.length === 0 && (
         <div className="bg-white border border-slate-200 rounded-3xl p-8 text-center">
           <p className="text-sm font-semibold text-slate-900">No reminders</p>
           <p className="mt-1 text-xs text-slate-500">
@@ -104,7 +127,7 @@ export function RemindersView({ transactions, onOpenNew, onEdit, onSettle, onDel
                     <button
                       type="button"
                       onClick={() => onSettle(item)}
-                      className="flex-1 sm:flex-none sm:px-5 py-2 inline-flex items-center justify-center gap-1.5 text-xs font-semibold text-emerald-700 bg-emerald-50 rounded-xl"
+                      className="flex-1 sm:flex-none sm:px-5 py-2 inline-flex items-center justify-center gap-1.5 text-xs font-semibold text-blue-700 bg-blue-50 rounded-xl"
                     >
                       <Check className="w-4 h-4" />
                       {incoming ? 'I got it' : 'I sent it'}

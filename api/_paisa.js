@@ -1,28 +1,9 @@
-import { readFileSync } from 'node:fs';
 import nodemailer from 'nodemailer';
 import { logo } from './_emailLayout.js';
+import { firebase, postJson, request, signInWithKey } from './_firebase.js';
+import { addMonths } from './_format.js';
 
-const firebase = JSON.parse(
-  readFileSync(new URL('../firebase-applet-config.json', import.meta.url), 'utf8'),
-);
 const DATABASE = `https://firestore.googleapis.com/v1/projects/${firebase.projectId}/databases/${firebase.firestoreDatabaseId}/documents`;
-
-async function request(url, options) {
-  const response = await fetch(url, options);
-  const data = await response.json();
-  if (!response.ok) {
-    const { message, status } = (Array.isArray(data) ? data[0] : data)?.error ?? {};
-    throw new Error(`${new URL(url).hostname} said ${response.status} ${message ?? status ?? ''}`);
-  }
-  return data;
-}
-
-const postJson = (url, body, headers = {}) =>
-  request(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...headers },
-    body: JSON.stringify(body),
-  });
 
 const readNumber = (value) => Number(value?.doubleValue ?? value?.integerValue ?? 0);
 
@@ -34,41 +15,51 @@ function readAmount(value) {
 
 /** Signs in with the owner's key, so it reads only what the database rules let them see. */
 export async function openPaisa(refreshToken) {
-  const { user_id: uid, id_token: idToken } = await postJson(
-    `https://securetoken.googleapis.com/v1/token?key=${firebase.apiKey}`,
-    { grant_type: 'refresh_token', refresh_token: refreshToken },
-  );
+  const { uid, idToken } = await signInWithKey(refreshToken);
   const headers = { Authorization: `Bearer ${idToken}` };
 
+  const readAll = async (collectionId, where = {}) => {
+    const filters = Object.entries({ ownerId: uid, ...where }).map(([field, value]) => ({
+      fieldFilter: { field: { fieldPath: field }, op: 'EQUAL', value: { stringValue: value } },
+    }));
+    const rows = await postJson(
+      `${DATABASE}/users/${uid}:runQuery`,
+      { structuredQuery: { from: [{ collectionId }], where: { compositeFilter: { op: 'AND', filters } } } },
+      headers,
+    );
+    return rows.filter((row) => row.document).map((row) => row.document.fields);
+  };
+
   return {
-    /** Every entry, or only those with the given status. */
-    async readEntries(status) {
-      const equals = (field, value) => ({
-        fieldFilter: { field: { fieldPath: field }, op: 'EQUAL', value: { stringValue: value } },
-      });
-      const filters = [equals('ownerId', uid), ...(status ? [equals('status', status)] : [])];
-      const rows = await postJson(
-        `${DATABASE}/users/${uid}:runQuery`,
-        {
-          structuredQuery: {
-            from: [{ collectionId: 'transactions' }],
-            where: { compositeFilter: { op: 'AND', filters } },
-          },
-        },
-        headers,
-      );
-      return rows
-        .filter((row) => row.document)
-        .map(({ document: { fields } }) => ({
-          title: fields.title.stringValue,
-          payeeName: fields.payeeName.stringValue,
-          direction: fields.direction.stringValue,
-          status: fields.status.stringValue,
-          category: fields.category.stringValue,
-          date: fields.date.stringValue,
-          dueDate: fields.dueDate.stringValue,
-          notes: fields.notes.stringValue,
-          amount: readAmount(fields.amount),
+    async readEntries() {
+      const entries = await readAll('transactions');
+      return entries.map((fields) => ({
+        title: fields.title.stringValue,
+        payeeName: fields.payeeName.stringValue,
+        direction: fields.direction.stringValue,
+        status: fields.status.stringValue,
+        category: fields.category.stringValue,
+        date: fields.date.stringValue,
+        dueDate: fields.dueDate.stringValue,
+        notes: fields.notes.stringValue,
+        amount: readAmount(fields.amount),
+      }));
+    },
+
+    /** The next EMI of each unfinished loan, shaped like a reminder. Saved by src/lib/emi.ts. */
+    async readNextEmis() {
+      const contacts = await readAll('contacts', { category: 'EMI' });
+      return contacts
+        .filter((fields) => fields.notes.stringValue.startsWith('{'))
+        .map((fields) => ({ name: fields.name.stringValue, ...JSON.parse(fields.notes.stringValue) }))
+        .filter((emi) => emi.paid < emi.count)
+        .map((emi) => ({
+          title: `EMI ${emi.paid + 1} of ${emi.count}`,
+          payeeName: emi.name,
+          direction: 'sent',
+          amount: emi.amount,
+          dueDate: addMonths(emi.firstDate, emi.paid),
+          notes: '',
         }));
     },
 
@@ -99,7 +90,7 @@ export function emailJob(build) {
     }
 
     try {
-      const email = await build(await openPaisa(PAISA_KEY.trim()), new Date());
+      const email = await build(await openPaisa(PAISA_KEY), new Date());
       if (!email) return res.status(200).json({ sent: false, reason: 'Nothing to send today' });
 
       const address = GMAIL_USER.trim();

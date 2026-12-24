@@ -3,7 +3,42 @@ import react from '@vitejs/plugin-react';
 import fs from 'fs';
 import path from 'path';
 import { defineConfig } from 'vite';
-import { VitePWA } from 'vite-plugin-pwa';
+import { VitePWA, type ManifestOptions } from 'vite-plugin-pwa';
+
+const MANIFEST: Partial<ManifestOptions> = {
+  id: '/',
+  name: 'Paisa',
+  short_name: 'Paisa',
+  description: 'Track money sent, pending dues and saved contacts.',
+  theme_color: '#1d4ed8',
+  background_color: '#f4f6fa',
+  display: 'standalone',
+  start_url: '/',
+  scope: '/',
+  icons: [
+    {
+      src: '/pwa-192x192.png',
+      sizes: '192x192',
+      type: 'image/png',
+      purpose: 'any',
+    },
+    {
+      src: '/pwa-512x512.png',
+      sizes: '512x512',
+      type: 'image/png',
+      purpose: 'any',
+    },
+    {
+      src: '/pwa-maskable-512x512.png',
+      sizes: '512x512',
+      type: 'image/png',
+      purpose: 'maskable',
+    },
+  ],
+};
+
+// Same app, but the phone's opening screen is dark. index.html and settings.ts pick one.
+const DARK_MANIFEST = { ...MANIFEST, theme_color: '#131c2b', background_color: '#0b1220' };
 
 export default defineConfig(() => {
   return {
@@ -13,37 +48,7 @@ export default defineConfig(() => {
       VitePWA({
         registerType: 'autoUpdate',
         includeAssets: ['icon.svg', 'apple-touch-icon.png', 'pwa-192x192.png', 'pwa-512x512.png', 'pwa-maskable-512x512.png'],
-        manifest: {
-          id: '/',
-          name: 'Paisa',
-          short_name: 'Paisa',
-          description: 'Track money sent, pending dues and saved contacts.',
-          theme_color: '#1d4ed8',
-          background_color: '#f4f6fa',
-          display: 'standalone',
-          start_url: '/',
-          scope: '/',
-          icons: [
-            {
-              src: '/pwa-192x192.png',
-              sizes: '192x192',
-              type: 'image/png',
-              purpose: 'any',
-            },
-            {
-              src: '/pwa-512x512.png',
-              sizes: '512x512',
-              type: 'image/png',
-              purpose: 'any',
-            },
-            {
-              src: '/pwa-maskable-512x512.png',
-              sizes: '512x512',
-              type: 'image/png',
-              purpose: 'maskable',
-            },
-          ],
-        },
+        manifest: MANIFEST,
         workbox: {
           maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
           globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}'],
@@ -83,6 +88,17 @@ export default defineConfig(() => {
           type: 'module',
         },
       }),
+      {
+        name: 'dark-manifest',
+        apply: 'build',
+        generateBundle() {
+          this.emitFile({
+            type: 'asset',
+            fileName: 'manifest-dark.webmanifest',
+            source: JSON.stringify(DARK_MANIFEST),
+          });
+        },
+      },
       // Copies src/assets into dist/ so root-relative URLs like
       // "/src/assets/images/..." (e.g. generate_image output) still resolve
       // in production builds. Do not remove.

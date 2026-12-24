@@ -2,8 +2,10 @@ import {
   Banknote,
   Car,
   CircleEllipsis,
+  HandCoins,
   HeartPulse,
   House,
+  Landmark,
   Laptop,
   type LucideIcon,
   Repeat,
@@ -15,33 +17,48 @@ import {
   Zap,
 } from 'lucide-react';
 
-const STYLES: Record<string, { color: string; icon: LucideIcon }> = {
-  'Food & Dining': { color: '#ea580c', icon: Utensils },
-  Groceries: { color: '#15803d', icon: ShoppingBasket },
-  'Rent & Housing': { color: '#4f46e5', icon: House },
-  'Utilities & Bills': { color: '#b45309', icon: Zap },
-  'Travel & Fuel': { color: '#0369a1', icon: Car },
-  Shopping: { color: '#db2777', icon: ShoppingBag },
-  'Health & Medical': { color: '#dc2626', icon: HeartPulse },
-  'Family & Friends': { color: '#7c3aed', icon: Users },
-  'Salary & Income': { color: '#047857', icon: Banknote },
-  Freelance: { color: '#0f766e', icon: Laptop },
-  Repayment: { color: '#0e7490', icon: Undo2 },
-  Subscriptions: { color: '#a21caf', icon: Repeat },
+const ICONS: Record<string, LucideIcon> = {
+  'Food & Dining': Utensils,
+  Groceries: ShoppingBasket,
+  'Rent & Housing': House,
+  'Utilities & Bills': Zap,
+  'Travel & Fuel': Car,
+  Shopping: ShoppingBag,
+  'Health & Medical': HeartPulse,
+  'Family & Friends': Users,
+  'Salary & Income': Banknote,
+  Freelance: Laptop,
+  Repayment: Undo2,
+  EMI: Landmark,
+  Debt: HandCoins,
+  Subscriptions: Repeat,
 };
-const OTHER = { color: '#64748b', icon: CircleEllipsis };
 
-export function categoryColor(category: string): string {
-  return (STYLES[category] ?? OTHER).color;
-}
+const COLORS: Record<string, string> = {
+  'Food & Dining': '#ea580c',
+  Groceries: '#15803d',
+  'Rent & Housing': '#1d4ed8',
+  'Utilities & Bills': '#b45309',
+  'Travel & Fuel': '#0369a1',
+  Shopping: '#db2777',
+  'Health & Medical': '#dc2626',
+  'Family & Friends': '#be185d',
+  'Salary & Income': '#047857',
+  Freelance: '#0f766e',
+  Repayment: '#0e7490',
+  EMI: '#9a3412',
+  Debt: '#1d4ed8',
+  Subscriptions: '#a16207',
+};
 
-export function CategoryIcon({ category }: { category: string }) {
-  const { color, icon: Icon } = STYLES[category] ?? OTHER;
+/** Blue like the rest of the app, or in the category's own colour for lists of entries. */
+export function CategoryIcon({ category, colorful = false }: { category: string; colorful?: boolean }) {
+  const Icon = ICONS[category] ?? CircleEllipsis;
   return (
     <span
       aria-hidden="true"
       className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0"
-      style={{ background: color, color: '#ffffff' }}
+      style={{ background: colorful ? (COLORS[category] ?? '#64748b') : '#1d4ed8', color: '#ffffff' }}
     >
       <Icon className="w-5 h-5" />
     </span>

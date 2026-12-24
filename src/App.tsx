@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { Fragment, useCallback, useEffect, useState } from 'react';
 import { onAuthStateChanged, signInWithPopup, signOut, type User } from 'firebase/auth';
 import {
   collection,
@@ -10,22 +10,34 @@ import {
 import {
   ArrowLeftRight,
   Bell,
+  Calculator,
+  CalendarClock,
+  Gauge,
+  HandCoins,
   Home,
   LogOut,
   Plus,
+  Search,
   Settings,
   UserCircle,
   Users,
 } from 'lucide-react';
+import { AiChat } from './components/AiChat';
+import { CalculatorView, type MoneyTarget } from './components/CalculatorView';
+import { DebtsView } from './components/DebtsView';
 import { AccountView } from './components/AccountView';
 import { ImportContactsPrompt } from './components/ImportContactsPrompt';
 import { ContactsView } from './components/ContactsView';
+import { EmiView } from './components/EmiView';
+import { LimitView } from './components/LimitView';
+import { LimitWarning } from './components/LimitWarning';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { OverviewView } from './components/OverviewView';
 import { PaisaLogo } from './components/PaisaLogo';
 import { PWAInstallButton } from './components/PWAInstallButton';
 import { RemindersView } from './components/RemindersView';
+import { SearchView } from './components/SearchView';
 import { SettingsView } from './components/SettingsView';
 import { SideMenu } from './components/SideMenu';
 import { SignInView } from './components/SignInView';
@@ -47,6 +59,8 @@ import {
   deleteTransaction,
   ensureUserProfile,
   importContactsBatch,
+  payEmi,
+  payPartOfDebt,
   seedSampleDataForUser,
   settlePendingTransaction,
   updateContact,
@@ -61,8 +75,13 @@ import { useKeyboardSpace } from './lib/keyboard';
 import { fromStoredAmount } from './lib/validation';
 import { ContactPhotosContext, personKey, useContactPhotos } from './lib/contactPhotos';
 import { rememberPayment, takeStartedPayment, type PayApp, type StartedPayment } from './lib/payApps';
+import { buildAiData } from './lib/aiData';
+import { DEBT_CATEGORY, type DebtInput } from './lib/debts';
+import { contactToEmi, emisDue, emiToContact, type Emi, type EmiInput } from './lib/emi';
+import { shouldWarnOnce, spentInMonth } from './lib/monthlyLimit';
 import { useSettings } from './lib/settings';
-import { todayIso } from './lib/upi';
+import { hideSplash } from './lib/splash';
+import { currentMonthKey, formatINR, todayIso } from './lib/upi';
 import type {
   Contact,
   NavTab,
@@ -74,20 +93,30 @@ import type {
 
 const NAV_ITEMS: Array<{ id: NavTab; label: string; icon: typeof Home }> = [
   { id: 'overview', label: 'Home', icon: Home },
+  { id: 'search', label: 'Search', icon: Search },
   { id: 'transactions', label: 'History', icon: ArrowLeftRight },
   { id: 'pending', label: 'Reminders', icon: Bell },
   { id: 'contacts', label: 'People', icon: Users },
   { id: 'account', label: 'Account', icon: UserCircle },
   { id: 'settings', label: 'Settings', icon: Settings },
+  { id: 'limit', label: 'Monthly limit', icon: Gauge },
+  { id: 'emi', label: 'EMI', icon: CalendarClock },
+  { id: 'debts', label: 'Debts', icon: HandCoins },
+  { id: 'calculator', label: 'Calculator', icon: Calculator },
 ];
 
 const TAB_TITLES: Record<NavTab, string> = {
   overview: 'Home',
+  search: 'Search',
   transactions: 'History',
   pending: 'Reminders',
   contacts: 'People',
   account: 'Account & Reports',
   settings: 'Settings',
+  limit: 'Monthly limit',
+  emi: 'EMI',
+  debts: 'Debts',
+  calculator: 'Calculator',
 };
 
 // Set once the import question is answered, and cleared on sign-out so it is asked again
@@ -107,6 +136,40 @@ function wantsContactsPrompt(): boolean {
 const MAX_TRANSACTIONS = 5000;
 const MAX_CONTACTS = 2000;
 
+function NavButton({
+  tab,
+  label,
+  icon: Icon,
+  activeTab,
+  onOpen,
+}: {
+  tab: NavTab;
+  label: string;
+  icon: typeof Home;
+  activeTab: NavTab;
+  onOpen: (tab: NavTab) => void;
+}) {
+  const active = activeTab === tab;
+  return (
+    <button
+      type="button"
+      onClick={() => onOpen(tab)}
+      aria-current={active ? 'page' : undefined}
+      className={`min-h-[44px] flex flex-col items-center justify-center gap-1 ${
+        active ? 'text-slate-900' : 'text-slate-500'
+      }`}
+    >
+      <span
+        className="px-3.5 py-1 rounded-full transition-colors"
+        style={active ? { background: '#1d4ed8', color: '#ffffff' } : undefined}
+      >
+        <Icon className="w-5 h-5" />
+      </span>
+      <span className="text-[10px] font-medium leading-none">{label}</span>
+    </button>
+  );
+}
+
 function PaisaApp() {
   const [authReady, setAuthReady] = useState(false);
   const [user, setUser] = useState<User | null>(null);
@@ -115,6 +178,10 @@ function PaisaApp() {
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [contacts, setContacts] = useState<Contact[]>([]);
+  const [emis, setEmis] = useState<Emi[]>([]);
+  const [limitWarning, setLimitWarning] = useState(false);
+  // Amount brought from the calculator into the EMI or debt form
+  const [startAmount, setStartAmount] = useState(0);
   const [dataLoading, setDataLoading] = useState(true);
   const [askForContacts, setAskForContacts] = useState(false);
   useKeyboardSpace();
@@ -162,6 +229,10 @@ function PaisaApp() {
 
   // Coming back from a UPI app opens the form to save what was paid
   useEffect(() => {
+    if (authReady) hideSplash();
+  }, [authReady]);
+
+  useEffect(() => {
     if (!authReady || !user) return;
     const onReturn = () => {
       if (document.visibilityState !== 'visible') return;
@@ -189,6 +260,8 @@ function PaisaApp() {
         setProfile(null);
         setTransactions([]);
         setContacts([]);
+        setEmis([]);
+        setLimitWarning(false);
         setDataLoading(false);
       }
     });
@@ -247,7 +320,9 @@ function PaisaApp() {
           id: d.id,
           ...(d.data() as Omit<Contact, 'id'>),
         }));
-        setContacts(items);
+        const savedEmis = items.map(contactToEmi);
+        setEmis(savedEmis.filter((emi) => emi !== null));
+        setContacts(items.filter((_, index) => !savedEmis[index]));
         // Waits for the saved contacts, so importing can tell who is new
         if (wantsContactsPrompt()) setAskForContacts(true);
       },
@@ -262,6 +337,16 @@ function PaisaApp() {
       unsubContacts();
     };
   }, [authReady, uid, user]);
+
+  const monthlyLimit = profile?.monthlyBudget || 0;
+  const spentThisMonth = spentInMonth(transactions, currentMonthKey());
+
+  // Covers every way money goes out: new entries, reminders marked done and EMIs
+  useEffect(() => {
+    if (monthlyLimit > 0 && spentThisMonth > monthlyLimit && shouldWarnOnce(currentMonthKey(), monthlyLimit)) {
+      setLimitWarning(true);
+    }
+  }, [monthlyLimit, spentThisMonth]);
 
   const handleSignIn = async () => {
     setAuthError(null);
@@ -283,7 +368,9 @@ function PaisaApp() {
   };
 
   const handleNavigate = (tab: NavTab) => {
+    setStartAmount(0);
     setActiveTab(tab);
+    window.scrollTo(0, 0);
   };
 
   const handleOpenPayApp = (app: PayApp) => {
@@ -372,17 +459,92 @@ function PaisaApp() {
     }
   };
 
+  const handleSaveEmi = async (id: string | null, input: EmiInput) => {
+    if (!uid) return;
+    if (id) await updateContact(uid, id, emiToContact(input));
+    else await createContact(uid, emiToContact(input));
+    showToast('EMI saved.');
+  };
+
+  const handlePayEmi = async (emi: Emi) => {
+    if (!uid) return;
+    const question = `Mark EMI ${emi.paid + 1} of ${emi.count} to ${emi.name} as paid? ${formatINR(emi.amount)} is added to Money out.`;
+    if (!window.confirm(question)) return;
+    await payEmi(uid, emi, todayIso());
+    showToast('EMI marked as paid.');
+  };
+
+  const handleDeleteEmi = async (emi: Emi) => {
+    if (!uid) return;
+    if (!window.confirm(`Delete the EMI for ${emi.name}? Payments already in History stay.`)) return;
+    await deleteContact(uid, emi.id);
+    showToast('EMI deleted.');
+  };
+
+  const handleCalculatorAdd = (target: MoneyTarget, amount: number) => {
+    if (target === 'emi' || target === 'debts') {
+      handleNavigate(target);
+      setStartAmount(amount);
+    } else {
+      setModalState({ open: true, mode: 'create', initial: { direction: target, amount } });
+    }
+  };
+
+  const handleAddDebt = async ({ direction, name, amount, dueDate, note, movedNow }: DebtInput) => {
+    if (!uid) return;
+    const entry = {
+      title: name,
+      payeeName: name,
+      payeeUpiId: '',
+      contactId: '',
+      amount,
+      category: DEBT_CATEGORY,
+      paymentMethod: 'upi' as const,
+      upiRef: '',
+      date: todayIso(),
+      notes: note,
+    };
+    await createTransaction(uid, { ...entry, direction, status: 'pending', dueDate });
+    if (movedNow) {
+      await createTransaction(uid, {
+        ...entry,
+        direction: direction === 'sent' ? 'received' : 'sent',
+        status: 'completed',
+        dueDate: '',
+      });
+    }
+    showToast('Debt saved.');
+  };
+
+  const handlePayDebt = async (debt: Transaction, amount: number) => {
+    if (!uid) return;
+    if (amount < debt.amount) await payPartOfDebt(uid, debt, amount);
+    else {
+      await settlePendingTransaction(uid, debt.id, {
+        addedAmount: debt.amount === 0 ? amount : 0,
+        notes: debt.notes,
+      });
+    }
+    showToast('Payment saved.');
+  };
+
+  const handleSaveLimit = async (limit: number) => {
+    if (!uid || !profile) throw new Error('The profile has not loaded yet');
+    await updateUserBudget(uid, profile.displayName, limit, profile.defaultUpiId, profile.occupation);
+    setProfile({ ...profile, monthlyBudget: limit });
+    showToast(limit > 0 ? 'Limit saved.' : 'Limit turned off.');
+  };
+
   const handleSaveProfile = async (details: {
     displayName: string;
     occupation: string;
-    monthlyBudget: number;
     defaultUpiId: string;
   }) => {
     if (!uid || !user) return;
     await updateUserBudget(
       uid,
       details.displayName,
-      details.monthlyBudget,
+      monthlyLimit,
       details.defaultUpiId,
       details.occupation,
     );
@@ -392,6 +554,7 @@ function PaisaApp() {
         : {
             ownerId: uid,
             email: user.email || '',
+            monthlyBudget: 0,
             ...details,
           },
     );
@@ -415,23 +578,18 @@ function PaisaApp() {
     );
   };
 
-  if (!authReady) {
-    return (
-      <div className="min-h-screen bg-[#f4f6fa] flex flex-col items-center justify-center gap-3">
-        <PaisaLogo size="lg" />
-        <p className="text-xs text-slate-500">Loading your ledger...</p>
-      </div>
-    );
-  }
+  // The opening logo in index.html covers the screen until then
+  if (!authReady) return null;
 
   if (!user) {
     return <SignInView onSignIn={handleSignIn} error={authError} />;
   }
 
   const today = todayIso();
-  const dueCount = transactions.filter(
-    (t) => t.status === 'pending' && t.dueDate && t.dueDate <= today,
-  ).length;
+  const dueEmis = emisDue(emis, today);
+  const dueCount =
+    transactions.filter((t) => t.status === 'pending' && t.dueDate && t.dueDate <= today).length +
+    dueEmis.length;
 
   return (
     <ContactPhotosContext.Provider value={photos}>
@@ -447,8 +605,11 @@ function PaisaApp() {
             const Icon = item.icon;
             const active = activeTab === item.id;
             return (
+              <Fragment key={item.id}>
+              {item.id === 'limit' && (
+                <p className="px-3 pt-4 pb-1 text-xs font-medium text-slate-500">More</p>
+              )}
               <button
-                key={item.id}
                 type="button"
                 onClick={() => handleNavigate(item.id)}
                 className={`w-full flex items-center justify-between gap-3 px-3 py-2.5 text-sm font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 ${
@@ -462,11 +623,12 @@ function PaisaApp() {
                   {item.label}
                 </span>
                 {item.id === 'pending' && dueCount > 0 && (
-                  <span className="font-mono text-xs text-amber-700 tabular-nums">
+                  <span className="font-mono text-xs text-blue-700 tabular-nums">
                     {dueCount}
                   </span>
                 )}
               </button>
+              </Fragment>
             );
           })}
         </nav>
@@ -566,7 +728,9 @@ function PaisaApp() {
               payingWith={payingWith}
               onOpenPayApp={handleOpenPayApp}
               onEnterDetails={() => openPaidForm(takeStartedPayment())}
-              monthlyBudget={profile?.monthlyBudget || 0}
+              monthlyLimit={monthlyLimit}
+              spentThisMonth={spentThisMonth}
+              emis={emis}
               hiddenBoxes={settings.hiddenBoxes}
               onToggleBox={(box) =>
                 updateSettings({
@@ -587,9 +751,19 @@ function PaisaApp() {
           {activeTab === 'transactions' && (
             <TransactionsView
               transactions={transactions}
-              onOpenNew={(defaults) =>
-                setModalState({ open: true, mode: 'create', initial: defaults })
-              }
+              onEdit={(tx) => setModalState({ open: true, mode: 'edit', initial: tx })}
+              onSettle={(tx) => setModalState({ open: true, mode: 'settle', initial: tx })}
+              onDelete={handleDeleteTransaction}
+            />
+          )}
+
+          {activeTab === 'search' && (
+            <SearchView
+              transactions={transactions}
+              contacts={contacts}
+              emis={emis}
+              pages={NAV_ITEMS.filter((item) => item.id !== 'search')}
+              onNavigate={handleNavigate}
               onEdit={(tx) => setModalState({ open: true, mode: 'edit', initial: tx })}
               onSettle={(tx) => setModalState({ open: true, mode: 'settle', initial: tx })}
               onDelete={handleDeleteTransaction}
@@ -599,6 +773,8 @@ function PaisaApp() {
           {activeTab === 'pending' && (
             <RemindersView
               transactions={transactions}
+              dueEmis={dueEmis}
+              onOpenEmis={() => handleNavigate('emi')}
               onOpenNew={(defaults) =>
                 setModalState({ open: true, mode: 'create', initial: defaults })
               }
@@ -647,6 +823,34 @@ function PaisaApp() {
             </>
           )}
 
+          {activeTab === 'limit' && (
+            <LimitView limit={monthlyLimit} spent={spentThisMonth} onSave={handleSaveLimit} />
+          )}
+
+          {activeTab === 'emi' && (
+            <EmiView
+              emis={emis}
+              startAmount={startAmount}
+              onSave={handleSaveEmi}
+              onMarkPaid={handlePayEmi}
+              onDelete={handleDeleteEmi}
+            />
+          )}
+
+          {activeTab === 'debts' && (
+            <DebtsView
+              transactions={transactions}
+              contacts={contacts}
+              startAmount={startAmount}
+              onAdd={handleAddDebt}
+              onPay={handlePayDebt}
+              onEdit={(tx) => setModalState({ open: true, mode: 'edit', initial: tx })}
+              onDelete={handleDeleteTransaction}
+            />
+          )}
+
+          {activeTab === 'calculator' && <CalculatorView onAdd={handleCalculatorAdd} />}
+
           {activeTab === 'settings' && (
             <SettingsView
               settings={settings}
@@ -685,20 +889,37 @@ function PaisaApp() {
         onConfirmSettle={handleConfirmSettle}
       />
 
-      {askForContacts && !modalState.open && (
+      {limitWarning && !modalState.open && (
+        <LimitWarning
+          limit={monthlyLimit}
+          spent={spentThisMonth}
+          onOpenLimit={() => {
+            setLimitWarning(false);
+            handleNavigate('limit');
+          }}
+          onClose={() => setLimitWarning(false)}
+        />
+      )}
+
+      {askForContacts && !limitWarning && !modalState.open && (
         <ImportContactsPrompt
           onImport={async (people) => {
             const message = await handleImportPeople(people);
             closeContactsPrompt();
             showToast(message);
           }}
-          onOpenPeople={() => {
+          onImportAll={() => {
             closeContactsPrompt();
             handleNavigate('contacts');
           }}
           onClose={closeContactsPrompt}
         />
       )}
+
+      <AiChat
+        getData={() => buildAiData(transactions, emis, monthlyLimit)}
+        getIdToken={() => user.getIdToken()}
+      />
 
       {/* Offline indicator */}
       <OfflineIndicator />
@@ -709,27 +930,8 @@ function PaisaApp() {
         className="lg:hidden fixed bottom-0 left-0 right-0 z-30 bg-white/95 backdrop-blur-md border-t border-slate-200 px-2 pb-[env(safe-area-inset-bottom)] print:hidden"
       >
         <div className="grid grid-cols-5 items-center h-16">
-          <button
-            type="button"
-            onClick={() => handleNavigate('overview')}
-            className={`min-h-[44px] flex flex-col items-center justify-center gap-1 transition-colors ${
-              activeTab === 'overview' ? 'text-blue-700' : 'text-slate-500'
-            }`}
-          >
-            <Home className="w-5 h-5" />
-            <span className="text-[10px] font-medium leading-none">Home</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => handleNavigate('transactions')}
-            className={`min-h-[44px] flex flex-col items-center justify-center gap-1 transition-colors ${
-              activeTab === 'transactions' ? 'text-blue-700' : 'text-slate-500'
-            }`}
-          >
-            <ArrowLeftRight className="w-5 h-5" />
-            <span className="text-[10px] font-medium leading-none">History</span>
-          </button>
+          <NavButton tab="overview" label="Home" icon={Home} activeTab={activeTab} onOpen={handleNavigate} />
+          <NavButton tab="search" label="Search" icon={Search} activeTab={activeTab} onOpen={handleNavigate} />
 
           <button
             type="button"
@@ -739,7 +941,7 @@ function PaisaApp() {
           >
             <span
               className="w-14 h-14 rounded-full border-4 border-[#f4f6fa] flex items-center justify-center shadow-sm active:scale-95 transition-transform"
-              style={{ background: 'linear-gradient(135deg, #4f46e5, #7c3aed)', color: '#ffffff' }}
+              style={{ background: '#1d4ed8', color: '#ffffff' }}
             >
               <Plus className="w-6 h-6" />
             </span>
@@ -748,27 +950,8 @@ function PaisaApp() {
             </span>
           </button>
 
-          <button
-            type="button"
-            onClick={() => handleNavigate('contacts')}
-            className={`min-h-[44px] flex flex-col items-center justify-center gap-1 transition-colors ${
-              activeTab === 'contacts' ? 'text-blue-700' : 'text-slate-500'
-            }`}
-          >
-            <Users className="w-5 h-5" />
-            <span className="text-[10px] font-medium leading-none">People</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => handleNavigate('account')}
-            className={`min-h-[44px] flex flex-col items-center justify-center gap-1 transition-colors ${
-              activeTab === 'account' ? 'text-blue-700' : 'text-slate-500'
-            }`}
-          >
-            <UserCircle className="w-5 h-5" />
-            <span className="text-[10px] font-medium leading-none">Account</span>
-          </button>
+          <NavButton tab="transactions" label="History" icon={ArrowLeftRight} activeTab={activeTab} onOpen={handleNavigate} />
+          <NavButton tab="account" label="Account" icon={UserCircle} activeTab={activeTab} onOpen={handleNavigate} />
         </div>
       </nav>
 

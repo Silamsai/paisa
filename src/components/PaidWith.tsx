@@ -1,0 +1,61 @@
+import { Banknote, CreditCard, Landmark, Smartphone, type LucideIcon } from 'lucide-react';
+import { PAID_WITH } from '../lib/paidWith';
+import { PayAppMark } from './PayAppMark';
+
+const ICONS: Record<string, LucideIcon> = {
+  Cash: Banknote,
+  Card: CreditCard,
+  Bank: Landmark,
+  'Other UPI': Smartphone,
+};
+
+/** Small logo and name, such as PhonePe or Cash. */
+export function PaidWithLabel({ paidWith }: { paidWith: string }) {
+  const Icon = ICONS[paidWith];
+  return (
+    <span className="inline-flex items-center gap-1 whitespace-nowrap">
+      {Icon ? (
+        <span
+          aria-hidden="true"
+          className="w-4 h-4 rounded flex items-center justify-center"
+          style={{ background: '#1d4ed8', color: '#ffffff' }}
+        >
+          <Icon className="w-3 h-3" />
+        </span>
+      ) : (
+        <PayAppMark name={paidWith} small />
+      )}
+      {paidWith === 'Other UPI' ? 'UPI' : paidWith}
+    </span>
+  );
+}
+
+export function PaidWithPicker({
+  label,
+  value,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  onChange: (paidWith: string) => void;
+}) {
+  return (
+    <div role="group" aria-label={label}>
+      <p className="mb-1 text-xs font-medium text-slate-700">{label}</p>
+      <div className="grid grid-cols-4 gap-1.5">
+        {PAID_WITH.map((name) => (
+          <button
+            key={name}
+            type="button"
+            aria-pressed={value === name}
+            onClick={() => onChange(name)}
+            className="min-w-0 px-1 py-2 text-[11px] font-semibold rounded-xl bg-slate-100 text-slate-700 whitespace-nowrap"
+            style={value === name ? { background: '#1d4ed8', color: '#ffffff' } : undefined}
+          >
+            {name}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}

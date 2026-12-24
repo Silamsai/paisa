@@ -2,9 +2,14 @@ import { useEffect, useRef } from 'react';
 import {
   ArrowLeftRight,
   Bell,
+  CalendarClock,
+  Calculator,
+  Gauge,
+  HandCoins,
   Home,
   LogOut,
   Plus,
+  Search,
   Settings,
   UserCircle,
   Users,
@@ -57,9 +62,19 @@ export function SideMenu({
       items: [
         { label: 'Add Entry', icon: Plus, run: onAdd },
         { label: 'Home', icon: Home, tab: 'overview' as NavTab },
+        { label: 'Search', icon: Search, tab: 'search' as NavTab },
         { label: 'History', icon: ArrowLeftRight, tab: 'transactions' as NavTab },
         { label: 'Reminders', icon: Bell, tab: 'pending' as NavTab },
         { label: 'People', icon: Users, tab: 'contacts' as NavTab },
+      ],
+    },
+    {
+      title: 'More',
+      items: [
+        { label: 'Monthly limit', icon: Gauge, tab: 'limit' as NavTab },
+        { label: 'EMI', icon: CalendarClock, tab: 'emi' as NavTab },
+        { label: 'Debts', icon: HandCoins, tab: 'debts' as NavTab },
+        { label: 'Calculator', icon: Calculator, tab: 'calculator' as NavTab },
       ],
     },
     {
@@ -123,7 +138,7 @@ export function SideMenu({
                     <Icon className="w-5 h-5 shrink-0" />
                     <span className="flex-1">{item.label}</span>
                     {tab === 'pending' && dueCount > 0 && (
-                      <span className="font-mono text-xs text-amber-700 tabular-nums">{dueCount}</span>
+                      <span className="font-mono text-xs text-blue-700 tabular-nums">{dueCount}</span>
                     )}
                   </button>
                 );

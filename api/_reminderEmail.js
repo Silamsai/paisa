@@ -29,13 +29,33 @@ function htmlRow(item) {
 </tr></table>`;
 }
 
-/** Returns null when nothing is due today or tomorrow, so no email is sent that day. */
-export function buildReminderEmail(items, now) {
+/** Says so on the morning after spending went over the monthly limit, otherwise returns ''. */
+export function limitNotice(entries, limit, now) {
+  if (!limit) return '';
+  const yesterday = indiaDate(now, -1);
+  const spentUntil = (lastDay) =>
+    entries
+      .filter(
+        (e) =>
+          e.status === 'completed' &&
+          e.direction === 'sent' &&
+          e.date.startsWith(yesterday.slice(0, 7)) &&
+          e.date <= lastDay,
+      )
+      .reduce((sum, e) => sum + e.amount, 0);
+  const spent = spentUntil(yesterday);
+  if (spent <= limit || spentUntil(indiaDate(now, -2)) > limit) return '';
+  return `You spent ${money(spent)} this month, which is over your ${money(limit)} limit.`;
+}
+
+/** Returns null when there is no notice and nothing is due today or tomorrow. */
+export function buildReminderEmail(items, now, notice = '') {
   const today = indiaDate(now);
   const tomorrow = indiaDate(now, 1);
   const dueToday = items.filter((i) => i.dueDate === today);
   const dueTomorrow = items.filter((i) => i.dueDate === tomorrow);
-  if (dueToday.length + dueTomorrow.length === 0) return null;
+  const dueCount = dueToday.length + dueTomorrow.length;
+  if (dueCount === 0 && !notice) return null;
 
   const late = items.filter((i) => i.dueDate && i.dueDate < today);
   const sections = [
@@ -44,23 +64,31 @@ export function buildReminderEmail(items, now) {
     ['Late', late],
   ].filter(([, list]) => list.length > 0);
 
-  const heading =
-    dueToday.length > 0 ? `${dueToday.length} due today` : `${dueTomorrow.length} due tomorrow`;
+  let heading = 'You crossed your monthly limit';
+  if (dueToday.length > 0) heading = `${dueToday.length} due today`;
+  else if (dueTomorrow.length > 0) heading = `${dueTomorrow.length} due tomorrow`;
+  const intro = [notice, dueCount > 0 && 'Here is the money you asked to be reminded about.']
+    .filter(Boolean)
+    .join(' ');
   return {
     subject: `Paisa: ${heading}`,
-    text: `${sections
-      .map(([title, list]) => `${title}\n${list.map(textLine).join('\n')}`)
-      .join('\n\n')}\n\nOpen Paisa to mark these as done.`,
+    text: [
+      intro,
+      ...sections.map(([title, list]) => `${title}\n${list.map(textLine).join('\n')}`),
+      sections.length > 0 && 'Open Paisa to mark these as done.',
+    ]
+      .filter(Boolean)
+      .join('\n\n'),
     html: emailLayout({
       heading,
-      intro: 'Here is the money you asked to be reminded about.',
+      intro,
       body: sections
         .map(
           ([title, list]) =>
             `<h2 style="margin:16px 0 8px;font-size:14px;color:${title === 'Late' ? '#b91c1c' : '#334155'}">${title}</h2>${list.map(htmlRow).join('')}`,
         )
         .join(''),
-      button: 'Mark as done in Paisa',
+      button: sections.length > 0 ? 'Mark as done in Paisa' : 'Open Paisa',
     }),
   };
 }

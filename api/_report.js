@@ -36,8 +36,8 @@ export function buildReport(allEntries, month, monthlyBudget) {
     const left = monthlyBudget - moneyOut;
     facts.push(
       left >= 0
-        ? `You stayed within your ${money(monthlyBudget)} budget, with ${money(left)} left.`
-        : `You went ${money(-left)} over your ${money(monthlyBudget)} budget.`,
+        ? `You stayed within your ${money(monthlyBudget)} limit, with ${money(left)} left.`
+        : `You went ${money(-left)} over your ${money(monthlyBudget)} limit.`,
     );
   }
 

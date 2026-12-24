@@ -7,10 +7,11 @@ import {
   type LucideIcon,
   Wallet,
 } from 'lucide-react';
-import { CategoryIcon, categoryColor } from './CategoryIcon';
+import { CategoryIcon } from './CategoryIcon';
 import { PayAppsCard } from './PayAppsCard';
 import type { PayApp } from '../lib/payApps';
-import { currentMonthKey, formatINR, todayIso } from '../lib/upi';
+import { emiTotals, type Emi } from '../lib/emi';
+import { currentMonthKey, formatDisplayDate, formatINR, todayIso } from '../lib/upi';
 import { HOME_BOXES, type HomeBox } from '../lib/settings';
 import type { NavTab, Transaction } from '../types/finance';
 
@@ -19,9 +20,11 @@ interface OverviewViewProps {
   payingWith: string | null;
   onOpenPayApp: (app: PayApp) => void;
   onEnterDetails: () => void;
-  monthlyBudget: number;
+  monthlyLimit: number;
+  emis: Emi[];
   hiddenBoxes: HomeBox[];
   onToggleBox: (box: HomeBox) => void;
+  spentThisMonth: number;
   loading: boolean;
   onNavigate: (tab: NavTab) => void;
   onOpenNewTransaction: (defaults?: Partial<Transaction>) => void;
@@ -40,7 +43,7 @@ const PERIODS: Array<{ id: Period; label: string }> = [
 const GRADIENTS = {
   in: 'linear-gradient(120deg, #0f766e, #15803d)',
   out: 'linear-gradient(120deg, #dc2626, #db2777)',
-  balance: 'linear-gradient(120deg, #4f46e5, #7c3aed)',
+  balance: 'linear-gradient(120deg, #1d4ed8, #0e7490)',
 };
 
 const STARS = '₹ *****';
@@ -100,9 +103,11 @@ export function OverviewView({
   payingWith,
   onOpenPayApp,
   onEnterDetails,
-  monthlyBudget,
+  monthlyLimit,
+  emis,
   hiddenBoxes,
   onToggleBox,
+  spentThisMonth,
   loading,
   onNavigate,
   onOpenNewTransaction,
@@ -180,10 +185,16 @@ export function OverviewView({
   const entries = (count: number) => `${count} ${count === 1 ? 'entry' : 'entries'}`;
 
   let outNote = entries(report.outCount);
-  if (period === 'month' && monthlyBudget > 0 && !hiddenBoxes.includes('out')) {
-    const left = monthlyBudget - report.moneyOut;
-    outNote = left >= 0 ? `${formatINR(left)} left in your budget` : `${formatINR(-left)} over your budget`;
+  if (period === 'month' && monthlyLimit > 0 && !hiddenBoxes.includes('out')) {
+    const left = monthlyLimit - report.moneyOut;
+    outNote = left >= 0 ? `${formatINR(left)} left of your limit` : `${formatINR(-left)} over your limit`;
   }
+
+  const runningEmis = emis
+    .map((emi) => ({ ...emi, ...emiTotals(emi) }))
+    .filter((emi) => !emi.finished)
+    .sort((a, b) => a.nextDate.localeCompare(b.nextDate));
+  const limitUsed = monthlyLimit > 0 ? spentThisMonth / monthlyLimit : 0;
 
   const box = (id: HomeBox) => ({ hidden: hiddenBoxes.includes(id), onToggle: () => onToggleBox(id) });
   const allHidden = hiddenBoxes.length === HOME_BOXES.length;
@@ -203,7 +214,7 @@ export function OverviewView({
             aria-pressed={period === p.id}
             onClick={() => setPeriod(p.id)}
             className="py-2 text-xs font-semibold rounded-xl transition-colors whitespace-nowrap text-slate-600"
-            style={period === p.id ? { background: '#5b43e6', color: '#ffffff' } : undefined}
+            style={period === p.id ? { background: '#1d4ed8', color: '#ffffff' } : undefined}
           >
             {p.label}
           </button>
@@ -237,11 +248,25 @@ export function OverviewView({
         />
       </section>
 
+      {limitUsed >= 0.8 && (
+        <button
+          type="button"
+          onClick={() => onNavigate('limit')}
+          className={`p-4 rounded-2xl text-left text-sm font-semibold ${
+            limitUsed > 1 ? 'bg-red-50 text-red-700' : 'bg-amber-50 text-amber-700'
+          }`}
+        >
+          {limitUsed > 1
+            ? "You crossed this month's spending limit."
+            : `You used ${Math.floor(limitUsed * 100)}% of this month's limit.`}
+        </button>
+      )}
+
       <div className="grid grid-cols-2 gap-3">
         <button
           type="button"
           onClick={() => onOpenNewTransaction({ direction: 'received' })}
-          className="py-3.5 inline-flex items-center justify-center gap-2 text-sm font-semibold rounded-2xl bg-emerald-50 text-emerald-700 active:scale-[0.98] transition-transform"
+          className="py-3.5 inline-flex items-center justify-center gap-2 text-sm font-semibold rounded-2xl bg-blue-50 text-blue-700 active:scale-[0.98] transition-transform"
         >
           <ArrowDownLeft className="w-5 h-5" />
           Add money in
@@ -249,7 +274,7 @@ export function OverviewView({
         <button
           type="button"
           onClick={() => onOpenNewTransaction({ direction: 'sent' })}
-          className="py-3.5 inline-flex items-center justify-center gap-2 text-sm font-semibold rounded-2xl bg-red-50 text-red-700 active:scale-[0.98] transition-transform"
+          className="py-3.5 inline-flex items-center justify-center gap-2 text-sm font-semibold rounded-2xl bg-blue-50 text-blue-700 active:scale-[0.98] transition-transform"
         >
           <ArrowUpRight className="w-5 h-5" />
           Add money out
@@ -280,10 +305,10 @@ export function OverviewView({
           <button
             type="button"
             onClick={() => onNavigate('pending')}
-            className="p-4 rounded-2xl bg-amber-50 text-left"
+            className="p-4 rounded-2xl bg-blue-50 text-left"
           >
             <span className="block text-xs font-medium text-slate-600">You owe</span>
-            <span className="block mt-0.5 font-display text-lg font-bold text-amber-700 tabular-nums">
+            <span className="block mt-0.5 font-display text-lg font-bold text-blue-700 tabular-nums">
               {dueText(dues.owe, dues.oweCount)}
             </span>
             {dues.late > 0 && (
@@ -301,6 +326,36 @@ export function OverviewView({
             </span>
           </button>
         </section>
+      )}
+
+      {runningEmis.length > 0 && (
+        <button
+          type="button"
+          onClick={() => onNavigate('emi')}
+          className="p-5 bg-white border border-slate-200 rounded-3xl text-left"
+        >
+          <span className="flex items-baseline justify-between gap-3">
+            <span className="font-display text-base font-semibold text-slate-900">EMI</span>
+            <span className="text-xs text-slate-500">
+              Next: {runningEmis[0].name}, {formatDisplayDate(runningEmis[0].nextDate)}
+            </span>
+          </span>
+          <span className="mt-3 grid grid-cols-2 gap-3">
+            {(
+              [
+                ['Every month', runningEmis.reduce((sum, emi) => sum + emi.amount, 0)],
+                ['Left to pay', runningEmis.reduce((sum, emi) => sum + emi.left, 0)],
+              ] as const
+            ).map(([label, amount]) => (
+              <span key={label} className="px-3 py-2 rounded-xl bg-blue-50">
+                <span className="block text-xs text-slate-600">{label}</span>
+                <span className="block font-display text-lg font-bold text-blue-700 tabular-nums">
+                  {allHidden ? STARS : formatINR(amount)}
+                </span>
+              </span>
+            ))}
+          </span>
+        </button>
       )}
 
       {report.categories.length > 0 && (
@@ -322,7 +377,7 @@ export function OverviewView({
                       className="h-full rounded-full"
                       style={{
                         width: `${Math.max(4, item.share)}%`,
-                        background: categoryColor(item.category),
+                        background: '#1d4ed8',
                       }}
                     />
                   </div>

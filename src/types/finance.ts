@@ -5,7 +5,7 @@ export type TransactionStatus = 'completed' | 'pending';
 export type PaymentMethod = 'upi' | 'bank' | 'card' | 'cash';
 export type ContactType = 'person' | 'merchant' | 'bill' | 'family';
 
-export type NavTab = 'overview' | 'transactions' | 'pending' | 'contacts' | 'account' | 'settings';
+export type NavTab = 'overview' | 'search' | 'transactions' | 'pending' | 'contacts' | 'account' | 'settings' | 'limit' | 'emi' | 'debts' | 'calculator';
 
 export interface UserProfile {
   ownerId: string;
@@ -63,15 +63,10 @@ export const CATEGORIES = [
   'Freelance',
   'Repayment',
   'Subscriptions',
+  'EMI',
+  'Debt',
   'Other',
 ] as const;
-
-export const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
-  upi: 'UPI',
-  bank: 'Bank Transfer',
-  card: 'Card',
-  cash: 'Cash',
-};
 
 export const CONTACT_TYPE_LABELS: Record<ContactType, string> = {
   person: 'Person',

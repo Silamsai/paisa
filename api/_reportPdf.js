@@ -12,7 +12,7 @@ const BOTTOM = 780;
 const ROW = 24;
 const DARK = '#0f172a';
 const GREY = '#64748b';
-const BAR_COLORS = ['#4f46e5', '#db2777', '#0f766e', '#d97706', '#0284c7', '#7c3aed', '#15803d', '#64748b'];
+const BAR_COLORS = ['#ea580c', '#db2777', '#0f766e', '#d97706', '#0284c7', '#dc2626', '#15803d', '#64748b'];
 
 // Poppins has English and Hindi letters only. Emoji and other scripts would print as empty boxes.
 const printable = (text) =>
@@ -57,7 +57,7 @@ export async function buildReportPdf(report) {
   };
 
   // Top band
-  doc.rect(0, 0, 595.28, 104).fill(doc.linearGradient(0, 0, 595, 0).stop(0, '#4f46e5').stop(1, '#7c3aed'));
+  doc.rect(0, 0, 595.28, 104).fill(doc.linearGradient(0, 0, 595, 0).stop(0, '#1d4ed8').stop(1, '#0e7490'));
   doc.save().roundedRect(LEFT, 30, 44, 44, 11).clip().image(logo, LEFT, 30, { width: 44 }).restore();
   put('Paisa', LEFT + 58, 37, 200, { size: 20, font: bold, color: '#ffffff' });
   put('Monthly report', 300, 31, 255, { size: 10, color: '#ffffff', align: 'right' });
@@ -117,8 +117,8 @@ export async function buildReportPdf(report) {
   }
 
   const tableHead = () => {
-    doc.roundedRect(LEFT, y, WIDTH, 22, 5).fill('#eef2ff');
-    const style = { size: 9, font: bold, color: '#4338ca' };
+    doc.roundedRect(LEFT, y, WIDTH, 22, 5).fill('#eff6ff');
+    const style = { size: 9, font: bold, color: '#1d4ed8' };
     put('Date', LEFT + 8, y + 5, 50, style);
     put('Details', LEFT + 62, y + 5, 200, style);
     put('Category', LEFT + 275, y + 5, 110, style);

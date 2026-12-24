@@ -1,0 +1,117 @@
+import { useEffect, useState } from 'react';
+import { formatINR } from '../lib/upi';
+
+interface LimitViewProps {
+  /** 0 when the limit is off. */
+  limit: number;
+  spent: number;
+  onSave: (limit: number) => Promise<void>;
+}
+
+/** Optional spending limit for each month. */
+export function LimitView({ limit, spent, onSave }: LimitViewProps) {
+  const [amount, setAmount] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+
+  useEffect(() => setAmount(limit ? String(limit) : ''), [limit]);
+
+  const save = async (next: number) => {
+    setSaving(true);
+    setError('');
+    try {
+      await onSave(next);
+    } catch (err) {
+      console.error('Saving the limit failed:', err);
+      setError("Couldn't save the limit. Please try again.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const left = limit - spent;
+  const now = new Date();
+  const daysLeft = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate() - now.getDate() + 1;
+
+  return (
+    <div className="max-w-xl mx-auto space-y-4">
+      {limit > 0 && (
+        <section
+          className="rounded-3xl p-5"
+          style={{
+            background:
+              left >= 0 ? '#1d4ed8' : '#b91c1c',
+            color: '#ffffff',
+          }}
+        >
+          <p className="text-sm font-medium">{left >= 0 ? 'Left this month' : 'Over your limit by'}</p>
+          <p className="mt-0.5 font-display text-3xl font-bold tabular-nums">{formatINR(Math.abs(left))}</p>
+          <div className="mt-3 h-2.5 rounded-full overflow-hidden" style={{ background: 'rgb(255 255 255 / 0.3)' }}>
+            <div
+              className="h-full rounded-full"
+              style={{ width: `${Math.min(100, (spent / limit) * 100)}%`, background: '#ffffff' }}
+            />
+          </div>
+          <p className="mt-2 text-xs tabular-nums">
+            Spent {formatINR(spent)} of {formatINR(limit)}
+            {left > 0 && ` · about ${formatINR(Math.floor(left / daysLeft))} a day`}
+          </p>
+        </section>
+      )}
+
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          void save(Number(amount));
+        }}
+        className="bg-white border border-slate-200 rounded-3xl p-5"
+      >
+        <h2 className="font-display text-base font-semibold text-slate-900">
+          {limit > 0 ? 'Change your limit' : 'Set a monthly limit'}
+        </h2>
+        <p className="mt-1 text-xs text-slate-500">
+          Paisa warns you when your Money out goes over this amount. The count starts again every month.
+        </p>
+        <label htmlFor="limit-amount" className="block mt-4 mb-1 text-xs font-medium text-slate-700">
+          Most you want to spend in a month (₹)
+        </label>
+        <input
+          id="limit-amount"
+          type="number"
+          inputMode="decimal"
+          required
+          min="1"
+          max="100000000"
+          step="0.01"
+          value={amount}
+          onChange={(e) => setAmount(e.target.value)}
+          placeholder="e.g. 20000"
+          className="w-full px-3 py-2.5 text-2xl font-semibold border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-600 tabular-nums"
+        />
+        {error && (
+          <p className="mt-2 text-xs font-medium text-red-700" role="alert">
+            {error}
+          </p>
+        )}
+        <button
+          type="submit"
+          disabled={saving}
+          className="mt-4 w-full py-3 text-sm font-semibold rounded-2xl disabled:opacity-60"
+          style={{ background: '#1d4ed8', color: '#ffffff' }}
+        >
+          {saving ? 'Saving...' : 'Save limit'}
+        </button>
+        {limit > 0 && (
+          <button
+            type="button"
+            disabled={saving}
+            onClick={() => save(0)}
+            className="mt-2 w-full py-3 text-sm font-medium text-red-700"
+          >
+            Turn off the limit
+          </button>
+        )}
+      </form>
+    </div>
+  );
+}

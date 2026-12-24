@@ -20,6 +20,13 @@ const show = (options) => (isoDate) =>
 export const showDay = show({ day: 'numeric', month: 'short' });
 export const showMonth = (monthKey) => show({ month: 'long', year: 'numeric' })(`${monthKey}-01`);
 
+/** The same day some months later, or the last day when that month is shorter. */
+export function addMonths(isoDate, months) {
+  const [year, month, day] = isoDate.split('-').map(Number);
+  const lastDay = new Date(Date.UTC(year, month + months, 0)).getUTCDate();
+  return new Date(Date.UTC(year, month - 1 + months, Math.min(day, lastDay))).toISOString().slice(0, 10);
+}
+
 /** Moves a YYYY-MM month back or forward. */
 export function shiftMonth(monthKey, by) {
   const [year, month] = monthKey.split('-').map(Number);

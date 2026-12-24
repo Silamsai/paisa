@@ -1,3 +1,4 @@
+import { readPaidWith } from './paidWith';
 import type { Transaction } from '../types/finance';
 
 const inrFormatter = new Intl.NumberFormat('en-IN', {
@@ -70,6 +71,12 @@ export function formatEntryDateTime({ date, createdAt }: Transaction): string {
   return `${day}, ${saved.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true })}`;
 }
 
+/** "December 2026" from YYYY-MM. */
+export function formatMonth(monthKey: string): string {
+  const [y, m] = monthKey.split('-').map(Number);
+  return new Date(y, m - 1, 1).toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
+}
+
 export function currentMonthKey(): string {
   const now = new Date();
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
@@ -108,8 +115,9 @@ export function exportTransactionsCsv(transactions: Transaction[]): void {
     return str;
   };
 
-  const rows = transactions.map((t) =>
-    [
+  const rows = transactions.map((t) => {
+    const { paidWith, note } = readPaidWith(t);
+    return [
       t.date,
       t.title,
       t.payeeName,
@@ -118,14 +126,14 @@ export function exportTransactionsCsv(transactions: Transaction[]): void {
       t.status,
       t.amount.toFixed(2),
       t.category,
-      t.paymentMethod,
+      paidWith,
       t.upiRef,
       t.dueDate,
-      t.notes,
+      note,
     ]
       .map(escapeCsv)
-      .join(','),
-  );
+      .join(',');
+  });
 
   const csvContent = [headers.join(','), ...rows].join('\n');
   const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });

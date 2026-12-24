@@ -73,6 +73,7 @@ export function ContactsView({
   const [saving, setSaving] = useState(false);
   const [importNotice, setImportNotice] = useState<string | null>(null);
   const [importing, setImporting] = useState(false);
+  const [showImportSteps, setShowImportSteps] = useState(false);
 
   const supportsContactPicker = canPickContacts();
 
@@ -123,7 +124,10 @@ export function ContactsView({
     setImporting(true);
     try {
       const people = await getPeople();
-      if (people.length > 0) setImportNotice(await onImportPeople(people));
+      if (people.length > 0) {
+        setImportNotice(await onImportPeople(people));
+        setShowImportSteps(false);
+      }
     } catch (err) {
       console.error('Contact import failed:', err);
       setImportNotice(failure);
@@ -221,59 +225,80 @@ export function ContactsView({
 
   return (
     <div className="space-y-5">
-      {/* Phone contacts sync banner */}
-      <div className="bg-white border border-slate-200 rounded-xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="min-w-0">
-          <p className="font-display text-sm font-semibold text-slate-900">
-            Import phone contacts
-          </p>
-          <p className="mt-0.5 text-xs text-slate-500 leading-relaxed">
-            {supportsContactPicker
-              ? 'Pick people from your phone. Their photos come too, if your phone has them.'
-              : "This browser can't open your contacts. In your phone's Contacts app, export them as a .vcf file and choose it here, or open Paisa in Chrome on Android."}
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
+      {/* Import contacts */}
+      <div
+        className="rounded-3xl p-5"
+        style={{ background: '#1d4ed8', color: '#ffffff' }}
+      >
+        <p className="font-display text-lg font-semibold">Bring in your contacts</p>
+        <p className="mt-0.5 text-xs">Names, numbers and photos, so you don&apos;t type them again.</p>
+        <div className="mt-4 flex flex-wrap gap-2">
+          <button
+            type="button"
+            aria-expanded={showImportSteps}
+            onClick={() => setShowImportSteps((v) => !v)}
+            disabled={importing}
+            className="flex-1 sm:flex-none px-5 py-3 inline-flex items-center justify-center gap-2 text-sm font-semibold rounded-2xl whitespace-nowrap disabled:opacity-60"
+            style={{ background: '#ffffff', color: '#1e40af' }}
+          >
+            <Upload className="w-4 h-4" />
+            {importing ? 'Importing...' : 'Import all'}
+          </button>
           {supportsContactPicker && (
             <button
               type="button"
               onClick={() =>
-                runImport(pickPhoneContacts, "Couldn't open your contacts. You can import a .vcf file instead.")
+                runImport(pickPhoneContacts, "Couldn't open your contacts. Use Import all instead.")
               }
               disabled={importing}
-              className="inline-flex items-center gap-2 px-4 py-2 text-xs font-medium text-white bg-blue-700 hover:bg-blue-800 disabled:opacity-60 rounded-lg transition-colors whitespace-nowrap shrink-0"
+              className="flex-1 sm:flex-none px-5 py-3 inline-flex items-center justify-center gap-2 text-sm font-semibold rounded-2xl border border-white/60 whitespace-nowrap disabled:opacity-60"
             >
-              <ContactIcon className="w-3.5 h-3.5" />
-              {importing ? 'Importing...' : 'Choose from phone'}
+              <ContactIcon className="w-4 h-4" />
+              Pick a few
             </button>
           )}
+        </div>
+        <input
+          ref={vcfInputRef}
+          type="file"
+          accept=".vcf,text/vcard,text/x-vcard"
+          aria-label="Contacts file"
+          onChange={handleVcfFile}
+          className="hidden"
+        />
+      </div>
+
+      {showImportSteps && (
+        <div className="bg-white border border-slate-200 rounded-3xl p-5">
+          <h2 className="font-display text-base font-semibold text-slate-900">Import everyone in 2 steps</h2>
+          <ol className="mt-3 space-y-3 text-sm text-slate-700 list-decimal pl-5">
+            <li>
+              Open your phone&apos;s Contacts app and find <b>Export</b>. In Google Contacts it is under{' '}
+              <b>Organise</b> or <b>Fix &amp; manage</b>, then <b>Export to file</b>. Other apps have it in
+              their settings. Save the file.
+            </li>
+            <li>Come back here and choose that file. Its name ends in .vcf.</li>
+          </ol>
           <button
             type="button"
             onClick={() => vcfInputRef.current?.click()}
             disabled={importing}
-            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-700 border border-slate-200 hover:bg-slate-50 rounded-lg transition-colors whitespace-nowrap shrink-0"
+            className="mt-4 w-full sm:w-auto px-5 py-3 text-sm font-semibold rounded-2xl disabled:opacity-60"
+            style={{ background: '#1d4ed8', color: '#ffffff' }}
           >
-            <Upload className="w-3.5 h-3.5" />
-            {importing && !supportsContactPicker ? 'Importing...' : 'Import .vcf file'}
+            {importing ? 'Importing...' : 'Choose the file'}
           </button>
-          <input
-            ref={vcfInputRef}
-            type="file"
-            accept=".vcf,text/vcard,text/x-vcard"
-            onChange={handleVcfFile}
-            className="hidden"
-          />
         </div>
-      </div>
+      )}
 
       {importNotice && (
-        <p className="text-xs font-medium text-blue-800 px-1" role="status">
+        <p className="p-3 text-sm font-medium text-blue-700 bg-blue-50 rounded-2xl" role="status">
           {importNotice}
         </p>
       )}
 
       {/* Toolbar */}
-      <div className="bg-white border border-slate-200 rounded-xl p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
+      <div className="bg-white border border-slate-200 rounded-3xl p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
         <div className="relative flex-1 max-w-md">
           <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
@@ -286,17 +311,15 @@ export function ContactsView({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <div className="max-w-full overflow-x-auto no-scrollbar flex items-center p-1 bg-slate-100 rounded-lg">
+          <div className="max-w-full overflow-x-auto no-scrollbar flex items-center gap-1.5">
             {(['all', 'person', 'merchant', 'bill', 'family'] as const).map((t) => (
               <button
                 key={t}
                 type="button"
                 onClick={() => setTypeFilter(t)}
-                className={`px-2.5 py-1 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
-                  typeFilter === t
-                    ? 'bg-white text-slate-900 shadow-xs'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
+                aria-pressed={typeFilter === t}
+                className="px-3.5 py-1.5 text-xs font-semibold rounded-full transition-colors whitespace-nowrap shrink-0 text-slate-600 bg-slate-100"
+                style={typeFilter === t ? { background: '#1d4ed8', color: '#ffffff' } : undefined}
               >
                 {t === 'all' ? 'All' : CONTACT_TYPE_LABELS[t].split(' ')[0]}
               </button>
@@ -306,7 +329,8 @@ export function ContactsView({
           <button
             type="button"
             onClick={openAdd}
-            className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-xs font-medium text-white bg-slate-900 hover:bg-slate-800 rounded-lg transition-colors whitespace-nowrap shrink-0"
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 text-sm font-semibold rounded-2xl whitespace-nowrap shrink-0"
+            style={{ background: '#1d4ed8', color: '#ffffff' }}
           >
             <Plus className="w-3.5 h-3.5" />
             Add Person / Place
@@ -500,7 +524,7 @@ export function ContactsView({
       )}
 
       {/* Contacts list */}
-      <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+      <div className="bg-white border border-slate-200 rounded-3xl overflow-hidden">
         {filtered.length === 0 ? (
           <div className="p-12 text-center">
             <p className="text-sm font-medium text-slate-900">
@@ -553,28 +577,28 @@ export function ContactsView({
                     </div>
                   </div>
 
-                  <div className="flex flex-wrap items-center justify-between sm:justify-start gap-x-6 gap-y-3 shrink-0">
-                    <div className="text-left sm:text-right">
-                      <p className="text-[11px] text-slate-500">Sent total</p>
-                      <p className="font-mono text-sm font-medium text-slate-900 tabular-nums">
+                  <div className="grid grid-cols-3 sm:flex sm:items-center gap-2 shrink-0">
+                    <div className="min-w-0 px-3 py-2 rounded-xl bg-red-50">
+                      <p className="text-[11px] text-slate-600">Sent</p>
+                      <p className="text-sm font-semibold text-red-700 truncate tabular-nums">
                         {formatINR(stat.sent)}
                       </p>
                     </div>
-                    <div className="text-left sm:text-right">
-                      <p className="text-[11px] text-slate-500">Received</p>
-                      <p className="font-mono text-sm font-medium text-emerald-700 tabular-nums">
+                    <div className="min-w-0 px-3 py-2 rounded-xl bg-emerald-50">
+                      <p className="text-[11px] text-slate-600">Received</p>
+                      <p className="text-sm font-semibold text-emerald-700 truncate tabular-nums">
                         {formatINR(stat.received)}
                       </p>
                     </div>
-                    <div className="text-left sm:text-right min-w-[84px]">
-                      <p className="text-[11px] text-slate-500">Pending</p>
+                    <div className="min-w-0 px-3 py-2 rounded-xl bg-blue-50">
+                      <p className="text-[11px] text-slate-600">Pending</p>
                       <p
-                        className={`font-mono text-sm font-medium tabular-nums ${
+                        className={`text-sm font-semibold truncate tabular-nums ${
                           stat.pendingPay > 0
-                            ? 'text-amber-700'
+                            ? 'text-blue-700'
                             : stat.pendingReceive > 0
                               ? 'text-blue-700'
-                              : 'text-slate-400'
+                              : 'text-slate-600'
                         }`}
                       >
                         {stat.pendingPay > 0
@@ -591,7 +615,7 @@ export function ContactsView({
                       </p>
                     </div>
 
-                    <div className="w-full sm:w-auto flex items-center gap-1.5">
+                    <div className="col-span-3 flex items-center gap-1.5">
                       <button
                         type="button"
                         onClick={() =>
@@ -602,7 +626,7 @@ export function ContactsView({
                             contactId: contact.id,
                           })
                         }
-                        className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-medium text-blue-700 bg-blue-50 hover:bg-blue-100 rounded-lg transition-colors whitespace-nowrap shrink-0"
+                        className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold text-blue-700 bg-blue-50 rounded-xl whitespace-nowrap shrink-0"
                       >
                         <Plus className="w-3.5 h-3.5" />
                         Add Entry
