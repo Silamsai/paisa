@@ -10,7 +10,7 @@ import {
 } from 'lucide-react';
 import { CategoryIcon } from './CategoryIcon';
 import { PersonAvatar } from './PersonAvatar';
-import { exportTransactionsCsv, formatEntryDateTime, formatINR } from '../lib/upi';
+import { exportTransactionsCsv, formatEntryDateTime, formatINR, formatSignedAmount } from '../lib/upi';
 import {
   CATEGORIES,
   PAYMENT_METHOD_LABELS,
@@ -235,8 +235,7 @@ export function TransactionsView({
                           tx.direction === 'received' ? 'text-emerald-700' : 'text-slate-900'
                         }`}
                       >
-                        {tx.direction === 'received' ? '+' : '-'}
-                        {formatINR(tx.amount)}
+                        {formatSignedAmount(tx)}
                       </span>
                       {tx.status === 'pending' && (
                         <span className="block text-xs font-medium text-amber-700 mt-0.5">
@@ -356,8 +355,7 @@ export function TransactionsView({
                         tx.direction === 'received' ? 'text-emerald-700' : 'text-slate-900'
                       }`}
                     >
-                      {tx.direction === 'received' ? '+' : '-'}
-                      {formatINR(tx.amount)}
+                      {formatSignedAmount(tx)}
                     </td>
                     <td className="py-3 px-4 text-right whitespace-nowrap align-top">
                       <div className="inline-flex items-center gap-1">

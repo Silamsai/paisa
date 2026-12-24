@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { PersonAvatar } from './PersonAvatar';
 import { canPickContacts, parseVcf, pickPhoneContacts, type ImportedPerson } from '../lib/contactImport';
+import { cleanPhoneNumber } from '../lib/contactMerge';
 import { ContactPhotosContext, personKey, shrinkPhoto, type ContactPhotos } from '../lib/contactPhotos';
 import { formatDisplayDate, formatINR } from '../lib/upi';
 import {
@@ -27,7 +28,8 @@ interface ContactsViewProps {
   onCreateContact: (input: ContactInput) => Promise<void>;
   onUpdateContact: (id: string, input: ContactInput) => Promise<void>;
   onDeleteContact: (id: string) => Promise<void>;
-  onImportContacts: (items: ContactInput[]) => Promise<number>;
+  /** Saves the people and returns a message about what was added. */
+  onImportPeople: (people: ImportedPerson[]) => Promise<string>;
   onSavePhotos: (changes: ContactPhotos) => void;
   onOpenNew: (defaults?: Partial<Transaction>) => void;
 }
@@ -39,14 +41,6 @@ const EMPTY_FORM: ContactInput = {
   category: 'Family & Friends',
   notes: '',
 };
-
-function cleanPhoneNumber(raw: string): string {
-  const digits = raw.replace(/\D/g, '');
-  if (digits.length === 12 && digits.startsWith('91')) {
-    return digits.slice(2);
-  }
-  return digits.slice(-10);
-}
 
 function extractPhoneFromNotes(notes: string): string {
   const match = notes.match(/(\+?\d[\d\s-]{8,14}\d)/);
@@ -60,7 +54,7 @@ export function ContactsView({
   onCreateContact,
   onUpdateContact,
   onDeleteContact,
-  onImportContacts,
+  onImportPeople,
   onSavePhotos,
   onOpenNew,
 }: ContactsViewProps) {
@@ -124,54 +118,12 @@ export function ContactsView({
       .sort((a, b) => a.name.localeCompare(b.name));
   }, [contacts, search, typeFilter]);
 
-  /** Saves new people, and adds photos to the ones already here. */
-  const importPeople = async (people: ImportedPerson[]) => {
-    const known = new Set(contacts.map((c) => personKey(c.name)));
-    const newItems: ContactInput[] = [];
-    const newPhotos: ContactPhotos = {};
-    for (const person of people) {
-      const name = person.name.trim().slice(0, 80);
-      const key = personKey(name);
-      if (!key) continue;
-      if (person.photo && !newPhotos[key]) {
-        try {
-          newPhotos[key] =
-            typeof person.photo === 'string' ? person.photo : await shrinkPhoto(person.photo);
-        } catch {
-          // A picture this browser can't read: the person is still imported
-        }
-      }
-      if (known.has(key)) continue;
-      known.add(key);
-      const digits = cleanPhoneNumber(person.phone);
-      newItems.push({
-        ...EMPTY_FORM,
-        name,
-        notes: digits.length === 10 ? `Phone: +91 ${digits}` : person.phone ? `Phone: ${person.phone}` : '',
-      });
-    }
-
-    const photoCount = Object.keys(newPhotos).length;
-    if (newItems.length === 0 && photoCount === 0) {
-      setImportNotice('Nothing new to add. These people are already in Paisa.');
-      return;
-    }
-    const added = newItems.length > 0 ? await onImportContacts(newItems) : 0;
-    let photoText = `${photoCount} ${photoCount === 1 ? 'photo' : 'photos'} found.`;
-    try {
-      onSavePhotos(newPhotos);
-    } catch {
-      photoText = "This device is out of space, so the photos weren't saved.";
-    }
-    setImportNotice(`${added} new ${added === 1 ? 'person' : 'people'} added. ${photoText}`);
-  };
-
   const runImport = async (getPeople: () => Promise<ImportedPerson[]>, failure: string) => {
     setImportNotice(null);
     setImporting(true);
     try {
       const people = await getPeople();
-      if (people.length > 0) await importPeople(people);
+      if (people.length > 0) setImportNotice(await onImportPeople(people));
     } catch (err) {
       console.error('Contact import failed:', err);
       setImportNotice(failure);
@@ -364,10 +316,10 @@ export function ContactsView({
 
       {/* Add/Edit Form Panel */}
       {showForm && (
-        <div className="max-sm:!my-0 fixed inset-0 z-50 flex items-end bg-slate-950/45 sm:static sm:z-auto sm:block sm:bg-transparent">
+        <div className="sheet-backdrop max-sm:!my-0 fixed inset-0 z-50 flex items-end bg-slate-950/45 sm:static sm:z-auto sm:block sm:bg-transparent">
         <form
           onSubmit={handleSubmit}
-          className="w-full max-h-[92dvh] sm:max-h-none overflow-y-auto bg-white border border-slate-200 rounded-t-2xl sm:rounded-xl p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:p-6 space-y-4"
+          className="sheet w-full sm:max-h-none overflow-y-auto bg-white border border-slate-200 rounded-t-2xl sm:rounded-xl p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:p-6 space-y-4"
         >
           <div className="flex items-center justify-between">
             <h3 className="font-display text-base font-semibold text-slate-900">

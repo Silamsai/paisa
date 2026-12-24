@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { ChevronDown, X } from 'lucide-react';
-import { offsetDaysIso, todayIso } from '../lib/upi';
+import { formatINR, offsetDaysIso, todayIso } from '../lib/upi';
 import {
   CATEGORIES,
   PAYMENT_METHOD_LABELS,
@@ -35,7 +35,10 @@ interface TransactionModalProps {
   ) => Promise<void>;
   onConfirmSettle: (
     id: string,
-    options: { upiRef: string; paymentMethod: PaymentMethod; date: string; notes: string },
+    options: {
+      /** For a reminder saved without an amount. 0 when there is nothing to add. */
+      addedAmount: number;
+      upiRef: string; paymentMethod: PaymentMethod; date: string; notes: string },
   ) => Promise<void>;
 }
 
@@ -92,6 +95,15 @@ export function TransactionModal({
   // A pending entry is a reminder for its due date
   const isReminder = status === 'pending';
 
+  // Only days still to come, but a late reminder may keep its old date when edited
+  const today = todayIso();
+  const earliestReminder = !isReminder
+    ? undefined
+    : initial?.dueDate && initial.dueDate < today
+      ? initial.dueDate
+      : today;
+  const settleWithoutAmount = mode === 'settle' && !initial?.amount;
+
   const names = Array.from(
     new Map(
       [...contacts.map((c) => c.name), ...transactions.map((t) => t.payeeName)].map(
@@ -134,6 +146,7 @@ export function TransactionModal({
     try {
       if (mode === 'settle' && initial?.id) {
         await onConfirmSettle(initial.id, {
+          addedAmount: settleWithoutAmount ? Number(amount) : 0,
           upiRef,
           paymentMethod,
           date,
@@ -204,12 +217,12 @@ export function TransactionModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-slate-950/45 flex items-end sm:items-center justify-center sm:p-4"
+      className="sheet-backdrop fixed inset-0 z-50 bg-slate-950/45 flex items-end sm:items-center justify-center sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="tx-modal-title"
     >
-      <div className="w-full sm:max-w-lg bg-white border border-slate-200 rounded-t-2xl sm:rounded-xl overflow-hidden max-h-[92dvh] flex flex-col">
+      <div className="sheet w-full sm:max-w-lg bg-white border border-slate-200 rounded-t-2xl sm:rounded-xl overflow-hidden sm:max-h-[92dvh] flex flex-col">
         <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between gap-4 shrink-0">
           <h2 id="tx-modal-title" className="font-display text-base font-semibold text-slate-900">
             {heading}
@@ -230,9 +243,28 @@ export function TransactionModal({
               <div className="p-4 bg-slate-50 border border-slate-200 rounded-lg">
                 <p className="text-sm font-medium text-slate-900">{initial?.title}</p>
                 <p className="text-xs text-slate-600 mt-0.5">
-                  {initial?.payeeName} · ₹{Number(initial?.amount || 0).toLocaleString('en-IN')}
+                  {initial?.payeeName}
+                  {initial?.amount ? ` · ${formatINR(initial.amount)}` : ''}
                 </p>
               </div>
+              {settleWithoutAmount && (
+                <div>
+                  <label htmlFor="tx-settle-amount" className="block text-xs font-medium text-slate-700 mb-1">
+                    How much was it? (₹, optional)
+                  </label>
+                  <input
+                    id="tx-settle-amount"
+                    type="number"
+                    inputMode="decimal"
+                    min="0.02"
+                    step="0.01"
+                    value={amount}
+                    onChange={(e) => setAmount(e.target.value)}
+                    placeholder="0"
+                    className="w-full px-3 py-2.5 text-2xl font-mono font-semibold border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600 tabular-nums"
+                  />
+                </div>
+              )}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-medium text-slate-700 mb-1">
@@ -315,15 +347,14 @@ export function TransactionModal({
 
               <div>
                 <label htmlFor="tx-amount" className="block text-xs font-medium text-slate-700 mb-1">
-                  Amount (₹)
+                  {isReminder ? 'Amount (₹), optional' : 'Amount (₹)'}
                 </label>
                 <input
                   id="tx-amount"
                   type="number"
                   inputMode="decimal"
-                  required
-                  autoFocus={mode === 'create'}
-                  min="0.01"
+                  required={!isReminder}
+                  min="0.02"
                   step="0.01"
                   value={amount}
                   onChange={(e) => setAmount(e.target.value)}
@@ -383,6 +414,7 @@ export function TransactionModal({
                   <input
                     id="tx-date"
                     type="date"
+                    min={earliestReminder}
                     required={!isReminder || mode === 'create'}
                     value={isReminder ? dueDate : date}
                     onChange={(e) => (isReminder ? setDueDate : setDate)(e.target.value)}

@@ -11,7 +11,7 @@ function totalsBy(entries, field) {
 
 /** Adds up one month (YYYY-MM) of finished entries. */
 export function buildReport(allEntries, month, monthlyBudget) {
-  const done = allEntries.filter((e) => e.status === 'completed');
+  const done = allEntries.filter((e) => e.status === 'completed' && e.amount > 0);
   const entries = done
     .filter((e) => e.date.startsWith(month))
     .sort((a, b) => a.date.localeCompare(b.date));

@@ -26,6 +26,12 @@ const postJson = (url, body, headers = {}) =>
 
 const readNumber = (value) => Number(value?.doubleValue ?? value?.integerValue ?? 0);
 
+/** The app stores 0.01 for a reminder without an amount (see src/lib/validation.ts). */
+function readAmount(value) {
+  const amount = readNumber(value);
+  return amount === 0.01 ? 0 : amount;
+}
+
 /** Signs in with the owner's key, so it reads only what the database rules let them see. */
 export async function openPaisa(refreshToken) {
   const { user_id: uid, id_token: idToken } = await postJson(
@@ -62,7 +68,7 @@ export async function openPaisa(refreshToken) {
           date: fields.date.stringValue,
           dueDate: fields.dueDate.stringValue,
           notes: fields.notes.stringValue,
-          amount: readNumber(fields.amount),
+          amount: readAmount(fields.amount),
         }));
     },
 

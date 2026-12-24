@@ -19,6 +19,18 @@ export const FIELD_LIMITS = {
   amountMax: 100000000,
 } as const;
 
+// The database rules need an amount above 0, so a reminder without one is stored as this
+const NO_AMOUNT = 0.01;
+
+export function toStoredAmount(amount: number): number {
+  return amount === 0 ? NO_AMOUNT : Number(amount.toFixed(2));
+}
+
+/** Gives 0 for a reminder saved without an amount. */
+export function fromStoredAmount(amount: number): number {
+  return amount === NO_AMOUNT ? 0 : amount;
+}
+
 export const UPI_ID_REGEX = /^[a-zA-Z0-9._-]{2,64}@[a-zA-Z0-9]{2,32}$/;
 export const ISO_DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
 export const SAFE_ID_REGEX = /^[a-zA-Z0-9_-]+$/;
@@ -95,8 +107,9 @@ export function validateTransactionInput(input: {
   if (input.contactId && !SAFE_ID_REGEX.test(input.contactId)) {
     return { valid: false, error: 'Invalid contact reference.' };
   }
-  if (!Number.isFinite(input.amount) || input.amount <= 0 || input.amount > FIELD_LIMITS.amountMax) {
-    return { valid: false, error: 'Amount must be between ₹0.01 and ₹10,00,00,000.' };
+  const noAmount = input.amount === 0 && input.status === 'pending';
+  if (!noAmount && !(input.amount > NO_AMOUNT && input.amount <= FIELD_LIMITS.amountMax)) {
+    return { valid: false, error: 'Please enter an amount, up to ₹10,00,00,000.' };
   }
   if (!category) return { valid: false, error: 'Please select a category.' };
   if (!isValidIsoDate(input.date)) {

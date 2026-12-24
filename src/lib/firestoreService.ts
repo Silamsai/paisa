@@ -19,6 +19,7 @@ import {
   FIELD_LIMITS,
   sanitizeText,
   sanitizeUpiId,
+  toStoredAmount,
   validateContactInput,
   validateTransactionInput,
 } from './validation';
@@ -229,7 +230,7 @@ export async function createTransaction(uid: string, input: TransactionInput): P
       contactId: input.contactId.trim(),
       direction: input.direction,
       status: input.status,
-      amount: Number(input.amount.toFixed(2)),
+      amount: toStoredAmount(input.amount),
       category: sanitizeText(input.category, FIELD_LIMITS.categoryMax),
       paymentMethod: input.paymentMethod,
       upiRef: sanitizeText(input.upiRef, FIELD_LIMITS.upiRefMax),
@@ -263,7 +264,7 @@ export async function updateTransaction(
       payeeUpiId: sanitizeUpiId(input.payeeUpiId),
       contactId: input.contactId.trim(),
       direction: input.direction,
-      amount: Number(input.amount.toFixed(2)),
+      amount: toStoredAmount(input.amount),
       category: sanitizeText(input.category, FIELD_LIMITS.categoryMax),
       paymentMethod: input.paymentMethod,
       upiRef: sanitizeText(input.upiRef, FIELD_LIMITS.upiRefMax),
@@ -281,6 +282,7 @@ export async function settlePendingTransaction(
   uid: string,
   transactionId: string,
   options: {
+    addedAmount?: number;
     upiRef?: string;
     paymentMethod?: PaymentMethod;
     date?: string;
@@ -288,8 +290,16 @@ export async function settlePendingTransaction(
   },
 ): Promise<void> {
   const path = `users/${uid}/transactions/${transactionId}`;
+  const entry = doc(db, 'users', uid, 'transactions', transactionId);
   try {
-    await updateDoc(doc(db, 'users', uid, 'transactions', transactionId), {
+    // The database rules don't allow changing the amount and the status in one step
+    if (options.addedAmount) {
+      await updateDoc(entry, {
+        amount: toStoredAmount(options.addedAmount),
+        updatedAt: serverTimestamp(),
+      });
+    }
+    await updateDoc(entry, {
       status: 'completed',
       upiRef: sanitizeText(options.upiRef || '', FIELD_LIMITS.upiRefMax),
       paymentMethod: options.paymentMethod || 'upi',

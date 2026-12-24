@@ -187,6 +187,11 @@ export function OverviewView({
 
   const box = (id: HomeBox) => ({ hidden: hiddenBoxes.includes(id), onToggle: () => onToggleBox(id) });
   const allHidden = hiddenBoxes.length === HOME_BOXES.length;
+  // Reminders can be saved without an amount
+  const dueText = (amount: number, count: number) => {
+    if (allHidden) return STARS;
+    return amount > 0 || count === 0 ? formatINR(amount) : `${count} ${count === 1 ? 'reminder' : 'reminders'}`;
+  };
 
   return (
     <div className="max-w-3xl mx-auto flex flex-col gap-4">
@@ -279,7 +284,7 @@ export function OverviewView({
           >
             <span className="block text-xs font-medium text-slate-600">You owe</span>
             <span className="block mt-0.5 font-display text-lg font-bold text-amber-700 tabular-nums">
-              {allHidden ? STARS : formatINR(dues.owe)}
+              {dueText(dues.owe, dues.oweCount)}
             </span>
             {dues.late > 0 && (
               <span className="block text-xs font-medium text-red-700">{dues.late} late</span>
@@ -292,7 +297,7 @@ export function OverviewView({
           >
             <span className="block text-xs font-medium text-slate-600">Owed to you</span>
             <span className="block mt-0.5 font-display text-lg font-bold text-blue-700 tabular-nums">
-              {allHidden ? STARS : formatINR(dues.owed)}
+              {dueText(dues.owed, dues.owedCount)}
             </span>
           </button>
         </section>

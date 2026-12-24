@@ -54,6 +54,19 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* Forms that slide up from the bottom on phones, kept above the keyboard */
+@media (max-width: 639px) {
+  .sheet-backdrop {
+    padding-bottom: var(--keyboard, 0px);
+  }
+  .sheet {
+    max-height: calc((100dvh - var(--keyboard, 0px)) * 0.95);
+  }
+}
+.sheet, .sheet form {
+  scroll-padding: 1.5rem 0 6rem;
+}
+
 .side-menu {
   animation: side-menu-in 180ms ease-out;
 }

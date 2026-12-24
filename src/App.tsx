@@ -18,6 +18,7 @@ import {
   Users,
 } from 'lucide-react';
 import { AccountView } from './components/AccountView';
+import { ImportContactsPrompt } from './components/ImportContactsPrompt';
 import { ContactsView } from './components/ContactsView';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { OfflineIndicator } from './components/OfflineIndicator';
@@ -54,6 +55,10 @@ import {
   type ContactInput,
   type TransactionInput,
 } from './lib/firestoreService';
+import type { ImportedPerson } from './lib/contactImport';
+import { mergeImported } from './lib/contactMerge';
+import { useKeyboardSpace } from './lib/keyboard';
+import { fromStoredAmount } from './lib/validation';
 import { ContactPhotosContext, personKey, useContactPhotos } from './lib/contactPhotos';
 import { rememberPayment, takeStartedPayment, type PayApp, type StartedPayment } from './lib/payApps';
 import { useSettings } from './lib/settings';
@@ -85,6 +90,19 @@ const TAB_TITLES: Record<NavTab, string> = {
   settings: 'Settings',
 };
 
+// Set once the import question is answered, and cleared on sign-out so it is asked again
+const CONTACTS_ASKED_KEY = 'paisa_contacts_asked';
+
+function wantsContactsPrompt(): boolean {
+  try {
+    return (
+      window.matchMedia('(pointer: coarse)').matches && !window.localStorage.getItem(CONTACTS_ASKED_KEY)
+    );
+  } catch {
+    return false;
+  }
+}
+
 // Reports add up what is loaded, so this must stay above the number of saved entries
 const MAX_TRANSACTIONS = 5000;
 const MAX_CONTACTS = 2000;
@@ -98,6 +116,8 @@ function PaisaApp() {
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [contacts, setContacts] = useState<Contact[]>([]);
   const [dataLoading, setDataLoading] = useState(true);
+  const [askForContacts, setAskForContacts] = useState(false);
+  useKeyboardSpace();
 
   const [activeTab, setActiveTab] = useState<NavTab>('overview');
   const [menuOpen, setMenuOpen] = useState(false);
@@ -203,6 +223,7 @@ function PaisaApp() {
         const items: Transaction[] = snapshot.docs.map((d) => ({
           id: d.id,
           ...(d.data() as Omit<Transaction, 'id'>),
+          amount: fromStoredAmount(d.data().amount),
         }));
         setTransactions(items);
         setDataLoading(false);
@@ -227,6 +248,8 @@ function PaisaApp() {
           ...(d.data() as Omit<Contact, 'id'>),
         }));
         setContacts(items);
+        // Waits for the saved contacts, so importing can tell who is new
+        if (wantsContactsPrompt()) setAskForContacts(true);
       },
       (error) => {
         handleFirestoreError(error, OperationType.LIST, contactsPath);
@@ -255,6 +278,8 @@ function PaisaApp() {
 
   const handleSignOut = async () => {
     await signOut(auth);
+    setAskForContacts(false);
+    window.localStorage.removeItem(CONTACTS_ASKED_KEY);
   };
 
   const handleNavigate = (tab: NavTab) => {
@@ -285,7 +310,7 @@ function PaisaApp() {
 
   const handleConfirmSettle = async (
     id: string,
-    options: { upiRef: string; paymentMethod: PaymentMethod; date: string; notes: string },
+    options: { addedAmount: number; upiRef: string; paymentMethod: PaymentMethod; date: string; notes: string },
   ) => {
     if (!uid) return;
     await settlePendingTransaction(uid, id, options);
@@ -320,13 +345,31 @@ function PaisaApp() {
     showToast('Payee deleted.');
   };
 
-  const handleImportContacts = async (items: ContactInput[]): Promise<number> => {
-    if (!uid) return 0;
-    const count = await importContactsBatch(uid, items);
-    if (count > 0) {
-      showToast(`Imported ${count} ${count === 1 ? 'contact' : 'contacts'}.`);
+  /** Saves new people, adds photos to the ones already here, and returns what happened. */
+  const handleImportPeople = async (people: ImportedPerson[]): Promise<string> => {
+    if (!uid) return '';
+    const { newItems, newPhotos } = await mergeImported(people, contacts);
+    const photoCount = Object.keys(newPhotos).length;
+    if (newItems.length === 0 && photoCount === 0) {
+      return 'Nothing new to add. These people are already in Paisa.';
     }
-    return count;
+    const added = await importContactsBatch(uid, newItems);
+    let photoText = `${photoCount} ${photoCount === 1 ? 'photo' : 'photos'} found.`;
+    try {
+      savePhotos(newPhotos);
+    } catch {
+      photoText = "This device is out of space, so the photos weren't saved.";
+    }
+    return `${added} new ${added === 1 ? 'person' : 'people'} added. ${photoText}`;
+  };
+
+  const closeContactsPrompt = () => {
+    setAskForContacts(false);
+    try {
+      window.localStorage.setItem(CONTACTS_ASKED_KEY, '1');
+    } catch {
+      // Storage unavailable: asks again next time
+    }
   };
 
   const handleSaveProfile = async (details: {
@@ -572,7 +615,7 @@ function PaisaApp() {
               onCreateContact={handleCreateContact}
               onUpdateContact={handleUpdateContact}
               onDeleteContact={handleDeleteContact}
-              onImportContacts={handleImportContacts}
+              onImportPeople={handleImportPeople}
               onSavePhotos={savePhotos}
               onOpenNew={(defaults) =>
                 setModalState({ open: true, mode: 'create', initial: defaults })
@@ -641,6 +684,21 @@ function PaisaApp() {
         onSaveEdit={handleUpdateTransaction}
         onConfirmSettle={handleConfirmSettle}
       />
+
+      {askForContacts && !modalState.open && (
+        <ImportContactsPrompt
+          onImport={async (people) => {
+            const message = await handleImportPeople(people);
+            closeContactsPrompt();
+            showToast(message);
+          }}
+          onOpenPeople={() => {
+            closeContactsPrompt();
+            handleNavigate('contacts');
+          }}
+          onClose={closeContactsPrompt}
+        />
+      )}
 
       {/* Offline indicator */}
       <OfflineIndicator />

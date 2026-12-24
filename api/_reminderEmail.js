@@ -1,10 +1,12 @@
 import { COLORS, emailLayout, escapeHtml } from './_emailLayout.js';
 import { indiaDate, money, showDay } from './_format.js';
 
+const amountText = (item) => (item.amount ? money(item.amount) : '');
+
 const describe = (item) =>
   item.direction === 'received'
-    ? `${money(item.amount)} coming from ${item.payeeName}`
-    : `Send ${money(item.amount)} to ${item.payeeName}`;
+    ? `${amountText(item) || 'Money'} coming from ${item.payeeName}`
+    : `Send ${amountText(item) || 'money'} to ${item.payeeName}`;
 
 const details = (item) =>
   [item.title === item.payeeName ? '' : item.title, item.notes].filter(Boolean).join(' - ');
@@ -23,7 +25,7 @@ function htmlRow(item) {
 <td width="4" style="background:${incoming ? COLORS.in : COLORS.out};border-radius:10px 0 0 10px"></td>
 <td style="padding:12px 14px"><div style="font-size:15px;font-weight:bold">${escapeHtml(item.payeeName)}</div>
 <div style="margin-top:2px;font-size:13px;line-height:1.4;color:#475569">${escapeHtml(small)}</div></td>
-<td align="right" style="padding:12px 14px;font-size:16px;font-weight:bold;white-space:nowrap;color:${incoming ? COLORS.in : COLORS.out}">${money(item.amount)}</td>
+<td align="right" style="padding:12px 14px;font-size:16px;font-weight:bold;white-space:nowrap;color:${incoming ? COLORS.in : COLORS.out}">${amountText(item)}</td>
 </tr></table>`;
 }
 

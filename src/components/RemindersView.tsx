@@ -97,7 +97,7 @@ export function RemindersView({ transactions, onOpenNew, onEdit, onSettle, onDel
                         incoming ? 'text-emerald-700' : 'text-red-700'
                       }`}
                     >
-                      {formatINR(item.amount)}
+                      {item.amount > 0 && formatINR(item.amount)}
                     </p>
                   </div>
                   <div className="mt-3 flex items-center gap-2">

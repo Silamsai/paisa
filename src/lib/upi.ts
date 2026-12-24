@@ -56,6 +56,12 @@ export function formatDisplayDate(isoDate: string): string {
   });
 }
 
+/** A reminder can be saved, and marked done, without an amount. */
+export function formatSignedAmount({ amount, direction }: Transaction): string {
+  if (!amount) return 'No amount';
+  return `${direction === 'received' ? '+' : '-'}${formatINR(amount)}`;
+}
+
 /** Adds the time it was saved, unless the entry is for another day than it was saved on. */
 export function formatEntryDateTime({ date, createdAt }: Transaction): string {
   const day = formatDisplayDate(date);
