@@ -249,20 +249,52 @@ export function buildUpiLinks(params: UpiLinkParams) {
   };
 }
 
-export const UPI_APPS = [
-  { name: 'GPay', link: 'gpay', scheme: 'tez', androidPackage: 'com.google.android.apps.nbu.paisa.user' },
-  { name: 'PhonePe', link: 'phonepe', scheme: 'phonepe', androidPackage: 'com.phonepe.app' },
-  { name: 'Paytm', link: 'paytm', scheme: 'paytmmp', androidPackage: 'net.one97.paytm' },
-] as const;
+export type UpiAppId = 'gpay' | 'phonepe' | 'paytm' | 'supermoney' | 'bhim' | 'cred' | 'navi';
+
+export interface UpiApp {
+  id: UpiAppId;
+  name: string;
+  androidPackage: string;
+  /** The app's own link scheme, where it is known. */
+  scheme?: string;
+}
+
+// Browsers can't see which apps are installed, so the user picks theirs in Settings
+export const UPI_APPS: UpiApp[] = [
+  { id: 'gpay', name: 'GPay', scheme: 'tez', androidPackage: 'com.google.android.apps.nbu.paisa.user' },
+  { id: 'phonepe', name: 'PhonePe', scheme: 'phonepe', androidPackage: 'com.phonepe.app' },
+  { id: 'paytm', name: 'Paytm', scheme: 'paytmmp', androidPackage: 'net.one97.paytm' },
+  { id: 'supermoney', name: 'super.money', androidPackage: 'money.super.payments' },
+  { id: 'bhim', name: 'BHIM', androidPackage: 'in.org.npci.upiapp' },
+  { id: 'cred', name: 'CRED', androidPackage: 'com.dreamplug.androidapp' },
+  { id: 'navi', name: 'Navi', androidPackage: 'com.naviapp' },
+];
 
 /**
  * Opens a UPI app without payment details. UPI apps often decline payments to
  * personal IDs that are started by a website, so the user pastes the ID instead.
+ * On Android, an app that can't be opened directly shows its Play Store page.
+ * Returns null when there is no way to open the app from this device.
  */
-export function buildOpenAppLink(app: (typeof UPI_APPS)[number], isAndroid: boolean): string {
-  return isAndroid
-    ? `intent://#Intent;scheme=${app.scheme};package=${app.androidPackage};end`
-    : `${app.scheme}://`;
+export function buildOpenAppLink(app: UpiApp, isAndroid: boolean): string | null {
+  if (isAndroid) {
+    const scheme = app.scheme ? `scheme=${app.scheme};` : '';
+    return `intent://#Intent;${scheme}package=${app.androidPackage};end`;
+  }
+  return app.scheme ? `${app.scheme}://` : null;
+}
+
+/** Opens a filled-in payment in one chosen app. */
+export function buildAppPayLink(
+  app: UpiApp,
+  links: ReturnType<typeof buildUpiLinks>,
+  isAndroid: boolean,
+): string {
+  if (app.id === 'gpay' || app.id === 'phonepe' || app.id === 'paytm') return links[app.id];
+  if (!isAndroid) return links.generic;
+  // A scanned query may hold a raw "#", which could otherwise change the target app
+  const query = links.generic.slice(links.generic.indexOf('?') + 1).replace(/#/g, '%23');
+  return `intent://pay?${query}#Intent;scheme=upi;package=${app.androidPackage};end`;
 }
 
 export interface ParsedUpiQr {

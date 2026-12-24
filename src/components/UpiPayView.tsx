@@ -5,13 +5,16 @@ import {
   CheckCircle2,
   Clock,
   Copy,
+  LayoutGrid,
   QrCode,
   ScanLine,
   Share2,
   Smartphone,
 } from 'lucide-react';
 import { QrScannerPanel } from './QrScannerPanel';
+import { UpiAppIcon } from './UpiAppIcon';
 import {
+  buildAppPayLink,
   buildOpenAppLink,
   buildUpiLinks,
   formatINR,
@@ -19,12 +22,16 @@ import {
   parseUpiQrPayload,
   UPI_APPS,
   type ParsedUpiQr,
+  type UpiApp,
+  type UpiAppId,
 } from '../lib/upi';
 import { UPI_ID_REGEX } from '../lib/validation';
 import { CATEGORIES, type Contact, type UpiDraft } from '../types/finance';
 
 interface UpiPayViewProps {
   contacts: Contact[];
+  upiApps: UpiAppId[];
+  onEditUpiApps: () => void;
   draft: UpiDraft | null;
   onClearDraft: () => void;
   onRecordCompleted: (payload: {
@@ -66,6 +73,8 @@ interface UpiPayViewProps {
 
 export function UpiPayView({
   contacts,
+  upiApps,
+  onEditUpiApps,
   draft,
   onClearDraft,
   onRecordCompleted,
@@ -305,10 +314,11 @@ export function UpiPayView({
     }
   };
 
-  const handleOpenApp = async (app: (typeof UPI_APPS)[number]) => {
+  const handleOpenApp = async (app: UpiApp) => {
     if (!isReady || !links) return;
+    const isAndroid = /android/i.test(navigator.userAgent);
     if (isShopPayment) {
-      await handleLaunchApp(app.name, links[app.link]);
+      await handleLaunchApp(app.name, buildAppPayLink(app, links, isAndroid));
       return;
     }
     let copied = true;
@@ -321,11 +331,16 @@ export function UpiPayView({
       setError('Could not copy the UPI ID. Copy it yourself, then open your UPI app.');
       return;
     }
+    const openLink = buildOpenAppLink(app, isAndroid);
+    if (!openLink) {
+      await handleCopyAndPaySafely();
+      return;
+    }
     await handleLaunchApp(
       app.name,
-      buildOpenAppLink(app, /android/i.test(navigator.userAgent)),
+      openLink,
       false,
-      `UPI ID ${rawUpi} copied. In ${app.name}, paste it and pay ${formatINR(parsedAmount)}, then come back here to confirm.`,
+      `UPI ID ${rawUpi} copied. In ${app.name}, paste it and pay ${formatINR(parsedAmount)}, then come back here to confirm.${isAndroid ? ' If the Play Store opens, tap Open.' : ''}`,
     );
   };
 
@@ -765,7 +780,7 @@ export function UpiPayView({
 
           <div
             ref={qrWrapperRef}
-            className={`${showQr ? 'flex' : 'hidden lg:flex'} mt-4 p-5 bg-white border border-slate-200 rounded-xl items-center justify-center`}
+            className={`${showQr ? 'flex' : 'hidden lg:flex'} qr-paper mt-4 p-5 bg-white border border-slate-200 rounded-xl items-center justify-center`}
           >
             {links ? (
               <QRCodeSVG
@@ -814,19 +829,44 @@ export function UpiPayView({
                 </p>
               </div>
 
-              <div className="grid grid-cols-3 gap-2">
-                {UPI_APPS.map((app) => (
+              <div className="grid grid-cols-4 gap-x-2 gap-y-3">
+                {UPI_APPS.filter((app) => upiApps.includes(app.id)).map((app) => (
                   <button
-                    key={app.name}
+                    key={app.id}
                     type="button"
                     disabled={submitting}
                     onClick={() => handleOpenApp(app)}
-                    className="min-h-14 px-2 text-sm font-semibold text-white bg-blue-700 hover:bg-blue-800 disabled:opacity-60 rounded-xl transition-colors"
+                    aria-label={`Pay with ${app.name}`}
+                    className="flex flex-col items-center gap-1.5 text-[11px] font-medium text-slate-700 disabled:opacity-60 active:scale-95 transition-transform"
                   >
+                    <UpiAppIcon id={app.id} />
                     {app.name}
                   </button>
                 ))}
+                <button
+                  type="button"
+                  disabled={submitting}
+                  onClick={() => handleLaunchApp('your UPI app', links.generic)}
+                  aria-label="Show all UPI apps on this phone"
+                  className="flex flex-col items-center gap-1.5 text-[11px] font-medium text-slate-700 disabled:opacity-60 active:scale-95 transition-transform"
+                >
+                  <span className="w-12 h-12 rounded-2xl bg-slate-100 border border-slate-200 text-slate-600 flex items-center justify-center">
+                    <LayoutGrid className="w-5 h-5" />
+                  </span>
+                  All apps
+                </button>
               </div>
+              <p className="text-left text-xs text-slate-500 leading-relaxed">
+                {!isShopPayment &&
+                  'All apps opens your phone\u2019s list with the payment filled in, but your UPI app may decline it for a personal ID. '}
+                <button
+                  type="button"
+                  onClick={onEditUpiApps}
+                  className="!min-h-0 font-medium text-blue-700 underline underline-offset-2"
+                >
+                  Choose your apps
+                </button>
+              </p>
 
               <button
                 type="button"

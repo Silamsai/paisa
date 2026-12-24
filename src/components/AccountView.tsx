@@ -350,7 +350,7 @@ export function AccountView({
             Let anyone scan to pay you directly
           </p>
 
-          <div className="mt-4 p-4 border border-slate-200 rounded-xl bg-white">
+          <div className="qr-paper mt-4 p-4 border border-slate-200 rounded-xl bg-white">
             {receiveQrLink ? (
               <QRCodeSVG
                 value={receiveQrLink}

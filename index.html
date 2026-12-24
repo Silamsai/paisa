@@ -28,6 +28,14 @@
       href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap"
       rel="stylesheet"
     />
+    <script>
+      // Apply dark mode before the first paint
+      try {
+        var t = JSON.parse(localStorage.getItem('paisa_settings') || '{}').theme;
+        if (t === 'dark' || (t === 'system' && matchMedia('(prefers-color-scheme: dark)').matches))
+          document.documentElement.classList.add('dark');
+      } catch (e) {}
+    </script>
   </head>
   <body class="bg-[#f4f6fa] text-slate-900 antialiased selection:bg-blue-100 selection:text-blue-900">
     <div id="root"></div>

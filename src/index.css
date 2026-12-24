@@ -54,6 +54,69 @@
   font-variant-numeric: tabular-nums;
 }
 
+.side-menu {
+  animation: side-menu-in 180ms ease-out;
+}
+@keyframes side-menu-in {
+  from { transform: translateX(-100%); }
+}
+
+.hide-amounts :is(.tabular-nums, .recharts-wrapper) {
+  filter: blur(8px);
+  user-select: none;
+}
+
+/* Dark mode: the slate scale is flipped, so surfaces, borders and text follow.
+   Screen only, so printed reports stay black on white. */
+@media screen {
+  html.dark {
+    color-scheme: dark;
+    --color-slate-50: #1a2536;
+    --color-slate-100: #1f2b3f;
+    --color-slate-200: #2c3a51;
+    --color-slate-300: #42516a;
+    --color-slate-400: #8291a9;
+    --color-slate-500: #9aa9bf;
+    --color-slate-600: #b6c2d3;
+    --color-slate-700: #cbd5e1;
+    --color-slate-800: #e2e8f0;
+    --color-slate-900: #f1f5f9;
+    --color-blue-50: #172a50;
+    --color-blue-100: #1d3566;
+    --color-blue-200: #2b4c8f;
+    --color-amber-50: #35280e;
+    --color-emerald-50: #0e3027;
+    --color-emerald-100: #144236;
+    --color-red-50: #3b181b;
+    --color-red-200: #6e2a2f;
+  }
+
+  html.dark .bg-white { background-color: #131c2b; }
+  html.dark .bg-white\/95 { background-color: rgb(19 28 43 / 0.95); }
+  html.dark .bg-\[\#f4f6fa\] { background-color: #0b1220; }
+  html.dark .border-\[\#f4f6fa\] { border-color: #0b1220; }
+  html.dark .qr-paper { background-color: #ffffff; }
+
+  /* These sit under white text, so they stay dark */
+  html.dark .bg-slate-900 { background-color: #060b14; }
+  html.dark .bg-slate-900:is(button) { background-color: #334155; }
+  html.dark .bg-slate-900 .text-slate-300 { color: #cbd5e1; }
+
+  html.dark :is(.text-blue-700, .text-blue-800, .text-blue-900) { color: #8fb4ff; }
+  html.dark .text-amber-700 { color: #fbbf24; }
+  html.dark :is(.text-emerald-700, .text-emerald-800) { color: #4ade9f; }
+  html.dark :is(.text-red-700, .text-red-900) { color: #fca5a5; }
+  html.dark .text-blue-200 { color: #bfdbfe; }
+
+  html.dark .recharts-cartesian-grid line { stroke: #2c3a51; }
+  html.dark .recharts-default-tooltip {
+    background-color: #1f2b3f !important;
+    border-color: #42516a !important;
+  }
+  html.dark .recharts-tooltip-cursor { fill: #1f2b3f; }
+  html.dark .recharts-bar-rectangle path[fill='#1d4ed8'] { fill: #6b9bff; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;

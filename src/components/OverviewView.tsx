@@ -35,6 +35,7 @@ interface OverviewViewProps {
   transactions: Transaction[];
   contacts: Contact[];
   monthlyBudget: number;
+  hideAmounts: boolean;
   loading: boolean;
   onNavigate: (tab: NavTab) => void;
   onOpenNewTransaction: (defaults?: Partial<Transaction>) => void;
@@ -56,6 +57,7 @@ export function OverviewView({
   transactions,
   contacts,
   monthlyBudget,
+  hideAmounts,
   loading,
   onNavigate,
   onOpenNewTransaction,
@@ -508,7 +510,7 @@ export function OverviewView({
     monthlyBudget > 0 ? Math.min(100, Math.round((metrics.sentThisMonth / monthlyBudget) * 100)) : 0;
 
   return (
-    <div className="flex flex-col gap-5 sm:gap-6">
+    <div className={`${hideAmounts ? 'hide-amounts' : ''} flex flex-col gap-5 sm:gap-6`}>
       {quickActionsBar}
 
       {/* 2x2 mobile / 4-col desktop KPI grid */}

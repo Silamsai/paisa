@@ -15,6 +15,7 @@ import {
   Plus,
   QrCode,
   ScanLine,
+  Settings,
   UserCircle,
   Users,
 } from 'lucide-react';
@@ -26,6 +27,8 @@ import { OverviewView } from './components/OverviewView';
 import { PaisaLogo } from './components/PaisaLogo';
 import { PendingDuesView } from './components/PendingDuesView';
 import { PWAInstallButton } from './components/PWAInstallButton';
+import { SettingsView } from './components/SettingsView';
+import { SideMenu } from './components/SideMenu';
 import { SignInView } from './components/SignInView';
 import { TransactionModal } from './components/TransactionModal';
 import { TransactionsView } from './components/TransactionsView';
@@ -55,6 +58,7 @@ import {
   type ContactInput,
   type TransactionInput,
 } from './lib/firestoreService';
+import { useSettings } from './lib/settings';
 import { todayIso } from './lib/upi';
 import type {
   Contact,
@@ -73,6 +77,7 @@ const NAV_ITEMS: Array<{ id: NavTab; label: string; icon: typeof Home }> = [
   { id: 'upi', label: 'Scan & Pay', icon: QrCode },
   { id: 'contacts', label: 'Contacts', icon: Users },
   { id: 'account', label: 'Account', icon: UserCircle },
+  { id: 'settings', label: 'Settings', icon: Settings },
 ];
 
 const TAB_TITLES: Record<NavTab, string> = {
@@ -82,6 +87,7 @@ const TAB_TITLES: Record<NavTab, string> = {
   upi: 'Scan & Pay',
   contacts: 'Contacts',
   account: 'Account & Reports',
+  settings: 'Settings',
 };
 
 const ACTIVE_UPI_KEY = 'paisa_active_upi_attempt';
@@ -109,6 +115,9 @@ function PaisaApp() {
   const [dataLoading, setDataLoading] = useState(true);
 
   const [activeTab, setActiveTab] = useState<NavTab>('overview');
+  const [menuOpen, setMenuOpen] = useState(false);
+  const closeMenu = useCallback(() => setMenuOpen(false), []);
+  const { settings, updateSettings } = useSettings();
   const [upiDraft, setUpiDraft] = useState<UpiDraft | null>(null);
   const [returnAttempt, setReturnAttempt] = useState<ActiveUpiAttempt | null>(null);
   const [toast, setToast] = useState<string | null>(null);
@@ -177,6 +186,7 @@ function PaisaApp() {
         }
         setReturnAttempt(null);
         setUpiDraft(null);
+        setMenuOpen(false);
         setProfile(null);
         setTransactions([]);
         setContacts([]);
@@ -718,15 +728,20 @@ function PaisaApp() {
       <div className="flex-1 min-w-0 flex flex-col">
         <header className="sticky top-0 z-20 h-[calc(3.5rem+env(safe-area-inset-top))] pt-[env(safe-area-inset-top)] lg:h-16 bg-white/95 backdrop-blur-md border-b border-slate-200 px-4 sm:px-8 flex items-center justify-between gap-4 print:hidden">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="lg:hidden">
-              {activeTab === 'overview' ? (
-                <PaisaLogo size="sm" />
-              ) : (
-                <h1 className="font-display text-base font-semibold text-slate-900 truncate whitespace-nowrap">
-                  {TAB_TITLES[activeTab]}
-                </h1>
-              )}
-            </div>
+            <button
+              type="button"
+              onClick={() => setMenuOpen(true)}
+              aria-label="Open menu"
+              aria-haspopup="dialog"
+              className="lg:hidden flex items-center justify-center shrink-0"
+            >
+              <PaisaLogo size="md" showWordmark={activeTab === 'overview'} />
+            </button>
+            {activeTab !== 'overview' && (
+              <h1 className="lg:hidden font-display text-base font-semibold text-slate-900 truncate">
+                {TAB_TITLES[activeTab]}
+              </h1>
+            )}
             <h1 className="hidden lg:block font-display text-xl font-semibold text-slate-900 truncate whitespace-nowrap">
               {TAB_TITLES[activeTab]}
             </h1>
@@ -761,6 +776,7 @@ function PaisaApp() {
               transactions={transactions}
               contacts={contacts}
               monthlyBudget={profile?.monthlyBudget || 0}
+              hideAmounts={settings.hideAmounts}
               loading={dataLoading}
               onNavigate={handleNavigate}
               onOpenNewTransaction={(defaults) =>
@@ -800,6 +816,8 @@ function PaisaApp() {
           {activeTab === 'upi' && (
             <UpiPayView
               contacts={contacts}
+              upiApps={settings.upiApps}
+              onEditUpiApps={() => handleNavigate('settings')}
               draft={upiDraft}
               onClearDraft={handleClearUpiDraft}
               onRecordCompleted={handleRecordUpiCompleted}
@@ -843,8 +861,30 @@ function PaisaApp() {
             </div>
             </>
           )}
+
+          {activeTab === 'settings' && (
+            <SettingsView
+              settings={settings}
+              onChange={updateSettings}
+              onOpenAccount={() => handleNavigate('account')}
+              onSignOut={handleSignOut}
+            />
+          )}
         </main>
       </div>
+
+      {menuOpen && (
+        <SideMenu
+          name={profile?.displayName || user.displayName || 'Account'}
+          email={user.email || ''}
+          activeTab={activeTab}
+          pendingCount={pendingCount}
+          onNavigate={handleNavigate}
+          onPay={(mode) => handleStartUpiPay({ mode })}
+          onSignOut={handleSignOut}
+          onClose={closeMenu}
+        />
+      )}
 
       {/* Add / Edit / Settle Modal */}
       <TransactionModal

@@ -1,0 +1,153 @@
+import { useEffect, useRef } from 'react';
+import {
+  ArrowLeftRight,
+  AtSign,
+  Clock,
+  Home,
+  LogOut,
+  ScanLine,
+  Settings,
+  UserCircle,
+  Users,
+  X,
+} from 'lucide-react';
+import { PaisaLogo } from './PaisaLogo';
+import type { NavTab } from '../types/finance';
+
+interface SideMenuProps {
+  name: string;
+  email: string;
+  activeTab: NavTab;
+  pendingCount: number;
+  onNavigate: (tab: NavTab) => void;
+  onPay: (mode: 'scan' | 'pay') => void;
+  onSignOut: () => void;
+  onClose: () => void;
+}
+
+/** Phone menu opened from the logo. Lists every section of the app. */
+export function SideMenu({
+  name,
+  email,
+  activeTab,
+  pendingCount,
+  onNavigate,
+  onPay,
+  onSignOut,
+  onClose,
+}: SideMenuProps) {
+  const closeRef = useRef<HTMLButtonElement | null>(null);
+
+  useEffect(() => {
+    closeRef.current?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    document.addEventListener('keydown', onKey);
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      document.body.style.overflow = previous;
+    };
+  }, [onClose]);
+
+  const groups = [
+    {
+      title: 'Pay',
+      items: [
+        { label: 'Scan & Pay', icon: ScanLine, run: () => onPay('scan') },
+        { label: 'Pay to UPI ID', icon: AtSign, run: () => onPay('pay') },
+        { label: 'Contacts', icon: Users, tab: 'contacts' as NavTab },
+      ],
+    },
+    {
+      title: 'Your money',
+      items: [
+        { label: 'Home', icon: Home, tab: 'overview' as NavTab },
+        { label: 'History', icon: ArrowLeftRight, tab: 'transactions' as NavTab },
+        { label: 'Pending Dues', icon: Clock, tab: 'pending' as NavTab },
+      ],
+    },
+    {
+      title: 'You',
+      items: [
+        { label: 'Account & Reports', icon: UserCircle, tab: 'account' as NavTab },
+        { label: 'Settings', icon: Settings, tab: 'settings' as NavTab },
+      ],
+    },
+  ];
+
+  return (
+    <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label="Menu">
+      <div className="absolute inset-0 bg-slate-950/50" onClick={onClose} />
+      <aside className="side-menu relative w-72 max-w-[84vw] h-full bg-white flex flex-col pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]">
+        <div className="h-14 pl-4 pr-2 flex items-center justify-between border-b border-slate-200 shrink-0">
+          <PaisaLogo size="sm" />
+          <button
+            ref={closeRef}
+            type="button"
+            onClick={onClose}
+            aria-label="Close menu"
+            className="flex items-center justify-center text-slate-500 rounded-lg"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        <div className="px-4 py-4 flex items-center gap-3 shrink-0">
+          <span className="w-11 h-11 rounded-full bg-blue-700 text-white font-display font-semibold flex items-center justify-center shrink-0">
+            {(name || email || 'U').slice(0, 1).toUpperCase()}
+          </span>
+          <span className="min-w-0">
+            <span className="block text-sm font-semibold text-slate-900 truncate">{name}</span>
+            <span className="block text-xs text-slate-500 truncate">{email}</span>
+          </span>
+        </div>
+
+        <nav aria-label="All sections" className="flex-1 overflow-y-auto px-2 pb-2">
+          {groups.map((group) => (
+            <div key={group.title} className="py-2 border-t border-slate-100">
+              <p className="px-3 py-1 text-xs font-medium text-slate-500">{group.title}</p>
+              {group.items.map((item) => {
+                const Icon = item.icon;
+                const tab = 'tab' in item ? item.tab : undefined;
+                const active = tab !== undefined && tab === activeTab;
+                return (
+                  <button
+                    key={item.label}
+                    type="button"
+                    aria-current={active ? 'page' : undefined}
+                    onClick={() => {
+                      onClose();
+                      if ('run' in item && item.run) item.run();
+                      else if (tab) onNavigate(tab);
+                    }}
+                    className={`w-full min-h-11 px-3 flex items-center gap-3 text-sm font-medium rounded-xl text-left ${
+                      active ? 'bg-blue-50 text-blue-700' : 'text-slate-700'
+                    }`}
+                  >
+                    <Icon className="w-5 h-5 shrink-0" />
+                    <span className="flex-1">{item.label}</span>
+                    {tab === 'pending' && pendingCount > 0 && (
+                      <span className="font-mono text-xs text-amber-700 tabular-nums">{pendingCount}</span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          ))}
+        </nav>
+
+        <button
+          type="button"
+          onClick={onSignOut}
+          className="shrink-0 min-h-14 px-5 flex items-center gap-3 text-sm font-medium text-red-700 border-t border-slate-200"
+        >
+          <LogOut className="w-5 h-5" />
+          Sign Out
+        </button>
+      </aside>
+    </div>
+  );
+}
