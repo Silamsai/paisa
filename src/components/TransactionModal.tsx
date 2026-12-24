@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { X } from 'lucide-react';
+import { ChevronDown, X } from 'lucide-react';
 import { todayIso } from '../lib/upi';
 import {
   CATEGORIES,
@@ -17,6 +17,8 @@ interface TransactionModalProps {
   mode: 'create' | 'edit' | 'settle';
   initial?: Partial<Transaction>;
   contacts: Contact[];
+  /** Past entries, used to suggest names and their usual category. */
+  transactions: Transaction[];
   onClose: () => void;
   onSaveCreate: (input: TransactionInput) => Promise<void>;
   onSaveEdit: (
@@ -35,6 +37,7 @@ export function TransactionModal({
   mode,
   initial,
   contacts,
+  transactions,
   onClose,
   onSaveCreate,
   onSaveEdit,
@@ -56,6 +59,7 @@ export function TransactionModal({
 
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [showMore, setShowMore] = useState(false);
 
   useEffect(() => {
     if (!open) return;
@@ -72,25 +76,49 @@ export function TransactionModal({
     setDate(mode === 'settle' ? todayIso() : initial?.date || todayIso());
     setDueDate(initial?.dueDate || '');
     setNotes(initial?.notes || '');
+    setShowMore(mode === 'edit' || initial?.status === 'pending');
     setError(null);
   }, [open, mode, initial]);
 
   if (!open) return null;
 
-  const handleSelectContact = (id: string) => {
-    setContactId(id);
-    const found = contacts.find((c) => c.id === id);
-    if (found) {
-      setPayeeName(found.name);
-      setPayeeUpiId(found.upiId);
-      setCategory(found.category);
+  const names = Array.from(
+    new Map(
+      [...contacts.map((c) => c.name), ...transactions.map((t) => t.payeeName)].map(
+        (name) => [name.trim().toLowerCase(), name.trim()] as const,
+      ),
+    ).values(),
+  );
+
+  const handleNameChange = (name: string) => {
+    setPayeeName(name);
+    const key = name.trim().toLowerCase();
+    const contact = contacts.find((c) => c.name.trim().toLowerCase() === key);
+    if (contact) {
+      setContactId(contact.id);
+      setPayeeUpiId(contact.upiId);
+    } else if (contactId) {
+      setContactId('');
+      setPayeeUpiId('');
     }
+    // Use the category from the latest entry with this person or place
+    const latest = transactions
+      .filter((t) => t.direction === direction && t.payeeName.trim().toLowerCase() === key)
+      .sort((a, b) => b.date.localeCompare(a.date))[0];
+    if (latest) setCategory(latest.category);
+    else if (contact && direction === 'sent') setCategory(contact.category);
+  };
+
+  const handleDirectionChange = (next: TransactionDirection) => {
+    setDirection(next);
+    if (next === 'received' && category === 'Food & Dining') setCategory('Salary & Income');
+    if (next === 'sent' && category === 'Salary & Income') setCategory('Food & Dining');
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    // The description is optional, so fall back to what the money was for
-    const savedTitle = title.trim() || category;
+    // The description is optional, so fall back to who the money involved
+    const savedTitle = title.trim() || payeeName;
     setError(null);
     setSaving(true);
     try {
@@ -240,111 +268,66 @@ export function TransactionModal({
             </>
           ) : (
             <>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div className="inline-flex items-center p-1 bg-slate-100 rounded-lg">
-                  {(['sent', 'received'] as const).map((d) => (
-                    <button
-                      key={d}
-                      type="button"
-                      onClick={() => setDirection(d)}
-                      className={`flex-1 px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
-                        direction === d
-                          ? 'bg-white text-slate-900 shadow-xs'
-                          : 'text-slate-600 hover:text-slate-900'
-                      }`}
-                    >
-                      {d === 'sent' ? 'Money Sent' : 'Received'}
-                    </button>
-                  ))}
-                </div>
-
-                <div className="inline-flex items-center p-1 bg-slate-100 rounded-lg">
-                  {(['completed', 'pending'] as const).map((s) => (
-                    <button
-                      key={s}
-                      type="button"
-                      disabled={mode === 'edit'}
-                      onClick={() => setStatus(s)}
-                      className={`flex-1 px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap disabled:opacity-60 ${
-                        status === s
-                          ? 'bg-white text-slate-900 shadow-xs'
-                          : 'text-slate-600 hover:text-slate-900'
-                      }`}
-                    >
-                      {s === 'completed' ? 'Completed' : 'Pending'}
-                    </button>
-                  ))}
-                </div>
+              <div className="grid grid-cols-2 p-1 bg-slate-100 rounded-lg">
+                {(['sent', 'received'] as const).map((d) => (
+                  <button
+                    key={d}
+                    type="button"
+                    aria-pressed={direction === d}
+                    onClick={() => handleDirectionChange(d)}
+                    className={`px-3 py-2 text-sm font-medium rounded-md transition-colors whitespace-nowrap ${
+                      direction === d ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'
+                    }`}
+                  >
+                    {d === 'sent' ? 'Gone out' : 'Came in'}
+                  </button>
+                ))}
               </div>
 
-              {contacts.length > 0 && (
-                <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">
-                    Saved payee (optional)
-                  </label>
-                  <select
-                    value={contactId}
-                    onChange={(e) => handleSelectContact(e.target.value)}
-                    className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-blue-600"
-                  >
-                    <option value="">Custom payee / place</option>
-                    {contacts.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.name}
-                        {c.upiId ? ` (${c.upiId})` : ''}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              )}
-
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">Description (optional)</label>
+                <label htmlFor="tx-amount" className="block text-xs font-medium text-slate-700 mb-1">
+                  Amount (₹)
+                </label>
                 <input
-                  type="text"
-                  maxLength={120}
-                  value={title}
-                  onChange={(e) => setTitle(e.target.value)}
-                  placeholder="e.g. Monthly rent, Groceries, Freelance invoice"
-                  className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600"
+                  id="tx-amount"
+                  type="number"
+                  inputMode="decimal"
+                  required
+                  autoFocus={mode === 'create'}
+                  min="0.01"
+                  step="0.01"
+                  value={amount}
+                  onChange={(e) => setAmount(e.target.value)}
+                  placeholder="0"
+                  className="w-full px-3 py-2.5 text-2xl font-mono font-semibold border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600 tabular-nums"
                 />
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">
-                    Who / where
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    maxLength={80}
-                    value={payeeName}
-                    onChange={(e) => setPayeeName(e.target.value)}
-                    placeholder="Person or shop name"
-                    className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">
-                    Amount (INR)
-                  </label>
-                  <input
-                    type="number"
-                    inputMode="decimal"
-                    required
-                    min="0.01"
-                    step="0.01"
-                    value={amount}
-                    onChange={(e) => setAmount(e.target.value)}
-                    placeholder="0.00"
-                    className="w-full px-3 py-2 text-sm font-mono border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600 tabular-nums"
-                  />
-                </div>
+              <div>
+                <label htmlFor="tx-name" className="block text-xs font-medium text-slate-700 mb-1">
+                  {direction === 'sent' ? 'Paid to' : 'Came from'}
+                </label>
+                <input
+                  id="tx-name"
+                  type="text"
+                  required
+                  maxLength={80}
+                  list="tx-names"
+                  autoComplete="off"
+                  value={payeeName}
+                  onChange={(e) => handleNameChange(e.target.value)}
+                  placeholder="Person or shop name"
+                  className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600"
+                />
+                <datalist id="tx-names">
+                  {names.map((name) => (
+                    <option key={name} value={name} />
+                  ))}
+                </datalist>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="min-w-0">
                   <label className="block text-xs font-medium text-slate-700 mb-1">Category</label>
                   <select
                     value={category}
@@ -358,28 +341,12 @@ export function TransactionModal({
                     ))}
                   </select>
                 </div>
-                <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">Method</label>
-                  <select
-                    value={paymentMethod}
-                    onChange={(e) => setPaymentMethod(e.target.value as PaymentMethod)}
-                    className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-blue-600"
-                  >
-                    {(['upi', 'bank', 'card', 'cash'] as const).map((m) => (
-                      <option key={m} value={m}>
-                        {PAYMENT_METHOD_LABELS[m]}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">
-                    {status === 'pending' ? 'Entry date' : 'Payment date'}
+                <div className="min-w-0">
+                  <label htmlFor="tx-date" className="block text-xs font-medium text-slate-700 mb-1">
+                    Date
                   </label>
                   <input
+                    id="tx-date"
                     type="date"
                     required
                     value={date}
@@ -387,63 +354,124 @@ export function TransactionModal({
                     className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600"
                   />
                 </div>
-                {status === 'pending' ? (
+              </div>
+
+              <button
+                type="button"
+                aria-expanded={showMore}
+                onClick={() => setShowMore((v) => !v)}
+                className="inline-flex items-center gap-1.5 text-xs font-medium text-blue-700"
+              >
+                <ChevronDown className={`w-4 h-4 transition-transform ${showMore ? 'rotate-180' : ''}`} />
+                {showMore ? 'Fewer details' : 'More details'}
+              </button>
+
+              {showMore && (
+                <>
+                  <div className="flex items-center p-1 bg-slate-100 rounded-lg">
+                    {(['completed', 'pending'] as const).map((s) => (
+                      <button
+                        key={s}
+                        type="button"
+                        disabled={mode === 'edit'}
+                        onClick={() => setStatus(s)}
+                        className={`flex-1 px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap disabled:opacity-60 ${
+                          status === s
+                            ? 'bg-white text-slate-900 shadow-xs'
+                            : 'text-slate-600 hover:text-slate-900'
+                        }`}
+                      >
+                        {s === 'completed' ? 'Done' : 'Pending'}
+                      </button>
+                    ))}
+                  </div>
+
                   <div>
-                    <label className="block text-xs font-medium text-slate-700 mb-1">
-                      Due date (optional)
-                    </label>
+                    <label className="block text-xs font-medium text-slate-700 mb-1">Description (optional)</label>
                     <input
-                      type="date"
-                      value={dueDate}
-                      onChange={(e) => setDueDate(e.target.value)}
+                      type="text"
+                      maxLength={120}
+                      value={title}
+                      onChange={(e) => setTitle(e.target.value)}
+                      placeholder="e.g. Monthly rent, Groceries, Freelance invoice"
                       className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600"
                     />
                   </div>
-                ) : (
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-xs font-medium text-slate-700 mb-1">Method</label>
+                      <select
+                        value={paymentMethod}
+                        onChange={(e) => setPaymentMethod(e.target.value as PaymentMethod)}
+                        className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-blue-600"
+                      >
+                        {(['upi', 'bank', 'card', 'cash'] as const).map((m) => (
+                          <option key={m} value={m}>
+                            {PAYMENT_METHOD_LABELS[m]}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    {status === 'pending' ? (
+                      <div>
+                        <label className="block text-xs font-medium text-slate-700 mb-1">
+                          Due date (optional)
+                        </label>
+                        <input
+                          type="date"
+                          value={dueDate}
+                          onChange={(e) => setDueDate(e.target.value)}
+                          className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600"
+                        />
+                      </div>
+                    ) : (
+                      <div>
+                        <label className="block text-xs font-medium text-slate-700 mb-1">
+                          UPI Ref / UTR (optional)
+                        </label>
+                        <input
+                          type="text"
+                          maxLength={60}
+                          value={upiRef}
+                          onChange={(e) => setUpiRef(e.target.value)}
+                          placeholder="Reference number"
+                          className="w-full px-3 py-2 text-sm font-mono border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600"
+                        />
+                      </div>
+                    )}
+                  </div>
+
                   <div>
                     <label className="block text-xs font-medium text-slate-700 mb-1">
-                      UPI Ref / UTR (optional)
+                      UPI ID (optional)
                     </label>
                     <input
                       type="text"
-                      maxLength={60}
-                      value={upiRef}
-                      onChange={(e) => setUpiRef(e.target.value)}
-                      placeholder="Reference number"
+                      maxLength={100}
+                      autoCapitalize="none"
+                      autoCorrect="off"
+                      spellCheck={false}
+                      value={payeeUpiId}
+                      onChange={(e) => setPayeeUpiId(e.target.value)}
+                      placeholder="name@okaxis"
                       className="w-full px-3 py-2 text-sm font-mono border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600"
                     />
                   </div>
-                )}
-              </div>
 
-              <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">
-                  UPI ID (optional)
-                </label>
-                <input
-                  type="text"
-                  maxLength={100}
-                  autoCapitalize="none"
-                  autoCorrect="off"
-                  spellCheck={false}
-                  value={payeeUpiId}
-                  onChange={(e) => setPayeeUpiId(e.target.value)}
-                  placeholder="name@okaxis"
-                  className="w-full px-3 py-2 text-sm font-mono border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">Notes</label>
-                <input
-                  type="text"
-                  maxLength={400}
-                  value={notes}
-                  onChange={(e) => setNotes(e.target.value)}
-                  placeholder="Optional details"
-                  className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600"
-                />
-              </div>
+                  <div>
+                    <label className="block text-xs font-medium text-slate-700 mb-1">Notes</label>
+                    <input
+                      type="text"
+                      maxLength={400}
+                      value={notes}
+                      onChange={(e) => setNotes(e.target.value)}
+                      placeholder="Optional details"
+                      className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600"
+                    />
+                  </div>
+                </>
+              )}
             </>
           )}
 

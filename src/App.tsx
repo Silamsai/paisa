@@ -54,7 +54,9 @@ import {
   type ContactInput,
   type TransactionInput,
 } from './lib/firestoreService';
+import { rememberPayment, takeStartedPayment, type PayApp, type StartedPayment } from './lib/payApps';
 import { useSettings } from './lib/settings';
+import { todayIso } from './lib/upi';
 import type {
   Contact,
   NavTab,
@@ -82,6 +84,9 @@ const TAB_TITLES: Record<NavTab, string> = {
   settings: 'Settings',
 };
 
+// Reports add up what is loaded, so this must stay above the number of saved entries
+const MAX_TRANSACTIONS = 5000;
+
 function PaisaApp() {
   const [authReady, setAuthReady] = useState(false);
   const [user, setUser] = useState<User | null>(null);
@@ -96,6 +101,7 @@ function PaisaApp() {
   const [menuOpen, setMenuOpen] = useState(false);
   const closeMenu = useCallback(() => setMenuOpen(false), []);
   const { settings, updateSettings } = useSettings();
+  const [payingWith, setPayingWith] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
 
   const [modalState, setModalState] = useState<{
@@ -121,6 +127,30 @@ function PaisaApp() {
     }
   }, []);
 
+  const openPaidForm = useCallback((payment: StartedPayment | null) => {
+    setPayingWith(null);
+    setModalState({
+      open: true,
+      mode: 'create',
+      initial: payment
+        ? { date: payment.date, notes: `Paid with ${payment.appName}` }
+        : undefined,
+    });
+  }, []);
+
+  // Coming back from a UPI app opens the form to save what was paid
+  useEffect(() => {
+    if (!authReady || !user) return;
+    const onReturn = () => {
+      if (document.visibilityState !== 'visible') return;
+      const payment = takeStartedPayment();
+      if (payment) openPaidForm(payment);
+    };
+    onReturn();
+    document.addEventListener('visibilitychange', onReturn);
+    return () => document.removeEventListener('visibilitychange', onReturn);
+  }, [authReady, user, openPaidForm]);
+
   // Each screen starts at the top instead of keeping the last scroll position
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -131,6 +161,8 @@ function PaisaApp() {
       setUser(currentUser);
       setAuthReady(true);
       if (!currentUser) {
+        takeStartedPayment();
+        setPayingWith(null);
         setMenuOpen(false);
         setProfile(null);
         setTransactions([]);
@@ -160,7 +192,7 @@ function PaisaApp() {
     const txQuery = query(
       collection(db, txPath),
       where('ownerId', '==', uid),
-      limit(250),
+      limit(MAX_TRANSACTIONS),
     );
     const unsubTx = onSnapshot(
       txQuery,
@@ -226,10 +258,16 @@ function PaisaApp() {
     setActiveTab(tab);
   };
 
+  const handleOpenPayApp = (app: PayApp) => {
+    rememberPayment({ appName: app.name, date: todayIso() });
+    setPayingWith(app.name);
+    window.location.href = app.link;
+  };
+
   const handleCreateTransaction = async (input: TransactionInput) => {
     if (!uid) return;
     await createTransaction(uid, input);
-    showToast(input.status === 'pending' ? 'Saved to Pending Dues.' : 'Transaction logged.');
+    showToast(input.status === 'pending' ? 'Saved to Pending Dues.' : 'Entry saved.');
   };
 
   const handleUpdateTransaction = async (
@@ -485,7 +523,9 @@ function PaisaApp() {
           {activeTab === 'overview' && (
             <OverviewView
               transactions={transactions}
-              contacts={contacts}
+              payingWith={payingWith}
+              onOpenPayApp={handleOpenPayApp}
+              onEnterDetails={() => openPaidForm(takeStartedPayment())}
               monthlyBudget={profile?.monthlyBudget || 0}
               hideAmounts={settings.hideAmounts}
               loading={dataLoading}
@@ -589,6 +629,7 @@ function PaisaApp() {
         mode={modalState.mode}
         initial={modalState.initial}
         contacts={contacts}
+        transactions={transactions}
         onClose={() => setModalState({ open: false, mode: 'create' })}
         onSaveCreate={handleCreateTransaction}
         onSaveEdit={handleUpdateTransaction}

@@ -8,18 +8,9 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import {
-  ArrowDownLeft,
-  ArrowUpRight,
-  Check,
-  Clock,
-  Database,
-  Pencil,
-  Plus,
-  Search,
-  Users,
-  X,
-} from 'lucide-react';
+import { ArrowDownLeft, ArrowUpRight, Check, Database, Pencil, Plus, X } from 'lucide-react';
+import { PayAppsCard } from './PayAppsCard';
+import type { PayApp } from '../lib/payApps';
 import {
   currentMonthKey,
   formatCompactINR,
@@ -27,11 +18,13 @@ import {
   formatINR,
   todayIso,
 } from '../lib/upi';
-import type { Contact, NavTab, Transaction } from '../types/finance';
+import type { NavTab, Transaction } from '../types/finance';
 
 interface OverviewViewProps {
   transactions: Transaction[];
-  contacts: Contact[];
+  payingWith: string | null;
+  onOpenPayApp: (app: PayApp) => void;
+  onEnterDetails: () => void;
   monthlyBudget: number;
   hideAmounts: boolean;
   loading: boolean;
@@ -40,6 +33,14 @@ interface OverviewViewProps {
   onUpdateBudget: (budget: number) => Promise<void>;
   onSeedSampleData: () => Promise<void>;
 }
+
+type Period = 'month' | 'last' | 'all';
+
+const PERIODS: Array<{ id: Period; label: string }> = [
+  { id: 'month', label: 'This month' },
+  { id: 'last', label: 'Last month' },
+  { id: 'all', label: 'Overall' },
+];
 
 const CATEGORY_BAR_COLORS = [
   'bg-blue-700',
@@ -50,9 +51,17 @@ const CATEGORY_BAR_COLORS = [
   'bg-slate-400',
 ];
 
+function lastMonthKey(): string {
+  const now = new Date();
+  const dt = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+  return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}`;
+}
+
 export function OverviewView({
   transactions,
-  contacts,
+  payingWith,
+  onOpenPayApp,
+  onEnterDetails,
   monthlyBudget,
   hideAmounts,
   loading,
@@ -61,7 +70,7 @@ export function OverviewView({
   onUpdateBudget,
   onSeedSampleData,
 }: OverviewViewProps) {
-  const [searchQuery, setSearchQuery] = useState('');
+  const [period, setPeriod] = useState<Period>('month');
   const [seeding, setSeeding] = useState(false);
   const [editingBudget, setEditingBudget] = useState(false);
   const [budgetDraft, setBudgetDraft] = useState(String(monthlyBudget || ''));
@@ -69,96 +78,100 @@ export function OverviewView({
 
   const monthKey = currentMonthKey();
   const today = todayIso();
+  const periodLabel = PERIODS.find((p) => p.id === period)?.label ?? '';
 
+  // Dues and the budget don't depend on the chosen period
   const metrics = useMemo(() => {
-    let sentThisMonth = 0;
-    let receivedThisMonth = 0;
-    let totalSentAll = 0;
-    let totalReceivedAll = 0;
-    let pendingToPay = 0;
-    let pendingToPayCount = 0;
-    let overdueCount = 0;
-    let pendingToReceive = 0;
-    let pendingToReceiveCount = 0;
-
+    const totals = {
+      sentThisMonth: 0,
+      pendingToPay: 0,
+      pendingToPayCount: 0,
+      overdueCount: 0,
+      pendingToReceive: 0,
+      pendingToReceiveCount: 0,
+    };
     for (const tx of transactions) {
       if (tx.status === 'completed') {
-        if (tx.direction === 'sent') {
-          totalSentAll += tx.amount;
-          if (tx.date.startsWith(monthKey)) sentThisMonth += tx.amount;
-        } else {
-          totalReceivedAll += tx.amount;
-          if (tx.date.startsWith(monthKey)) receivedThisMonth += tx.amount;
-        }
+        if (tx.direction === 'sent' && tx.date.startsWith(monthKey)) totals.sentThisMonth += tx.amount;
+      } else if (tx.direction === 'sent') {
+        totals.pendingToPay += tx.amount;
+        totals.pendingToPayCount += 1;
+        if (tx.dueDate && tx.dueDate < today) totals.overdueCount += 1;
       } else {
-        if (tx.direction === 'sent') {
-          pendingToPay += tx.amount;
-          pendingToPayCount += 1;
-          if (tx.dueDate && tx.dueDate < today) overdueCount += 1;
-        } else {
-          pendingToReceive += tx.amount;
-          pendingToReceiveCount += 1;
-        }
+        totals.pendingToReceive += tx.amount;
+        totals.pendingToReceiveCount += 1;
+      }
+    }
+    return totals;
+  }, [transactions, monthKey, today]);
+
+  const report = useMemo(() => {
+    const prefix = period === 'month' ? monthKey : period === 'last' ? lastMonthKey() : '';
+    let cameIn = 0;
+    let goneOut = 0;
+    let count = 0;
+    const categories = new Map<string, number>();
+    const people = new Map<
+      string,
+      Pick<Transaction, 'payeeName' | 'payeeUpiId' | 'contactId' | 'category'> & {
+        totalSent: number;
+        count: number;
+        lastDate: string;
+      }
+    >();
+
+    for (const tx of transactions) {
+      if (tx.status !== 'completed' || !tx.date.startsWith(prefix)) continue;
+      count += 1;
+      if (tx.direction === 'received') {
+        cameIn += tx.amount;
+        continue;
+      }
+      goneOut += tx.amount;
+      categories.set(tx.category, (categories.get(tx.category) || 0) + tx.amount);
+
+      const key = tx.payeeName.trim().toLowerCase();
+      const person = people.get(key);
+      if (!person) {
+        people.set(key, {
+          payeeName: tx.payeeName,
+          payeeUpiId: tx.payeeUpiId,
+          contactId: tx.contactId,
+          category: tx.category,
+          totalSent: tx.amount,
+          count: 1,
+          lastDate: tx.date,
+        });
+        continue;
+      }
+      person.totalSent += tx.amount;
+      person.count += 1;
+      person.payeeUpiId ||= tx.payeeUpiId;
+      person.contactId ||= tx.contactId;
+      if (tx.date > person.lastDate) {
+        person.lastDate = tx.date;
+        person.category = tx.category;
       }
     }
 
     return {
-      sentThisMonth,
-      receivedThisMonth,
-      totalSentAll,
-      totalReceivedAll,
-      pendingToPay,
-      pendingToPayCount,
-      overdueCount,
-      pendingToReceive,
-      pendingToReceiveCount,
-      netThisMonth: receivedThisMonth - sentThisMonth,
+      cameIn,
+      goneOut,
+      left: cameIn - goneOut,
+      count,
+      categories: Array.from(categories.entries())
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 6)
+        .map(([category, amount]) => ({
+          category,
+          amount,
+          share: goneOut > 0 ? Math.round((amount / goneOut) * 100) : 0,
+        })),
+      people: Array.from(people.values())
+        .sort((a, b) => b.totalSent - a.totalSent)
+        .slice(0, 5),
     };
-  }, [transactions, monthKey, today]);
-
-  const searchResults = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    if (!q) return null;
-    const matchedContacts = contacts
-      .filter((c) => `${c.name} ${c.upiId} ${c.notes}`.toLowerCase().includes(q))
-      .slice(0, 4);
-    const matchedTx = transactions
-      .filter((t) =>
-        `${t.title} ${t.payeeName} ${t.payeeUpiId} ${t.category} ${t.upiRef}`
-          .toLowerCase()
-          .includes(q),
-      )
-      .slice(0, 4);
-    return { contacts: matchedContacts, transactions: matchedTx };
-  }, [searchQuery, contacts, transactions]);
-
-  const quickPeople = useMemo(() => {
-    const seen = new Set<string>();
-    const list: Array<{ name: string; upiId: string; contactId: string; category: string }> = [];
-    for (const c of contacts) {
-      const k = c.name.toLowerCase();
-      if (seen.has(k)) continue;
-      seen.add(k);
-      list.push({ name: c.name, upiId: c.upiId, contactId: c.id, category: c.category });
-      if (list.length >= 8) break;
-    }
-    if (list.length < 8) {
-      for (const tx of transactions) {
-        if (tx.direction !== 'sent') continue;
-        const k = tx.payeeName.toLowerCase();
-        if (seen.has(k)) continue;
-        seen.add(k);
-        list.push({
-          name: tx.payeeName,
-          upiId: tx.payeeUpiId,
-          contactId: tx.contactId,
-          category: tx.category,
-        });
-        if (list.length >= 8) break;
-      }
-    }
-    return list;
-  }, [contacts, transactions]);
+  }, [transactions, period, monthKey]);
 
   const monthlySeries = useMemo(() => {
     const now = new Date();
@@ -178,64 +191,6 @@ export function OverviewView({
       else bucket.received += tx.amount;
     }
     return buckets;
-  }, [transactions]);
-
-  const categoryBreakdown = useMemo(() => {
-    const map = new Map<string, number>();
-    let total = 0;
-    for (const tx of transactions) {
-      if (tx.status !== 'completed' || tx.direction !== 'sent') continue;
-      total += tx.amount;
-      map.set(tx.category, (map.get(tx.category) || 0) + tx.amount);
-    }
-    return Array.from(map.entries())
-      .sort((a, b) => b[1] - a[1])
-      .slice(0, 6)
-      .map(([category, amount]) => ({
-        category,
-        amount,
-        share: total > 0 ? Math.round((amount / total) * 100) : 0,
-      }));
-  }, [transactions]);
-
-  const topPayees = useMemo(() => {
-    const map = new Map<
-      string,
-      {
-        payeeName: string;
-        payeeUpiId: string;
-        contactId: string;
-        totalSent: number;
-        count: number;
-        lastDate: string;
-        category: string;
-      }
-    >();
-    for (const tx of transactions) {
-      if (tx.direction !== 'sent' || tx.status !== 'completed') continue;
-      const key = tx.payeeName.toLowerCase();
-      const prev = map.get(key);
-      if (prev) {
-        prev.totalSent += tx.amount;
-        prev.count += 1;
-        if (tx.date > prev.lastDate) prev.lastDate = tx.date;
-        if (!prev.payeeUpiId && tx.payeeUpiId) prev.payeeUpiId = tx.payeeUpiId;
-        if (!prev.contactId && tx.contactId) prev.contactId = tx.contactId;
-      } else {
-        map.set(key, {
-          payeeName: tx.payeeName,
-          payeeUpiId: tx.payeeUpiId,
-          contactId: tx.contactId,
-          totalSent: tx.amount,
-          count: 1,
-          lastDate: tx.date,
-          category: tx.category,
-        });
-      }
-    }
-    return Array.from(map.values())
-      .sort((a, b) => b.totalSent - a.totalSent)
-      .slice(0, 5);
   }, [transactions]);
 
   const recentActivity = useMemo(() => {
@@ -265,214 +220,35 @@ export function OverviewView({
     }
   };
 
-  const quickActionsBar = (
-    <div className="space-y-4">
-      {/* Global app search bar */}
-      <div className="relative">
-        <Search className="w-4 h-4 text-slate-400 absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
-        <input
-          type="search"
-          value={searchQuery}
-          onChange={(e) => setSearchQuery(e.target.value)}
-          placeholder="Search contacts, UPI ID, or payments..."
-          className="w-full h-12 pl-11 pr-10 text-sm bg-white border border-slate-200 rounded-2xl focus:outline-none focus:ring-2 focus:ring-blue-600 focus:border-blue-600"
-        />
-        {searchQuery && (
-          <button
-            type="button"
-            onClick={() => setSearchQuery('')}
-            aria-label="Clear search"
-            className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1.5 text-slate-400 hover:text-slate-700"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        )}
-
-        {searchResults && (
-          <div className="absolute inset-x-0 top-14 z-30 bg-white border border-slate-200 rounded-2xl shadow-lg overflow-hidden divide-y divide-slate-100">
-            {searchResults.contacts.length === 0 && searchResults.transactions.length === 0 ? (
-              <p className="p-4 text-xs text-slate-500 text-center">
-                No contacts or transactions match &ldquo;{searchQuery}&rdquo;
-              </p>
-            ) : (
-              <>
-                {searchResults.contacts.map((c) => (
-                  <button
-                    key={c.id}
-                    type="button"
-                    onClick={() => {
-                      setSearchQuery('');
-                      onOpenNewTransaction({
-                        payeeName: c.name,
-                        payeeUpiId: c.upiId,
-                        category: c.category,
-                        contactId: c.id,
-                      });
-                    }}
-                    className="w-full px-4 py-3 flex items-center justify-between gap-3 hover:bg-blue-50/70 text-left transition-colors"
-                  >
-                    <div className="min-w-0">
-                      <p className="text-sm font-medium text-slate-900 truncate">{c.name}</p>
-                      <p className="text-xs text-slate-500 truncate">
-                        {c.upiId || 'Saved contact'}
-                      </p>
-                    </div>
-                    <span className="text-xs font-medium text-blue-700 shrink-0">Add</span>
-                  </button>
-                ))}
-                {searchResults.transactions.map((t) => (
-                  <button
-                    key={t.id}
-                    type="button"
-                    onClick={() => {
-                      setSearchQuery('');
-                      onNavigate(t.status === 'pending' ? 'pending' : 'transactions');
-                    }}
-                    className="w-full px-4 py-3 flex items-center justify-between gap-3 hover:bg-slate-50 text-left transition-colors"
-                  >
-                    <div className="min-w-0">
-                      <p className="text-sm font-medium text-slate-900 truncate">{t.title}</p>
-                      <p className="text-xs text-slate-500 truncate">
-                        {t.payeeName} · {formatDisplayDate(t.date)}
-                      </p>
-                    </div>
-                    <span className="font-mono text-xs font-semibold text-slate-900 tabular-nums shrink-0">
-                      {t.direction === 'received' ? '+' : '-'}
-                      {formatINR(t.amount)}
-                    </span>
-                  </button>
-                ))}
-              </>
-            )}
-          </div>
-        )}
-      </div>
-
-      {/* Quick actions */}
-      <section className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5">
-        <div className="grid grid-cols-4 gap-2 sm:gap-4">
-          <button
-            type="button"
-            onClick={() => onOpenNewTransaction({ direction: 'sent' })}
-            className="flex flex-col items-center gap-2 py-2 px-1 rounded-xl hover:bg-slate-50 active:scale-[0.97] transition-all"
-          >
-            <span className="w-12 h-12 rounded-2xl bg-blue-700 text-white flex items-center justify-center">
-              <Plus className="w-5 h-5" />
-            </span>
-            <span className="text-[11px] sm:text-xs font-medium text-slate-800 text-center leading-tight">
-              Money spent
-            </span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => onNavigate('contacts')}
-            className="flex flex-col items-center gap-2 py-2 px-1 rounded-xl hover:bg-slate-50 active:scale-[0.97] transition-all"
-          >
-            <span className="w-12 h-12 rounded-2xl bg-blue-50 text-blue-700 flex items-center justify-center">
-              <Users className="w-5 h-5" />
-            </span>
-            <span className="text-[11px] sm:text-xs font-medium text-slate-800 text-center leading-tight">
-              Contacts
-            </span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => onOpenNewTransaction({ direction: 'received' })}
-            className="flex flex-col items-center gap-2 py-2 px-1 rounded-xl hover:bg-slate-50 active:scale-[0.97] transition-all"
-          >
-            <span className="w-12 h-12 rounded-2xl bg-blue-50 text-blue-700 flex items-center justify-center">
-              <ArrowDownLeft className="w-5 h-5" />
-            </span>
-            <span className="text-[11px] sm:text-xs font-medium text-slate-800 text-center leading-tight">
-              Money received
-            </span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => onNavigate('pending')}
-            className="flex flex-col items-center gap-2 py-2 px-1 rounded-xl hover:bg-slate-50 active:scale-[0.97] transition-all"
-          >
-            <span className="relative w-12 h-12 rounded-2xl bg-amber-50 text-amber-700 flex items-center justify-center">
-              <Clock className="w-5 h-5" />
-              {metrics.pendingToPayCount + metrics.pendingToReceiveCount > 0 && (
-                <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-amber-600 text-white text-[10px] font-mono font-semibold flex items-center justify-center">
-                  {metrics.pendingToPayCount + metrics.pendingToReceiveCount}
-                </span>
-              )}
-            </span>
-            <span className="text-[11px] sm:text-xs font-medium text-slate-800 text-center leading-tight">
-              Pending
-            </span>
-          </button>
-        </div>
-
-        {/* People strip: tap to add an entry */}
-        {quickPeople.length > 0 && (
-          <div className="mt-4 pt-4 border-t border-slate-100">
-            <p className="text-xs font-medium text-slate-500 mb-3">Add for a person</p>
-            <div className="flex items-start gap-4 overflow-x-auto no-scrollbar pb-1">
-              {quickPeople.map((person) => (
-                <button
-                  key={person.name}
-                  type="button"
-                  onClick={() =>
-                    onOpenNewTransaction({
-                      payeeName: person.name,
-                      payeeUpiId: person.upiId,
-                      category: person.category,
-                      contactId: person.contactId,
-                    })
-                  }
-                  className="flex flex-col items-center gap-1.5 min-w-[60px] max-w-[68px] shrink-0 active:scale-[0.96] transition-transform"
-                >
-                  <span className="w-11 h-11 rounded-full bg-slate-100 border border-slate-200 text-slate-800 font-display text-sm font-semibold flex items-center justify-center">
-                    {person.name.slice(0, 1).toUpperCase()}
-                  </span>
-                  <span className="text-[11px] text-slate-700 truncate w-full text-center">
-                    {person.name.split(' ')[0]}
-                  </span>
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-      </section>
-    </div>
-  );
-
   if (loading) {
     return (
       <div className="space-y-5 animate-pulse">
-        <div className="h-12 bg-white border border-slate-200 rounded-2xl" />
-        <div className="h-28 bg-white border border-slate-200 rounded-2xl" />
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-          {[1, 2, 3, 4].map((k) => (
-            <div key={k} className="h-24 bg-white border border-slate-200 rounded-2xl" />
-          ))}
-        </div>
+        <div className="h-52 bg-white border border-slate-200 rounded-2xl" />
+        <div className="h-36 bg-white border border-slate-200 rounded-2xl" />
+        <div className="h-24 bg-white border border-slate-200 rounded-2xl" />
       </div>
     );
   }
 
+  const payCard = (
+    <PayAppsCard waitingFor={payingWith} onOpenApp={onOpenPayApp} onEnterDetails={onEnterDetails} />
+  );
+
   if (transactions.length === 0) {
     return (
-      <div className="space-y-5">
-        {quickActionsBar}
-        <div className="bg-white border border-slate-200 rounded-2xl p-8 sm:p-12 text-center max-w-2xl mx-auto">
+      <div className="space-y-4">
+        <div className="bg-white border border-slate-200 rounded-2xl p-6 sm:p-12 text-center">
           <h2 className="font-display text-xl sm:text-2xl font-semibold text-slate-900">
             Start tracking your money
           </h2>
-          <p className="mt-2.5 text-sm text-slate-600 leading-relaxed max-w-md mx-auto">
-            Add your first entry, or load sample entries to preview charts and pending dues right away.
+          <p className="mt-2 text-sm text-slate-600 leading-relaxed max-w-md mx-auto">
+            Add your first entry and your monthly report appears here.
           </p>
           <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
             <button
               type="button"
               onClick={() => onOpenNewTransaction()}
-              className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-medium text-white bg-blue-700 hover:bg-blue-800 rounded-xl transition-colors whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-medium text-white bg-blue-700 hover:bg-blue-800 rounded-xl transition-colors whitespace-nowrap"
             >
               <Plus className="w-4 h-4" />
               Add First Entry
@@ -481,13 +257,14 @@ export function OverviewView({
               type="button"
               onClick={handleSeed}
               disabled={seeding}
-              className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-medium text-blue-800 border border-blue-200 bg-blue-50 hover:bg-blue-100 disabled:opacity-60 rounded-xl transition-colors whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-medium text-blue-800 border border-blue-200 bg-blue-50 hover:bg-blue-100 disabled:opacity-60 rounded-xl transition-colors whitespace-nowrap"
             >
               <Database className="w-4 h-4" />
               {seeding ? 'Loading...' : 'Load Sample Data'}
             </button>
           </div>
         </div>
+        {payCard}
       </div>
     );
   }
@@ -496,67 +273,183 @@ export function OverviewView({
     monthlyBudget > 0 ? Math.min(100, Math.round((metrics.sentThisMonth / monthlyBudget) * 100)) : 0;
 
   return (
-    <div className={`${hideAmounts ? 'hide-amounts' : ''} flex flex-col gap-5 sm:gap-6`}>
-      {quickActionsBar}
-
-      {/* 2x2 mobile / 4-col desktop KPI grid */}
-      <section className="grid grid-cols-2 lg:grid-cols-4 gap-px bg-slate-200 border border-slate-200 rounded-2xl overflow-hidden">
-        <div className="bg-white p-4 sm:p-5">
-          <p className="text-xs font-medium text-slate-500">Sent (month)</p>
-          <p className="mt-1.5 font-mono text-lg sm:text-2xl font-semibold text-slate-900 tabular-nums">
-            {formatINR(metrics.sentThisMonth)}
-          </p>
-          <p className="mt-1 text-[11px] text-slate-500 tabular-nums">
-            Total {formatCompactINR(metrics.totalSentAll)}
-          </p>
+    <div className={`${hideAmounts ? 'hide-amounts' : ''} flex flex-col gap-4 sm:gap-6`}>
+      <section aria-label="Report" className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-6">
+        <div className="grid grid-cols-3 p-1 bg-slate-100 rounded-xl sm:max-w-sm">
+          {PERIODS.map((p) => (
+            <button
+              key={p.id}
+              type="button"
+              aria-pressed={period === p.id}
+              onClick={() => setPeriod(p.id)}
+              className={`py-2 text-xs font-medium rounded-lg transition-colors whitespace-nowrap ${
+                period === p.id ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'
+              }`}
+            >
+              {p.label}
+            </button>
+          ))}
         </div>
 
-        <div className="bg-white p-4 sm:p-5">
-          <p className="text-xs font-medium text-slate-500">Received</p>
-          <p className="mt-1.5 font-mono text-lg sm:text-2xl font-semibold text-emerald-700 tabular-nums">
-            {formatINR(metrics.receivedThisMonth)}
-          </p>
-          <p className="mt-1 text-[11px] text-slate-500 tabular-nums">
-            Net {metrics.netThisMonth >= 0 ? '+' : ''}
-            {formatCompactINR(metrics.netThisMonth)}
-          </p>
+        <div className="mt-5 grid grid-cols-2 gap-4">
+          <div className="min-w-0">
+            <p className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500">
+              <ArrowDownLeft className="w-4 h-4 text-emerald-700" />
+              Came in
+            </p>
+            <p className="mt-1 font-mono text-xl sm:text-3xl font-semibold text-emerald-700 tabular-nums break-words">
+              {formatINR(report.cameIn)}
+            </p>
+          </div>
+          <div className="min-w-0">
+            <p className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500">
+              <ArrowUpRight className="w-4 h-4 text-red-700" />
+              Gone out
+            </p>
+            <p className="mt-1 font-mono text-xl sm:text-3xl font-semibold text-slate-900 tabular-nums break-words">
+              {formatINR(report.goneOut)}
+            </p>
+          </div>
         </div>
 
-        <button
-          type="button"
-          onClick={() => onNavigate('pending')}
-          className="bg-white p-4 sm:p-5 text-left hover:bg-slate-50 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-600"
-        >
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-medium text-slate-500">To pay</span>
-            <ArrowUpRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-          </div>
-          <p className="mt-1.5 font-mono text-lg sm:text-2xl font-semibold text-amber-700 tabular-nums">
-            {formatINR(metrics.pendingToPay)}
+        <div className="mt-4 pt-4 border-t border-slate-100 flex items-baseline justify-between gap-3">
+          <p className="text-sm font-medium text-slate-900">
+            {report.left >= 0 ? 'Left over' : 'Spent more than came in'}
           </p>
-          <p className="mt-1 text-[11px] text-slate-500 tabular-nums">
-            {metrics.pendingToPayCount} pending
-            {metrics.overdueCount > 0 ? ` · ${metrics.overdueCount} late` : ''}
+          <p
+            className={`font-mono text-lg font-semibold tabular-nums ${
+              report.left >= 0 ? 'text-emerald-700' : 'text-red-700'
+            }`}
+          >
+            {formatINR(Math.abs(report.left))}
           </p>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => onNavigate('pending')}
-          className="bg-white p-4 sm:p-5 text-left hover:bg-slate-50 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-600"
-        >
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-medium text-slate-500">To receive</span>
-            <ArrowUpRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-          </div>
-          <p className="mt-1.5 font-mono text-lg sm:text-2xl font-semibold text-blue-700 tabular-nums">
-            {formatINR(metrics.pendingToReceive)}
-          </p>
-          <p className="mt-1 text-[11px] text-slate-500 tabular-nums">
-            {metrics.pendingToReceiveCount} expected
-          </p>
-        </button>
+        </div>
+        <p className="mt-1 text-xs text-slate-500">
+          {report.count} {report.count === 1 ? 'entry' : 'entries'}
+        </p>
       </section>
+
+      {payCard}
+
+      {metrics.pendingToPayCount + metrics.pendingToReceiveCount > 0 && (
+        <section
+          aria-label="Pending dues"
+          className="grid grid-cols-2 gap-px bg-slate-200 border border-slate-200 rounded-2xl overflow-hidden"
+        >
+          <button type="button" onClick={() => onNavigate('pending')} className="bg-white p-4 text-left">
+            <span className="block text-xs font-medium text-slate-500">You owe</span>
+            <span className="block mt-1 font-mono text-lg font-semibold text-amber-700 tabular-nums">
+              {formatINR(metrics.pendingToPay)}
+            </span>
+            <span className="block mt-0.5 text-[11px] text-slate-500">
+              {metrics.pendingToPayCount} pending
+              {metrics.overdueCount > 0 ? ` · ${metrics.overdueCount} late` : ''}
+            </span>
+          </button>
+          <button type="button" onClick={() => onNavigate('pending')} className="bg-white p-4 text-left">
+            <span className="block text-xs font-medium text-slate-500">Owed to you</span>
+            <span className="block mt-1 font-mono text-lg font-semibold text-blue-700 tabular-nums">
+              {formatINR(metrics.pendingToReceive)}
+            </span>
+            <span className="block mt-0.5 text-[11px] text-slate-500">
+              {metrics.pendingToReceiveCount} pending
+            </span>
+          </button>
+        </section>
+      )}
+
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 items-start">
+        <section className="lg:col-span-7 bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 flex flex-col">
+          <div className="mb-5">
+            <h2 className="font-display text-base font-semibold text-slate-900">
+              Where it went
+            </h2>
+            <p className="text-xs text-slate-500 mt-0.5">
+              {periodLabel}, by category
+            </p>
+          </div>
+
+          {report.categories.length === 0 ? (
+            <div className="flex-1 flex items-center justify-center text-sm text-slate-500 py-8">
+              Nothing spent in this period.
+            </div>
+          ) : (
+            <div className="space-y-4">
+              {report.categories.map((item, idx) => (
+                <div key={item.category}>
+                  <div className="flex items-baseline justify-between gap-3 text-sm">
+                    <span className="font-medium text-slate-800 truncate">{item.category}</span>
+                    <span className="font-mono text-xs text-slate-700 tabular-nums whitespace-nowrap shrink-0">
+                      {formatINR(item.amount)} · {item.share}%
+                    </span>
+                  </div>
+                  <div className="mt-1.5 h-2 w-full bg-slate-100 rounded-full overflow-hidden">
+                    <div
+                      className={`h-full rounded-full ${CATEGORY_BAR_COLORS[idx % CATEGORY_BAR_COLORS.length]}`}
+                      style={{ width: `${Math.max(4, item.share)}%` }}
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+
+        <section className="lg:col-span-5 bg-white border border-slate-200 rounded-2xl overflow-hidden">
+          <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between gap-4">
+            <h2 className="font-display text-base font-semibold text-slate-900">
+              Who got it
+            </h2>
+            <button
+              type="button"
+              onClick={() => onNavigate('contacts')}
+              className="text-xs font-medium text-blue-700 hover:text-blue-800 whitespace-nowrap shrink-0"
+            >
+              View all
+            </button>
+          </div>
+          {report.people.length === 0 ? (
+            <p className="p-6 text-sm text-slate-500">
+              No one paid in this period.
+            </p>
+          ) : (
+            <ul className="divide-y divide-slate-100">
+              {report.people.map((p) => (
+                <li
+                  key={p.payeeName}
+                  className="px-5 py-3.5 flex items-center justify-between gap-4 hover:bg-slate-50 transition-colors"
+                >
+                  <div className="min-w-0">
+                    <p className="text-sm font-medium text-slate-900 truncate">{p.payeeName}</p>
+                    <p className="text-xs text-slate-500 truncate mt-0.5">
+                      {p.count} {p.count === 1 ? 'payment' : 'payments'} · {formatDisplayDate(p.lastDate)}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-3 shrink-0">
+                    <span className="font-mono text-sm font-medium text-slate-900 tabular-nums">
+                      {formatINR(p.totalSent)}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onOpenNewTransaction({
+                          payeeName: p.payeeName,
+                          payeeUpiId: p.payeeUpiId,
+                          category: p.category,
+                          contactId: p.contactId,
+                        })
+                      }
+                      className="px-2.5 py-1 text-xs font-medium text-blue-700 hover:text-blue-800 bg-blue-50 hover:bg-blue-100 rounded-lg transition-colors whitespace-nowrap shrink-0"
+                    >
+                      Add
+                    </button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      </div>
 
       {/* Monthly budget bar */}
       <section className="bg-white border border-slate-200 rounded-2xl px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -632,8 +525,59 @@ export function OverviewView({
         </div>
       </section>
 
-      {/* Main Analytics Row */}
-      <div className="order-1 lg:order-none grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 items-stretch">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 items-start">
+        <section className="lg:col-span-5 bg-white border border-slate-200 rounded-2xl overflow-hidden">
+          <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between gap-4">
+            <h2 className="font-display text-base font-semibold text-slate-900">
+              Recent activity
+            </h2>
+            <button
+              type="button"
+              onClick={() => onNavigate('transactions')}
+              className="text-xs font-medium text-blue-700 hover:text-blue-800 whitespace-nowrap shrink-0"
+            >
+              History
+            </button>
+          </div>
+          <ul className="divide-y divide-slate-100">
+            {recentActivity.map((tx) => (
+              <li
+                key={tx.id}
+                className="px-5 py-3.5 flex items-center justify-between gap-4 hover:bg-slate-50 transition-colors"
+              >
+                <div className="min-w-0">
+                  <p className="text-sm font-medium text-slate-900 truncate">{tx.title}</p>
+                  <p className="text-xs text-slate-500 truncate mt-0.5">
+                    {tx.title === tx.payeeName ? '' : `${tx.payeeName} · `}
+                    {tx.category} · {formatDisplayDate(tx.date)}
+                  </p>
+                </div>
+                <div className="text-right shrink-0">
+                  <p
+                    className={`font-mono text-sm font-medium tabular-nums ${
+                      tx.direction === 'received' ? 'text-emerald-700' : 'text-slate-900'
+                    }`}
+                  >
+                    {tx.direction === 'received' ? '+' : '-'}
+                    {formatINR(tx.amount)}
+                  </p>
+                  <p
+                    className={`text-xs mt-0.5 ${
+                      tx.status === 'pending' ? 'text-amber-700 font-medium' : 'text-slate-500'
+                    }`}
+                  >
+                    {tx.status === 'pending'
+                      ? tx.direction === 'sent'
+                        ? 'Pending to pay'
+                        : 'Pending to receive'
+                      : 'Completed'}
+                  </p>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+
         <section className="lg:col-span-7 bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 flex flex-col">
           <div className="flex items-center justify-between gap-4 mb-5">
             <div>
@@ -641,17 +585,17 @@ export function OverviewView({
                 Cashflow (last 6 months)
               </h2>
               <p className="text-xs text-slate-500 mt-0.5">
-                Completed money sent vs received
+                Money in and out each month
               </p>
             </div>
             <div className="flex items-center gap-3 text-xs text-slate-600 shrink-0">
               <span className="inline-flex items-center gap-1.5">
                 <span className="w-2.5 h-2.5 rounded-sm bg-blue-700" aria-hidden="true" />
-                Received
+                Came in
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <span className="w-2.5 h-2.5 rounded-sm bg-slate-400" aria-hidden="true" />
-                Sent
+                Gone out
               </span>
             </div>
           </div>
@@ -686,156 +630,11 @@ export function OverviewView({
                     fontSize: '12px',
                   }}
                 />
-                <Bar dataKey="received" name="Received" fill="#1d4ed8" radius={[4, 4, 0, 0]} maxBarSize={28} />
-                <Bar dataKey="sent" name="Sent" fill="#94a3b8" radius={[4, 4, 0, 0]} maxBarSize={28} />
+                <Bar dataKey="received" name="Came in" fill="#1d4ed8" radius={[4, 4, 0, 0]} maxBarSize={28} />
+                <Bar dataKey="sent" name="Gone out" fill="#94a3b8" radius={[4, 4, 0, 0]} maxBarSize={28} />
               </BarChart>
             </ResponsiveContainer>
           </div>
-        </section>
-
-        <section className="lg:col-span-5 bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 flex flex-col">
-          <div className="mb-5">
-            <h2 className="font-display text-base font-semibold text-slate-900">
-              Where money went
-            </h2>
-            <p className="text-xs text-slate-500 mt-0.5">
-              Completed spending by category
-            </p>
-          </div>
-
-          {categoryBreakdown.length === 0 ? (
-            <div className="flex-1 flex items-center justify-center text-sm text-slate-500 py-8">
-              No completed outgoing entries yet.
-            </div>
-          ) : (
-            <div className="space-y-4">
-              {categoryBreakdown.map((item, idx) => (
-                <div key={item.category}>
-                  <div className="flex items-baseline justify-between gap-3 text-sm">
-                    <span className="font-medium text-slate-800 truncate">{item.category}</span>
-                    <span className="font-mono text-xs text-slate-700 tabular-nums whitespace-nowrap shrink-0">
-                      {formatINR(item.amount)} · {item.share}%
-                    </span>
-                  </div>
-                  <div className="mt-1.5 h-2 w-full bg-slate-100 rounded-full overflow-hidden">
-                    <div
-                      className={`h-full rounded-full ${CATEGORY_BAR_COLORS[idx % CATEGORY_BAR_COLORS.length]}`}
-                      style={{ width: `${Math.max(4, item.share)}%` }}
-                    />
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </section>
-      </div>
-
-      {/* Bottom Row: Top Recipients + Recent Activity */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6">
-        <section className="lg:col-span-5 bg-white border border-slate-200 rounded-2xl overflow-hidden">
-          <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between gap-4">
-            <h2 className="font-display text-base font-semibold text-slate-900">
-              Top people & places
-            </h2>
-            <button
-              type="button"
-              onClick={() => onNavigate('contacts')}
-              className="text-xs font-medium text-blue-700 hover:text-blue-800 whitespace-nowrap shrink-0"
-            >
-              View all
-            </button>
-          </div>
-          {topPayees.length === 0 ? (
-            <p className="p-6 text-sm text-slate-500">
-              Once you send money, your most-paid recipients will appear here.
-            </p>
-          ) : (
-            <ul className="divide-y divide-slate-100">
-              {topPayees.map((p) => (
-                <li
-                  key={p.payeeName}
-                  className="px-5 py-3.5 flex items-center justify-between gap-4 hover:bg-slate-50 transition-colors"
-                >
-                  <div className="min-w-0">
-                    <p className="text-sm font-medium text-slate-900 truncate">{p.payeeName}</p>
-                    <p className="text-xs text-slate-500 truncate mt-0.5">
-                      {p.count} {p.count === 1 ? 'payment' : 'payments'} · {formatDisplayDate(p.lastDate)}
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-3 shrink-0">
-                    <span className="font-mono text-sm font-medium text-slate-900 tabular-nums">
-                      {formatINR(p.totalSent)}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        onOpenNewTransaction({
-                          payeeName: p.payeeName,
-                          payeeUpiId: p.payeeUpiId,
-                          category: p.category,
-                          contactId: p.contactId,
-                        })
-                      }
-                      className="px-2.5 py-1 text-xs font-medium text-blue-700 hover:text-blue-800 bg-blue-50 hover:bg-blue-100 rounded-lg transition-colors whitespace-nowrap shrink-0"
-                    >
-                      Add
-                    </button>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-
-        <section className="order-first lg:order-none lg:col-span-7 bg-white border border-slate-200 rounded-2xl overflow-hidden">
-          <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between gap-4">
-            <h2 className="font-display text-base font-semibold text-slate-900">
-              Recent activity
-            </h2>
-            <button
-              type="button"
-              onClick={() => onNavigate('transactions')}
-              className="text-xs font-medium text-blue-700 hover:text-blue-800 whitespace-nowrap shrink-0"
-            >
-              History
-            </button>
-          </div>
-          <ul className="divide-y divide-slate-100">
-            {recentActivity.map((tx) => (
-              <li
-                key={tx.id}
-                className="px-5 py-3.5 flex items-center justify-between gap-4 hover:bg-slate-50 transition-colors"
-              >
-                <div className="min-w-0">
-                  <p className="text-sm font-medium text-slate-900 truncate">{tx.title}</p>
-                  <p className="text-xs text-slate-500 truncate mt-0.5">
-                    {tx.payeeName} · {tx.category} · {formatDisplayDate(tx.date)}
-                  </p>
-                </div>
-                <div className="text-right shrink-0">
-                  <p
-                    className={`font-mono text-sm font-medium tabular-nums ${
-                      tx.direction === 'received' ? 'text-emerald-700' : 'text-slate-900'
-                    }`}
-                  >
-                    {tx.direction === 'received' ? '+' : '-'}
-                    {formatINR(tx.amount)}
-                  </p>
-                  <p
-                    className={`text-xs mt-0.5 ${
-                      tx.status === 'pending' ? 'text-amber-700 font-medium' : 'text-slate-500'
-                    }`}
-                  >
-                    {tx.status === 'pending'
-                      ? tx.direction === 'sent'
-                        ? 'Pending to pay'
-                        : 'Pending to receive'
-                      : 'Completed'}
-                  </p>
-                </div>
-              </li>
-            ))}
-          </ul>
         </section>
       </div>
     </div>
