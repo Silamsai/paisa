@@ -9,7 +9,7 @@ import {
   HandCoins,
   Home,
   LogOut,
-  MessageCircle,
+  MessageCircleMore,
   Plus,
   Search,
   Settings,
@@ -17,6 +17,7 @@ import {
   Users,
   X,
 } from 'lucide-react';
+import { LiveIcon } from './LiveIcon';
 import { PaisaLogo } from './PaisaLogo';
 import type { NavTab } from '../types/finance';
 
@@ -64,7 +65,7 @@ export function SideMenu({
       items: [
         { label: 'Add Entry', icon: Plus, run: onAdd },
         { label: 'Home', icon: Home, tab: 'overview' as NavTab },
-        { label: 'Chat with Paisa', icon: MessageCircle, tab: 'chat' as NavTab },
+        { label: 'Chat with Paisa', icon: MessageCircleMore, tab: 'chat' as NavTab },
         { label: 'Search', icon: Search, tab: 'search' as NavTab },
         { label: 'History', icon: ArrowLeftRight, tab: 'transactions' as NavTab },
         { label: 'Reminders', icon: Bell, tab: 'pending' as NavTab },
@@ -89,6 +90,8 @@ export function SideMenu({
       ],
     },
   ];
+
+  const order = groups.flatMap((group) => group.items.map((item) => item.label));
 
   return (
     <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label="Menu">
@@ -122,7 +125,6 @@ export function SideMenu({
             <div key={group.title} className="py-2 border-t border-neutral-100">
               <p className="px-3 py-1 text-xs font-medium text-neutral-500">{group.title}</p>
               {group.items.map((item) => {
-                const Icon = item.icon;
                 const tab = 'tab' in item ? item.tab : undefined;
                 const active = tab !== undefined && tab === activeTab;
                 return (
@@ -139,7 +141,13 @@ export function SideMenu({
                       active ? 'bg-brand text-on-brand' : 'text-neutral-700'
                     }`}
                   >
-                    <Icon className="w-5 h-5 shrink-0" />
+                    <LiveIcon
+                      icon={item.icon}
+                      move={tab ?? 'add'}
+                      order={order.indexOf(item.label)}
+                      loop
+                      className="w-5 h-5 shrink-0"
+                    />
                     <span className="flex-1">{item.label}</span>
                     {tab === 'pending' && dueCount > 0 && (
                       <span className="font-mono text-xs tabular-nums">{dueCount}</span>
@@ -156,7 +164,7 @@ export function SideMenu({
           onClick={onSignOut}
           className="shrink-0 min-h-14 px-5 flex items-center gap-3 text-sm font-medium text-red-700 border-t border-neutral-200"
         >
-          <LogOut className="w-5 h-5" />
+          <LiveIcon icon={LogOut} move="signout" order={order.length} loop className="w-5 h-5" />
           Sign Out
         </button>
       </aside>

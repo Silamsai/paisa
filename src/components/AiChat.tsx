@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { Send, X } from 'lucide-react';
+import { CalendarClock, ChartPie, FileText, MessageCircle, Send, TrendingDown, X } from 'lucide-react';
 import { ChatButton } from './ChatButton';
+import { IconTile } from './IconTile';
+import { SwitchRow } from './SwitchRow';
+import { FILL } from '../lib/moneyColors';
 
 interface Message {
   role: 'user' | 'assistant';
@@ -15,14 +18,17 @@ interface AiChatProps {
   request: { question: string } | null;
   /** Fills the screen under the header, for the section in the menu. */
   asPage: boolean;
-  showButton: boolean;
+  onHome: boolean;
+  /** The person's choice to have the round button on Home. */
+  chatButton: boolean;
+  onChatButton: (show: boolean) => void;
 }
 
 const IDEAS = [
-  "Give me this month's report",
-  'How much is left after all EMIs?',
-  'Help me plan my money this month',
-  'Where can I spend less?',
+  { text: "Give me this month's report", icon: FileText, fill: FILL.balance },
+  { text: 'How much is left after all EMIs?', icon: CalendarClock, fill: FILL.later },
+  { text: 'Help me plan my money this month', icon: ChartPie, fill: FILL.in },
+  { text: 'Where can I spend less?', icon: TrendingDown, fill: FILL.out },
 ];
 
 const ERRORS: Record<number, string> = {
@@ -33,7 +39,7 @@ const ERRORS: Record<number, string> = {
 };
 
 /** The AI helper. The section and the button on Home share one conversation. */
-export function AiChat({ getData, getIdToken, request, asPage, showButton }: AiChatProps) {
+export function AiChat({ getData, getIdToken, request, asPage, onHome, chatButton, onChatButton }: AiChatProps) {
   const [open, setOpen] = useState(false);
   const [messages, setMessages] = useState<Message[]>([]);
   const [draft, setDraft] = useState('');
@@ -88,14 +94,15 @@ export function AiChat({ getData, getIdToken, request, asPage, showButton }: AiC
         {messages.length === 0 && (
           <div className="space-y-2">
             <p className="text-sm text-neutral-600">Hi, I'm Paisa. Ask me anything about the money you saved here.</p>
-            {IDEAS.map((idea) => (
+            {IDEAS.map(({ text, icon, fill }) => (
               <button
-                key={idea}
+                key={text}
                 type="button"
-                onClick={() => ask(idea)}
-                className="block w-full px-4 py-2.5 text-left text-sm font-medium text-brand bg-brand-soft rounded-2xl"
+                onClick={() => ask(text)}
+                className="w-full px-3 py-2.5 flex items-center gap-3 text-left text-sm font-medium text-brand bg-brand-soft rounded-2xl"
               >
-                {idea}
+                <IconTile icon={icon} fill={fill} />
+                {text}
               </button>
             ))}
             <p className="pt-2 text-xs text-neutral-500">
@@ -157,12 +164,23 @@ export function AiChat({ getData, getIdToken, request, asPage, showButton }: AiC
         aria-label="Chat with Paisa"
         className="fixed z-10 inset-x-0 top-[calc(3.5rem+env(safe-area-inset-top))] bottom-[max(calc(4rem+env(safe-area-inset-bottom)),var(--keyboard,0px))] lg:left-[248px] lg:top-16 lg:bottom-0 bg-white print:hidden"
       >
-        <div className="h-full max-w-3xl mx-auto flex flex-col">{conversation}</div>
+        <div className="h-full max-w-3xl mx-auto flex flex-col">
+          <div className="shrink-0 border-b border-neutral-200">
+            <SwitchRow
+              label="Show the chat button on Home"
+              icon={MessageCircle}
+              fill={FILL.balance}
+              checked={chatButton}
+              onToggle={() => onChatButton(!chatButton)}
+            />
+          </div>
+          {conversation}
+        </div>
       </section>
     );
   }
 
-  if (!open) return showButton ? <ChatButton onOpen={() => setOpen(true)} /> : null;
+  if (!open) return onHome && chatButton ? <ChatButton onOpen={() => setOpen(true)} /> : null;
 
   return (
     <div

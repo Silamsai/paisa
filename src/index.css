@@ -15,7 +15,7 @@
   --color-neutral-50: #ffffff;
   --color-neutral-100: #ffffff;
   /* Only thin lines around cards and between rows */
-  --color-neutral-200: #d4d4d4;
+  --color-neutral-200: #e0e0e0;
   --color-neutral-300: #000000;
   --color-neutral-400: #000000;
   --color-neutral-500: #000000;
@@ -62,9 +62,9 @@
   }
 }
 
-/* Buttons, chips and notes are drawn with a line instead of a grey fill */
+/* Buttons, chips and notes are drawn with a soft line instead of a grey fill */
 .bg-neutral-50, .bg-neutral-100, .bg-brand-soft {
-  box-shadow: inset 0 0 0 1px var(--color-brand);
+  box-shadow: inset 0 0 0 1px var(--color-neutral-200);
 }
 
 /* A thin bright edge like plastic, which also shows black cards on a black page */
@@ -74,6 +74,19 @@
   inset: 0;
   border-radius: inherit;
   box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.22);
+}
+
+/* Green means on, everywhere */
+.switch-track {
+  /* Clearer than other lines, because it is all that shows when the switch is off */
+  box-shadow: inset 0 0 0 1.5px #858585;
+}
+[aria-checked='true'] > .switch-track {
+  background: #15803d;
+  box-shadow: none;
+}
+input[type='checkbox'] {
+  accent-color: #15803d;
 }
 
 /* Fields in the money form light up green for money in and red for money out */
@@ -124,7 +137,7 @@
     color-scheme: dark;
     --color-neutral-50: #000000;
     --color-neutral-100: #000000;
-    --color-neutral-200: #404040;
+    --color-neutral-200: #363636;
     --color-neutral-300: #ffffff;
     --color-neutral-400: #ffffff;
     --color-neutral-500: #ffffff;

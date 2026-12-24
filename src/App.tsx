@@ -17,7 +17,7 @@ import {
   HandCoins,
   Home,
   LogOut,
-  MessageCircle,
+  MessageCircleMore,
   Plus,
   Search,
   Settings,
@@ -27,7 +27,9 @@ import {
 import { AiChat } from './components/AiChat';
 import type { MoneyTarget } from './components/CalculatorView';
 import { ImportContactsPrompt } from './components/ImportContactsPrompt';
+import { LiveIcon } from './components/LiveIcon';
 import { LimitWarning } from './components/LimitWarning';
+import { WelcomeCard } from './components/WelcomeCard';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { OverviewView } from './components/OverviewView';
@@ -118,7 +120,7 @@ const SignInView = lazy(() => import('./components/SignInView').then((m) => ({ d
 
 const NAV_ITEMS: Array<{ id: NavTab; label: string; icon: typeof Home }> = [
   { id: 'overview', label: 'Home', icon: Home },
-  { id: 'chat', label: 'Chat with Paisa', icon: MessageCircle },
+  { id: 'chat', label: 'Chat with Paisa', icon: MessageCircleMore },
   { id: 'search', label: 'Search', icon: Search },
   { id: 'transactions', label: 'History', icon: ArrowLeftRight },
   { id: 'pending', label: 'Reminders', icon: Bell },
@@ -734,8 +736,7 @@ function PaisaApp() {
         </div>
 
         <nav className="flex-1 p-3 space-y-1 overflow-y-auto">
-          {NAV_ITEMS.map((item) => {
-            const Icon = item.icon;
+          {NAV_ITEMS.map((item, index) => {
             const active = activeTab === item.id;
             return (
               <Fragment key={item.id}>
@@ -752,7 +753,7 @@ function PaisaApp() {
                 }`}
               >
                 <span className="inline-flex items-center gap-3">
-                  <Icon className="w-4 h-4 shrink-0" />
+                  <LiveIcon icon={item.icon} move={item.id} order={index} className="w-4 h-4 shrink-0" />
                   {item.label}
                 </span>
                 {item.id === 'pending' && dueCount > 0 && (
@@ -1048,7 +1049,7 @@ function PaisaApp() {
         onConfirmSettle={handleConfirmSettle}
       />
 
-      {limitWarning && !modalState.open && (
+      {limitWarning && settings.welcomed && !modalState.open && (
         <LimitWarning
           limit={monthlyLimit}
           spent={spentThisMonth}
@@ -1060,7 +1061,7 @@ function PaisaApp() {
         />
       )}
 
-      {askForContacts && !limitWarning && !modalState.open && (
+      {askForContacts && settings.welcomed && !limitWarning && !modalState.open && (
         <ImportContactsPrompt
           onImport={async (people) => {
             const message = await handleImportPeople(people);
@@ -1087,9 +1088,20 @@ function PaisaApp() {
         getData={() => buildAiData(transactions, emis, cards, monthlyLimit)}
         request={chatRequest}
         asPage={activeTab === 'chat'}
-        showButton={activeTab === 'overview'}
+        onHome={activeTab === 'overview'}
+        chatButton={settings.chatButton}
+        onChatButton={(chatButton) => updateSettings({ chatButton })}
         getIdToken={() => user.getIdToken()}
       />
+
+      {!settings.welcomed && (
+        <WelcomeCard
+          name={(profile?.displayName || user.displayName || '').split(' ')[0]}
+          chatButton={settings.chatButton}
+          onChatButton={(chatButton) => updateSettings({ chatButton })}
+          onContinue={() => updateSettings({ welcomed: true })}
+        />
+      )}
 
       {/* Offline indicator */}
       <OfflineIndicator />

@@ -72,9 +72,9 @@ export function CalculatorView({ onAdd }: { onAdd: (target: MoneyTarget, amount:
             aria-label={key === '⌫' ? 'Delete last' : undefined}
             onClick={() => press(key)}
             className={`h-16 flex items-center justify-center text-xl font-semibold rounded-2xl active:scale-95 transition-transform ${
-              /[\d.]/.test(key) ? 'bg-white border border-neutral-200 text-neutral-900' : 'bg-brand-soft text-brand'
+              /[\d.]/.test(key) ? 'bg-white border border-neutral-200 text-neutral-900' : `bg-brand-soft ${/[C⌫]/.test(key) ? 'text-red-700' : 'text-amber-700'}`
             }`}
-            style={key === '=' ? { background: 'var(--color-brand)', color: 'var(--color-on-brand)' } : undefined}
+            style={key === '=' ? { background: FILL.in, color: '#ffffff', boxShadow: 'none' } : undefined}
           >
             {key === '⌫' ? <Delete className="w-6 h-6" /> : key}
           </button>

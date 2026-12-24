@@ -11,6 +11,10 @@ export interface AppSettings {
   theme: Theme;
   /** Boxes on Home that show stars instead of the amount. */
   hiddenBoxes: HomeBox[];
+  /** The round chat button on Home. */
+  chatButton: boolean;
+  /** The welcome card was answered. */
+  welcomed: boolean;
 }
 
 // index.html reads the same key to avoid a white flash before the app loads
@@ -19,6 +23,8 @@ const SETTINGS_KEY = 'paisa_settings';
 const DEFAULT_SETTINGS: AppSettings = {
   theme: 'light',
   hiddenBoxes: [],
+  chatButton: true,
+  welcomed: false,
 };
 
 function readSettings(): AppSettings {
@@ -27,6 +33,8 @@ function readSettings(): AppSettings {
     return {
       theme: saved.theme === 'dark' || saved.theme === 'system' ? saved.theme : 'light',
       hiddenBoxes: HOME_BOXES.filter((box) => saved.hiddenBoxes?.includes(box)),
+      chatButton: saved.chatButton !== false,
+      welcomed: saved.welcomed === true,
     };
   } catch {
     return DEFAULT_SETTINGS;
