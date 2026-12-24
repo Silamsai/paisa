@@ -255,15 +255,13 @@ export interface UpiApp {
   id: UpiAppId;
   name: string;
   androidPackage: string;
-  /** The app's own link scheme, where it is known. */
-  scheme?: string;
 }
 
 // Browsers can't see which apps are installed, so the user picks theirs in Settings
 export const UPI_APPS: UpiApp[] = [
-  { id: 'gpay', name: 'GPay', scheme: 'tez', androidPackage: 'com.google.android.apps.nbu.paisa.user' },
-  { id: 'phonepe', name: 'PhonePe', scheme: 'phonepe', androidPackage: 'com.phonepe.app' },
-  { id: 'paytm', name: 'Paytm', scheme: 'paytmmp', androidPackage: 'net.one97.paytm' },
+  { id: 'gpay', name: 'GPay', androidPackage: 'com.google.android.apps.nbu.paisa.user' },
+  { id: 'phonepe', name: 'PhonePe', androidPackage: 'com.phonepe.app' },
+  { id: 'paytm', name: 'Paytm', androidPackage: 'net.one97.paytm' },
   { id: 'supermoney', name: 'super.money', androidPackage: 'money.super.payments' },
   { id: 'bhim', name: 'BHIM', androidPackage: 'in.org.npci.upiapp' },
   { id: 'cred', name: 'CRED', androidPackage: 'com.dreamplug.androidapp' },
@@ -271,30 +269,22 @@ export const UPI_APPS: UpiApp[] = [
 ];
 
 /**
- * Opens a UPI app without payment details. UPI apps often decline payments to
- * personal IDs that are started by a website, so the user pastes the ID instead.
- * On Android, an app that can't be opened directly shows its Play Store page.
- * Returns null when there is no way to open the app from this device.
+ * Opens a filled-in payment in one chosen app, ready for the UPI PIN.
+ * On Android the standard upi://pay request is sent to that app's package, which
+ * every UPI app supports. The Play Store only opens if the app isn't installed.
  */
-export function buildOpenAppLink(app: UpiApp, isAndroid: boolean): string | null {
-  if (isAndroid) {
-    const scheme = app.scheme ? `scheme=${app.scheme};` : '';
-    return `intent://#Intent;${scheme}package=${app.androidPackage};end`;
-  }
-  return app.scheme ? `${app.scheme}://` : null;
-}
-
-/** Opens a filled-in payment in one chosen app. */
 export function buildAppPayLink(
   app: UpiApp,
   links: ReturnType<typeof buildUpiLinks>,
   isAndroid: boolean,
 ): string {
+  if (isAndroid) {
+    // A scanned query may hold a raw "#", which could otherwise change the target app
+    const query = links.generic.slice(links.generic.indexOf('?') + 1).replace(/#/g, '%23');
+    return `intent://pay?${query}#Intent;scheme=upi;package=${app.androidPackage};end`;
+  }
   if (app.id === 'gpay' || app.id === 'phonepe' || app.id === 'paytm') return links[app.id];
-  if (!isAndroid) return links.generic;
-  // A scanned query may hold a raw "#", which could otherwise change the target app
-  const query = links.generic.slice(links.generic.indexOf('?') + 1).replace(/#/g, '%23');
-  return `intent://pay?${query}#Intent;scheme=upi;package=${app.androidPackage};end`;
+  return links.generic;
 }
 
 export interface ParsedUpiQr {

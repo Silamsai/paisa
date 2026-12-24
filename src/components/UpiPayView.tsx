@@ -15,7 +15,6 @@ import { QrScannerPanel } from './QrScannerPanel';
 import { UpiAppIcon } from './UpiAppIcon';
 import {
   buildAppPayLink,
-  buildOpenAppLink,
   buildUpiLinks,
   formatINR,
   generateUpiRef,
@@ -147,7 +146,7 @@ export function UpiPayView({
       Boolean(scannedQr && /^[a-zA-Z0-9._-]{2,64}@[a-zA-Z0-9.-]{2,32}$/.test(rawUpi)));
   const isAmountValid = Number.isFinite(parsedAmount) && parsedAmount > 0 && parsedAmount <= 100000000;
   const showPayeeCard = payeeKnown && isUpiValid && payeeName.trim().length > 0;
-  // Payment links only work reliably for shops; personal IDs use copy and paste
+  // Shop QRs keep their merchant fields; UPI apps may decline links to personal IDs
   const isShopPayment = Boolean(scannedQr?.isMerchantQr && rawUpi === scannedQr.payeeUpiId);
   const isReady = payeeName.trim().length > 0 && isUpiValid && isAmountValid;
 
@@ -160,7 +159,8 @@ export function UpiPayView({
 
   const links = useMemo(() => {
     if (!isReady) return null;
-    const preserveQr = Boolean(scannedQr && rawUpi === scannedQr.payeeUpiId);
+    // Personal QRs carry scan-only fields (mode, purpose) that are wrong for an app link
+    const preserveQr = isShopPayment;
     return buildUpiLinks({
       payeeUpiId: rawUpi,
       payeeName: payeeName.trim(),
@@ -171,7 +171,7 @@ export function UpiPayView({
       originalAmount: preserveQr ? scannedQr?.amount : undefined,
       originalNote: preserveQr ? scannedQr?.note : undefined,
     });
-  }, [isReady, rawUpi, payeeName, parsedAmount, note, scannedQr]);
+  }, [isReady, isShopPayment, rawUpi, payeeName, parsedAmount, note, scannedQr]);
 
   const handleCopy = async (key: string, text: string) => {
     try {
@@ -316,31 +316,15 @@ export function UpiPayView({
 
   const handleOpenApp = async (app: UpiApp) => {
     if (!isReady || !links) return;
-    const isAndroid = /android/i.test(navigator.userAgent);
-    if (isShopPayment) {
-      await handleLaunchApp(app.name, buildAppPayLink(app, links, isAndroid));
-      return;
-    }
-    let copied = true;
     try {
+      // Ready to paste if the app declines the filled-in payment
       await navigator.clipboard.writeText(rawUpi);
     } catch {
-      copied = false;
-    }
-    if (!copied) {
-      setError('Could not copy the UPI ID. Copy it yourself, then open your UPI app.');
-      return;
-    }
-    const openLink = buildOpenAppLink(app, isAndroid);
-    if (!openLink) {
-      await handleCopyAndPaySafely();
-      return;
+      // The payment itself doesn't need the clipboard
     }
     await handleLaunchApp(
       app.name,
-      openLink,
-      false,
-      `UPI ID ${rawUpi} copied. In ${app.name}, paste it and pay ${formatINR(parsedAmount)}, then come back here to confirm.${isAndroid ? ' If the Play Store opens, tap Open.' : ''}`,
+      buildAppPayLink(app, links, /android/i.test(navigator.userAgent)),
     );
   };
 
@@ -823,9 +807,7 @@ export function UpiPayView({
                   Pay {formatINR(parsedAmount)} with
                 </p>
                 <p className="mt-1 text-xs text-slate-600 leading-relaxed">
-                  {isShopPayment
-                    ? 'The shop and amount are filled in for you.'
-                    : 'We copy the UPI ID and open the app. Paste the ID there, enter the amount and pay.'}
+                  Tap your app. The payee and amount are filled in, so just check them and enter your PIN.
                 </p>
               </div>
 
@@ -858,7 +840,7 @@ export function UpiPayView({
               </div>
               <p className="text-left text-xs text-slate-500 leading-relaxed">
                 {!isShopPayment &&
-                  'All apps opens your phone\u2019s list with the payment filled in, but your UPI app may decline it for a personal ID. '}
+                  'If your app declines it, the UPI ID is already copied: open the app yourself, paste it and pay. '}
                 <button
                   type="button"
                   onClick={onEditUpiApps}
@@ -875,7 +857,7 @@ export function UpiPayView({
                 className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-medium text-blue-700 bg-blue-50 hover:bg-blue-100 disabled:opacity-60 rounded-lg transition-colors"
               >
                 {copiedKey === 'safe' ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
-                {copiedKey === 'safe' ? 'UPI ID copied' : 'Other app: copy UPI ID'}
+                {copiedKey === 'safe' ? 'UPI ID copied' : 'Declined? Copy UPI ID and pay yourself'}
               </button>
               <button
                 type="button"
