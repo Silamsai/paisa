@@ -827,7 +827,7 @@ function PaisaApp() {
     }
   };
 
-  const handleAddDebt = async ({ direction, name, amount, dueDate, note, movedNow }: DebtInput) => {
+  const handleAddDebt = async ({ direction, name, amount, paid, dueDate, note, movedNow }: DebtInput) => {
     if (!uid) return;
     const entry = {
       title: name,
@@ -841,7 +841,16 @@ function PaisaApp() {
       date: todayIso(),
       notes: note,
     };
-    await createTransaction(uid, { ...entry, direction, status: 'pending', dueDate });
+    // What was paid before is only written down, because that money didn't move today
+    const paidNote = paid > 0 ? `Paid ${formatINR(paid)} of ${formatINR(amount)} by ${formatDisplayDate(todayIso())}` : '';
+    await createTransaction(uid, {
+      ...entry,
+      amount: amount - paid,
+      notes: [paidNote, note].filter(Boolean).join('. '),
+      direction,
+      status: 'pending',
+      dueDate,
+    });
     if (movedNow) {
       await createTransaction(uid, {
         ...entry,
@@ -1221,6 +1230,7 @@ function PaisaApp() {
               contacts={contacts}
               startAmount={startAmount}
               onAdd={handleAddDebt}
+              onAsk={(question) => setChatRequest({ question })}
               onPay={handlePayDebt}
               onEdit={(tx) => setModalState({ open: true, mode: 'edit', initial: tx })}
               onDelete={handleDeleteTransaction}

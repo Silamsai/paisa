@@ -86,6 +86,7 @@ export function buildAiData({
     `EMIs and loans still to pay this month: ${rupees(plan.loans)}`,
     `This month's balance after those: ${rupees(thisMonth.balance - plan.loans)}`,
     `FREE TO PLAN THIS MONTH: ${rupees(plan.free)} (EMIs and loans ${rupees(plan.loans)}, card bills not counted yet ${rupees(plan.cards)}, debts ${rupees(plan.debts)}, reminders to send ${rupees(plan.reminders)} and monthly ones still to come ${rupees(plan.repeats)} are already taken off)`,
+    `Free this month before any debts are paid: ${rupees(plan.free + plan.debts)}`,
     `All-time balance after this month's EMIs and loans: ${rupees(all.balance - plan.loans)}`,
     `Left to pay on all EMIs and loans until they end: ${rupees(emiLeft)}`,
     `LEFT AFTER ALL EMIs ARE GONE (all-time balance minus every EMI, debts not taken off): ${rupees(all.balance - emiLeft)}`,

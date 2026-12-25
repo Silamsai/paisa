@@ -11,7 +11,10 @@ const PARTS = [
   { d: 'M20 20L7.88 27A14 14 0 0 1 20 6Z', color: '#3b82f6', out: [-2.4, -1.4] },
 ];
 
-/** A coin that splits into three parts, once when it appears and again when its button is pointed at. */
+// It already split since the app was opened
+let played = false;
+
+/** A coin that splits into three parts, once after the app opens and again when its button is pointed at. */
 export function SplitIcon() {
   const root = useRef<SVGSVGElement | null>(null);
 
@@ -20,7 +23,12 @@ export function SplitIcon() {
       gsap.matchMedia().add('(prefers-reduced-motion: no-preference)', () => {
         const parts = gsap.utils.toArray<SVGPathElement>('path', root.current);
         const split = gsap
-          .timeline({ delay: 0.4 })
+          .timeline({
+            delay: 0.4,
+            onStart: () => {
+              played = true;
+            },
+          })
           .fromTo(root.current, { rotation: -120, transformOrigin: '50% 50%' }, { rotation: 0, duration: 0.6, ease: 'power3.out' })
           .fromTo(
             parts,
@@ -28,6 +36,8 @@ export function SplitIcon() {
             { x: (i) => PARTS[i].out[0], y: (i) => PARTS[i].out[1], duration: 0.6, ease: 'back.out(3)' },
             '-=0.2',
           );
+        // Already split, the way it looks at the end
+        if (played) split.progress(1);
         const button = root.current?.closest('button');
         const again = () => {
           if (!split.isActive()) split.restart();
