@@ -1,8 +1,8 @@
-import { useState } from 'react';
-import { Pencil, Plus, Trash2 } from 'lucide-react';
+import { useRef, useState } from 'react';
+import { Pencil, Plus, Sparkles, Trash2 } from 'lucide-react';
 import { FormSheet } from './FormSheet';
 import { PersonAvatar } from './PersonAvatar';
-import { openDebts, type DebtInput } from '../lib/debts';
+import { clearDebtQuestion, openDebts, type DebtInput } from '../lib/debts';
 import { directionFill, FILL } from '../lib/moneyColors';
 import { formatDisplayDate, formatINR, todayIso } from '../lib/upi';
 import type { Contact, Transaction } from '../types/finance';
@@ -13,6 +13,8 @@ interface DebtsViewProps {
   /** Opens the form with this amount, when it comes from the calculator. */
   startAmount: number;
   onAdd: (input: DebtInput) => Promise<void>;
+  /** Opens the AI chat with this question. */
+  onAsk: (question: string) => void;
   onPay: (debt: Transaction, amount: number) => Promise<void>;
   onEdit: (debt: Transaction) => void;
   onDelete: (debt: Transaction) => Promise<void>;
@@ -22,7 +24,7 @@ const INPUT =
   'w-full px-3 py-2 text-sm border border-neutral-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand';
 
 /** Money borrowed from friends or lent to them, paid back all at once or in parts. */
-export function DebtsView({ transactions, contacts, startAmount, onAdd, onPay, onEdit, onDelete }: DebtsViewProps) {
+export function DebtsView({ transactions, contacts, startAmount, onAdd, onAsk, onPay, onEdit, onDelete }: DebtsViewProps) {
   const [adding, setAdding] = useState(startAmount > 0);
   const [paying, setPaying] = useState<Transaction | null>(null);
   const debts = openDebts(transactions);
@@ -122,6 +124,18 @@ export function DebtsView({ transactions, contacts, startAmount, onAdd, onPay, o
                         <Trash2 className="w-4 h-4" />
                       </button>
                     </div>
+                    {group.direction === 'sent' && debt.amount > 0 && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onAsk(clearDebtQuestion({ name: debt.payeeName, left: debt.amount, dueDate: debt.dueDate }))
+                        }
+                        className="mt-2 px-3 py-2 inline-flex items-center gap-1.5 text-xs font-semibold text-neutral-700 bg-neutral-100 rounded-xl"
+                      >
+                        <Sparkles className="w-3.5 h-3.5" />
+                        Make a plan to clear this
+                      </button>
+                    )}
                   </li>
                 );
               })}
@@ -131,7 +145,7 @@ export function DebtsView({ transactions, contacts, startAmount, onAdd, onPay, o
       })}
 
       {adding && (
-        <AddDebt contacts={contacts} startAmount={startAmount} onAdd={onAdd} onClose={() => setAdding(false)} />
+        <AddDebt contacts={contacts} startAmount={startAmount} onAdd={onAdd} onAsk={onAsk} onClose={() => setAdding(false)} />
       )}
       {paying && <PayDebt debt={paying} onPay={onPay} onClose={() => setPaying(null)} />}
     </div>
@@ -142,20 +156,35 @@ function AddDebt({
   contacts,
   startAmount,
   onAdd,
+  onAsk,
   onClose,
-}: Pick<DebtsViewProps, 'contacts' | 'startAmount' | 'onAdd'> & { onClose: () => void }) {
+}: Pick<DebtsViewProps, 'contacts' | 'startAmount' | 'onAdd' | 'onAsk'> & { onClose: () => void }) {
   const [direction, setDirection] = useState<Transaction['direction']>('sent');
   const [name, setName] = useState('');
   const [amount, setAmount] = useState(startAmount > 0 ? String(startAmount) : '');
+  const [paid, setPaid] = useState('');
   const [dueDate, setDueDate] = useState('');
   const [note, setNote] = useState('');
   const [movedNow, setMovedNow] = useState(false);
+  const planAfter = useRef(false);
+
+  const total = Number(amount);
+  const paidBefore = Number(paid);
+  const left = total - paidBefore;
+  const named = name.trim() !== '' && total > 0;
+
+  const handleSave = async () => {
+    const plan = planAfter.current;
+    planAfter.current = false;
+    await onAdd({ direction, name, amount: total, paid: paidBefore, dueDate, note, movedNow: movedNow && paidBefore === 0 });
+    if (plan) onAsk(clearDebtQuestion({ name: name.trim(), left, dueDate }));
+  };
 
   return (
     <FormSheet
       title="Add a debt"
       saveLabel="Save debt"
-      onSave={() => onAdd({ direction, name, amount: Number(amount), dueDate, note, movedNow })}
+      onSave={handleSave}
       onClose={onClose}
     >
       <div className="grid grid-cols-2 gap-1 p-1 bg-neutral-100 rounded-xl">
@@ -233,30 +262,71 @@ function AddDebt({
           />
         </div>
       </div>
+      {named && (
+        <div>
+          <label htmlFor="debt-paid-before" className="block mb-1 text-xs font-medium text-neutral-700">
+            {direction === 'sent' ? 'How much you paid until now (₹, optional)' : 'How much they paid until now (₹, optional)'}
+          </label>
+          <input
+            id="debt-paid-before"
+            type="number"
+            inputMode="decimal"
+            min="0"
+            max={(total - 0.01).toFixed(2)}
+            step="0.01"
+            value={paid}
+            onChange={(e) => setPaid(e.target.value)}
+            className={INPUT}
+          />
+          {paidBefore > 0 && left > 0 && (
+            <p className="mt-1 text-xs text-neutral-600" role="status">
+              {formatINR(left)} is left. What was paid before is not added to {direction === 'sent' ? 'Money out' : 'Money in'}.
+            </p>
+          )}
+        </div>
+      )}
       <div>
         <label htmlFor="debt-note" className="block mb-1 text-xs font-medium text-neutral-700">
           Details (optional)
         </label>
         <input
           id="debt-note"
-          maxLength={370}
+          maxLength={320}
           value={note}
           onChange={(e) => setNote(e.target.value)}
           placeholder="What it was for"
           className={INPUT}
         />
       </div>
-      <label className="flex items-start gap-3 text-sm text-neutral-700">
-        <input
-          type="checkbox"
-          checked={movedNow}
-          onChange={(e) => setMovedNow(e.target.checked)}
-          className="mt-0.5 w-5 h-5 shrink-0"
-        />
-        {direction === 'sent'
-          ? 'I got this money today. Add it to Money in too.'
-          : 'I gave this money today. Add it to Money out too.'}
-      </label>
+      {/* A debt that is partly paid didn't start today */}
+      {paidBefore === 0 && (
+        <label className="flex items-start gap-3 text-sm text-neutral-700">
+          <input
+            type="checkbox"
+            checked={movedNow}
+            onChange={(e) => setMovedNow(e.target.checked)}
+            className="mt-0.5 w-5 h-5 shrink-0"
+          />
+          {direction === 'sent'
+            ? 'I got this money today. Add it to Money in too.'
+            : 'I gave this money today. Add it to Money out too.'}
+        </label>
+      )}
+      {named && direction === 'sent' && (
+        <button
+          type="button"
+          onClick={(e) => {
+            const form = e.currentTarget.form;
+            if (!form?.reportValidity()) return;
+            planAfter.current = true;
+            form.requestSubmit();
+          }}
+          className="px-3 py-2 inline-flex items-center gap-1.5 text-xs font-semibold text-neutral-700 bg-neutral-100 rounded-xl"
+        >
+          <Sparkles className="w-3.5 h-3.5" />
+          Save and make a plan to clear this
+        </button>
+      )}
     </FormSheet>
   );
 }
