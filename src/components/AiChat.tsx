@@ -10,6 +10,7 @@ import {
   Mic,
   Send,
   Square,
+  Trash2,
   TrendingDown,
   X,
 } from 'lucide-react';
@@ -17,24 +18,15 @@ import { ChatButton } from './ChatButton';
 import { IconTile } from './IconTile';
 import { SwitchRow } from './SwitchRow';
 import { useBackToClose } from '../lib/pages';
-import type { ActionCard, AiAction, CheckedAction } from '../lib/aiActions';
+import type { AiAction, CheckedAction } from '../lib/aiActions';
+import { readChat, writeChat, type ChatAction, type ChatMessage } from '../lib/chatHistory';
 import { FILL } from '../lib/moneyColors';
 import { useVoice } from '../lib/voice';
 import type { NavTab } from '../types/finance';
 
-/** Something the AI filled in, and what happened to it. */
-interface ChatAction extends AiAction, ActionCard {
-  id: string;
-  status: 'waiting' | 'saving' | 'saved' | 'cancelled' | 'problem';
-}
-
-interface Message {
-  role: 'user' | 'assistant';
-  content: string;
-  actions?: ChatAction[];
-}
-
 interface AiChatProps {
+  /** Whose chat this is. */
+  uid: string;
   /** Called when a question is sent, so the AI always gets the latest numbers. */
   getData: () => string;
   getIdToken: () => Promise<string>;
@@ -128,10 +120,11 @@ function ActionBox({ action, onSave, onCancel }: { action: ChatAction; onSave: (
 }
 
 /** The AI helper. The section and the button on Home share one conversation. */
-export function AiChat({ getData, getIdToken, request, asPage, onHome, chatButton, onChatButton, voiceLang, onOpenPage, checkAction, onSaved }: AiChatProps) {
+export function AiChat({ uid, getData, getIdToken, request, asPage, onHome, chatButton, onChatButton, voiceLang, onOpenPage, checkAction, onSaved }: AiChatProps) {
   const [open, setOpen] = useState(false);
   useBackToClose(() => setOpen(false), open && !asPage);
-  const [messages, setMessages] = useState<Message[]>([]);
+  const [messages, setMessages] = useState(() => readChat(uid));
+  useEffect(() => writeChat(uid, messages), [uid, messages]);
   const [draft, setDraft] = useState('');
   const [waiting, setWaiting] = useState(false);
   const [error, setError] = useState('');
@@ -150,7 +143,7 @@ export function AiChat({ getData, getIdToken, request, asPage, onHome, chatButto
     check.current = checkAction;
   });
 
-  const show = (next: Message[]) => {
+  const show = (next: ChatMessage[]) => {
     latest.current = next;
     setMessages(next);
   };
@@ -191,7 +184,7 @@ export function AiChat({ getData, getIdToken, request, asPage, onHome, chatButto
   };
 
   /** Checks what the AI filled in. Returns its message, with a question instead when something is missing. */
-  const readReply = (reply: string, filledIn: AiAction[]): Message => {
+  const readReply = (reply: string, filledIn: AiAction[]): ChatMessage => {
     const problems: string[] = [];
     const actions = filledIn.map((action, index): ChatAction => {
       const id = `${Date.now()}-${index}`;
@@ -213,7 +206,7 @@ export function AiChat({ getData, getIdToken, request, asPage, onHome, chatButto
   };
 
   /** Shows an answer, and reads it out when the person is using their voice. */
-  const answer = (message: Message, byVoice: boolean) => {
+  const answer = (message: ChatMessage, byVoice: boolean) => {
     show([...latest.current, message]);
     if (!byVoice) return;
     const cards = (message.actions ?? []).filter((action) => action.status === 'waiting');
@@ -299,6 +292,24 @@ export function AiChat({ getData, getIdToken, request, asPage, onHome, chatButto
   useEffect(() => {
     if (!visible) leave.current();
   }, [visible]);
+
+  const deleteChat = () => {
+    if (!window.confirm("Delete this chat? This can't be undone. What you saved from it stays in Paisa.")) return;
+    stopVoice();
+    setError('');
+    show([]);
+  };
+  const deleteButton = messages.length > 0 && (
+    <button
+      type="button"
+      onClick={deleteChat}
+      disabled={waiting}
+      aria-label="Delete chat"
+      className="w-11 h-11 flex items-center justify-center shrink-0 disabled:opacity-50"
+    >
+      <Trash2 className="w-5 h-5" />
+    </button>
+  );
 
   const asked = useRef<AiChatProps['request']>(null);
   useEffect(() => {
@@ -431,14 +442,17 @@ export function AiChat({ getData, getIdToken, request, asPage, onHome, chatButto
         className="fixed z-10 inset-x-0 top-[calc(3.5rem+env(safe-area-inset-top))] bottom-[max(calc(4rem+env(safe-area-inset-bottom)),var(--keyboard,0px))] lg:left-[248px] lg:top-16 lg:bottom-0 bg-white print:hidden"
       >
         <div className="h-full max-w-3xl mx-auto flex flex-col">
-          <div className="shrink-0 border-b border-neutral-200">
-            <SwitchRow
-              label="Show the chat button on Home"
-              icon={MessageCircle}
-              fill={FILL.balance}
-              checked={chatButton}
-              onToggle={() => onChatButton(!chatButton)}
-            />
+          <div className="shrink-0 flex items-center border-b border-neutral-200">
+            <div className="flex-1 min-w-0">
+              <SwitchRow
+                label="Show the chat button on Home"
+                icon={MessageCircle}
+                fill={FILL.balance}
+                checked={chatButton}
+                onToggle={() => onChatButton(!chatButton)}
+              />
+            </div>
+            {deleteButton}
           </div>
           {conversation}
         </div>
@@ -466,9 +480,12 @@ export function AiChat({ getData, getIdToken, request, asPage, onHome, chatButto
             </h2>
             <p className="text-xs">AI can make mistakes. Check big decisions.</p>
           </div>
-          <button type="button" onClick={() => setOpen(false)} aria-label="Close chat" className="p-2">
-            <X className="w-5 h-5" />
-          </button>
+          <div className="flex items-center">
+            {deleteButton}
+            <button type="button" onClick={() => setOpen(false)} aria-label="Close chat" className="p-2">
+              <X className="w-5 h-5" />
+            </button>
+          </div>
         </div>
 
         {conversation}

@@ -29,6 +29,7 @@ import {
 import { AiChat } from './components/AiChat';
 import type { MoneyTarget } from './components/CalculatorView';
 import { ImportContactsPrompt } from './components/ImportContactsPrompt';
+import { LockScreen } from './components/LockScreen';
 import { LiveIcon } from './components/LiveIcon';
 import { LimitWarning, type LimitNews } from './components/LimitWarning';
 import { WelcomeCard } from './components/WelcomeCard';
@@ -102,6 +103,8 @@ import {
 import { DEBT_CATEGORY, type DebtInput } from './lib/debts';
 import { contactToEmi, emiToContact, type Emi, type EmiInput } from './lib/emi';
 import { shouldWarnOnce, spentInMonth } from './lib/monthlyLimit';
+import { useAppLock } from './lib/appLock';
+import { writeChat } from './lib/chatHistory';
 import { useSettings } from './lib/settings';
 import { afterCardPayment, cardTotals, cardToContact, contactToCard, type CardInput, type CreditCard } from './lib/cards';
 import { monthPlan, owedItems } from './lib/owed';
@@ -267,6 +270,13 @@ function PaisaApp() {
   const [menuOpen, setMenuOpen] = useState(false);
   const closeMenu = useCallback(() => setMenuOpen(false), []);
   const { settings, updateSettings } = useSettings();
+  const lock = useAppLock();
+  const removeLock = lock.remove;
+  // Until the first right PIN nothing is drawn. Later the app stays under the lock, so a half-filled form isn't lost.
+  const [opened, setOpened] = useState(!lock.locked);
+  if (!opened && !lock.locked) setOpened(true);
+  // Goes up when the chat is deleted, so it starts empty
+  const [chatRound, setChatRound] = useState(0);
   const [payingWith, setPayingWith] = useState<string | null>(null);
   const [toast, setToast] = useState<{ message: string; undo?: () => void } | null>(null);
 
@@ -354,6 +364,8 @@ function PaisaApp() {
       setUser(currentUser);
       setAuthReady(true);
       if (!currentUser) {
+        // Signing in with Google again takes the place of the PIN
+        removeLock();
         takeStartedPayment();
         setPayingWith(null);
         setMenuOpen(false);
@@ -375,7 +387,7 @@ function PaisaApp() {
       }
     });
     return unsubscribe;
-  }, []);
+  }, [removeLock]);
 
   const uid = user?.uid ?? null;
   const { photos, savePhotos, clearPhotos } = useContactPhotos(uid);
@@ -913,10 +925,26 @@ function PaisaApp() {
     showToast('Sample records added.');
   };
 
+  const deleteChat = () => {
+    if (!uid) return;
+    writeChat(uid, []);
+    setChatRequest(null);
+    setChatRound((round) => round + 1);
+  };
+
+  const handleDeleteChat = () => {
+    if (!window.confirm("Delete your chat history? This can't be undone. What you saved from it stays in Paisa.")) return;
+    deleteChat();
+    showToast('Chat history deleted.');
+  };
+
   const handleClearUserData = async (includeContacts: boolean) => {
     if (!uid) return;
     await clearAllUserData(uid, { includeContacts });
-    if (includeContacts) clearPhotos();
+    if (includeContacts) {
+      clearPhotos();
+      deleteChat();
+    }
     showToast(
       includeContacts
         ? 'Database emptied. Everything is now ₹0.'
@@ -935,9 +963,13 @@ function PaisaApp() {
     );
   }
 
+  const lockScreen = lock.locked && <LockScreen onUnlock={lock.unlock} onSignOut={handleSignOut} />;
+  if (!opened) return lockScreen;
+
   return (
     <ContactPhotosContext.Provider value={photos}>
-    <div className="min-h-screen bg-[#ffffff] flex">
+    {lockScreen}
+    <div className="min-h-screen bg-[#ffffff] flex" inert={lock.locked}>
       {/* Desktop Sidebar */}
       <aside className="hidden lg:flex lg:flex-col w-[248px] shrink-0 bg-white border-r border-neutral-200 sticky top-0 h-screen">
         <div className="h-16 px-6 flex items-center border-b border-neutral-200">
@@ -1244,6 +1276,8 @@ function PaisaApp() {
               settings={settings}
               onChange={updateSettings}
               alerts={alerts}
+              lock={lock}
+              onDeleteChat={handleDeleteChat}
               emailKey={user.refreshToken}
               onOpenAccount={() => handleNavigate('account')}
               onSignOut={handleSignOut}
@@ -1318,6 +1352,8 @@ function PaisaApp() {
       )}
 
       <AiChat
+        key={`${user.uid} ${chatRound}`}
+        uid={user.uid}
         getData={() => buildAiData({ transactions, emis, cards, notes, repeating, categoryLimits, limit: monthlyLimit })}
         request={chatRequest}
         asPage={activeTab === 'chat'}

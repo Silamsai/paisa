@@ -1,9 +1,11 @@
 import { useState, type ReactNode } from 'react';
-import { BellRing, ChevronRight, EyeOff, KeyRound, LogOut, MessageCircle, Mic, Monitor, Moon, Sun, UserCircle } from 'lucide-react';
+import { BellRing, ChevronRight, EyeOff, KeyRound, LogOut, MessageCircle, Mic, Monitor, Moon, Sun, Trash2, UserCircle } from 'lucide-react';
+import { AppLockSection } from './AppLockSection';
 import { BackupSection } from './BackupSection';
 import { IconTile } from './IconTile';
 import { PWAInstallButton } from './PWAInstallButton';
 import { SwitchRow } from './SwitchRow';
+import type { AppLock } from '../lib/appLock';
 import { FILL } from '../lib/moneyColors';
 import type { PhoneAlerts } from '../lib/phoneAlerts';
 import { HOME_BOXES, type AppSettings } from '../lib/settings';
@@ -13,6 +15,8 @@ interface SettingsViewProps {
   settings: AppSettings;
   onChange: (change: Partial<AppSettings>) => void;
   alerts: PhoneAlerts;
+  lock: AppLock;
+  onDeleteChat: () => void;
   /** Lets the email jobs in api/ read this account's entries. */
   emailKey: string;
   onOpenAccount: () => void;
@@ -42,6 +46,8 @@ export function SettingsView({
   settings,
   onChange,
   alerts,
+  lock,
+  onDeleteChat,
   emailKey,
   onOpenAccount,
   onSignOut,
@@ -138,6 +144,21 @@ export function SettingsView({
             ))}
           </select>
         </label>
+        <button
+          type="button"
+          onClick={onDeleteChat}
+          className="w-full px-4 py-3 flex items-center gap-3 text-left"
+        >
+          <IconTile icon={Trash2} fill={FILL.out} />
+          <span className="flex-1 min-w-0">
+            <span className="block text-sm font-medium text-neutral-900">Delete chat history</span>
+            <span className="block mt-0.5 text-xs text-neutral-500">Your chat stays on this phone until you delete it</span>
+          </span>
+        </button>
+      </Section>
+
+      <Section title="App lock">
+        <AppLockSection lock={lock} />
       </Section>
 
       <Section title="Privacy">

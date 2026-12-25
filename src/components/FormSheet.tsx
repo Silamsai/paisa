@@ -15,7 +15,8 @@ export function FormSheet({
   saveLabel: string;
   /** What still has to be picked before saving, in words. Empty when all is there. */
   missing?: string;
-  onSave: () => Promise<void>;
+  /** Can return what is wrong, in words. The form then stays open. */
+  onSave: () => Promise<string | void>;
   onClose: () => void;
   children: React.ReactNode;
 }) {
@@ -32,7 +33,12 @@ export function FormSheet({
     setSaving(true);
     setError('');
     try {
-      await onSave();
+      const problem = await onSave();
+      if (problem) {
+        setError(problem);
+        setSaving(false);
+        return;
+      }
       onClose();
     } catch (err) {
       console.error('Saving failed:', err);
