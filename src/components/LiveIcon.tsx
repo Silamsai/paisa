@@ -118,13 +118,14 @@ export function LiveIcon({ icon: Icon, move, order = 0, loop = false, once, clas
         delay: 0.25 + order * 0.09,
         repeat: loop ? -1 : 0,
         repeatDelay: 2.5,
-        paused: once !== undefined && played.has(once),
         onStart: () => {
           if (once) played.add(once);
         },
         defaults: { ease: 'power2.inOut' },
       });
       MOVES[move](tl, (...places) => places.map((place) => svg.children[place - 1]));
+      // Every move ends where the icon began, so this shows it whole and still
+      if (once && played.has(once)) tl.progress(1);
 
       const button = svg.closest('button, [data-live-card]');
       const event = once ? 'click' : 'pointerenter';

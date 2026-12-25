@@ -152,7 +152,7 @@ export function SideMenu({
                       icon={item.icon}
                       move={tab ?? 'add'}
                       order={order.indexOf(item.label)}
-                      loop
+                      once={`menu-${item.label}`}
                       className="w-5 h-5 shrink-0"
                     />
                     <span className="flex-1">{item.label}</span>
@@ -171,7 +171,7 @@ export function SideMenu({
           onClick={onSignOut}
           className="shrink-0 min-h-14 px-5 flex items-center gap-3 text-sm font-medium text-red-700 border-t border-neutral-200"
         >
-          <LiveIcon icon={LogOut} move="signout" order={order.length} loop className="w-5 h-5" />
+          <LiveIcon icon={LogOut} move="signout" order={order.length} once="menu-signout" className="w-5 h-5" />
           Sign Out
         </button>
       </aside>
