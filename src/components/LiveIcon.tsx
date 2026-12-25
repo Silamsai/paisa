@@ -92,6 +92,9 @@ const MOVES: Record<IconMove, Move> = {
   signout: (tl, part) => tl.to(part(1, 2), { x: 3, duration: 0.25, repeat: 3, yoyo: true }),
 };
 
+// Icons that already moved since the app was opened
+const played = new Set<string>();
+
 interface LiveIconProps {
   icon: LucideIcon;
   move: IconMove;
@@ -99,11 +102,13 @@ interface LiveIconProps {
   order?: number;
   /** Moves again every few seconds. Otherwise once, and when its button is pointed at. */
   loop?: boolean;
+  /** A name of its own. Moves once after the app opens, even if its page is opened again, and then only when tapped. */
+  once?: string;
   className?: string;
 }
 
 /** A menu icon whose own parts move, like the needle of the gauge. */
-export function LiveIcon({ icon: Icon, move, order = 0, loop = false, className }: LiveIconProps) {
+export function LiveIcon({ icon: Icon, move, order = 0, loop = false, once, className }: LiveIconProps) {
   const root = useRef<SVGSVGElement | null>(null);
 
   useGSAP(() => {
@@ -113,16 +118,21 @@ export function LiveIcon({ icon: Icon, move, order = 0, loop = false, className 
         delay: 0.25 + order * 0.09,
         repeat: loop ? -1 : 0,
         repeatDelay: 2.5,
+        paused: once !== undefined && played.has(once),
+        onStart: () => {
+          if (once) played.add(once);
+        },
         defaults: { ease: 'power2.inOut' },
       });
       MOVES[move](tl, (...places) => places.map((place) => svg.children[place - 1]));
 
-      const button = svg.closest('button');
+      const button = svg.closest('button, [data-live-card]');
+      const event = once ? 'click' : 'pointerenter';
       const again = () => {
         if (!tl.isActive()) tl.restart();
       };
-      if (!loop) button?.addEventListener('pointerenter', again);
-      return () => button?.removeEventListener('pointerenter', again);
+      if (!loop) button?.addEventListener(event, again);
+      return () => button?.removeEventListener(event, again);
     });
   });
 

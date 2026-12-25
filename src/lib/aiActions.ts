@@ -222,7 +222,7 @@ function check({ name, args }: AiAction, { emis, cards, transactions }: ActionDa
           ...(movedNow ? ([['Also saved', iOwe ? 'Money in today' : 'Money out today']] as ActionCard['rows']) : []),
           ...noteRow,
         ],
-        save: () => savers.saveDebt({ direction: iOwe ? 'sent' : 'received', name: person, amount, dueDate, note, movedNow }),
+        save: () => savers.saveDebt({ direction: iOwe ? 'sent' : 'received', name: person, amount, paid: 0, dueDate, note, movedNow }),
       };
     }
 

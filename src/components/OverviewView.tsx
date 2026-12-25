@@ -78,18 +78,20 @@ function MoneyCard({
   const EyeIcon = hidden ? EyeOff : Eye;
   return (
     <div
+      data-live-card
       className="relative overflow-hidden rounded-3xl px-5 py-4 sm:py-6"
       style={{ background, color: '#ffffff' }}
     >
       {/* On its own element, because GSAP moves the parts of the icon */}
       <span aria-hidden="true" className="absolute right-10 top-1/2 -translate-y-1/2 opacity-35">
-        <LiveIcon icon={icon} move={move} order={order} loop className="w-24 h-24 sm:w-20 sm:h-20" />
+        <LiveIcon icon={icon} move={move} order={order} once={`card-${move}`} className="w-24 h-24 sm:w-20 sm:h-20" />
       </span>
+      {/* Above the text, which is as wide as the box and would take the taps */}
       <button
         type="button"
         onClick={onToggle}
         aria-label={`${hidden ? 'Show' : 'Hide'} ${label}`}
-        className="absolute right-2 top-2 w-11 h-11 flex items-center justify-center rounded-full"
+        className="absolute z-10 right-2 top-2 w-11 h-11 flex items-center justify-center rounded-full"
       >
         <EyeIcon className="w-5 h-5" />
       </button>
@@ -329,7 +331,7 @@ export function OverviewView({
           className="py-3.5 inline-flex items-center justify-center gap-2 text-sm font-semibold rounded-2xl text-emerald-700 bg-emerald-50 border border-current/25 active:scale-[0.98] transition-transform"
         >
           <span className="w-7 h-7 rounded-full flex items-center justify-center" style={{ background: FILL.in, color: '#ffffff' }}>
-            <LiveIcon icon={ArrowDownLeft} move="in" order={2} loop className="w-4 h-4" />
+            <LiveIcon icon={ArrowDownLeft} move="in" order={2} once="add-in" className="w-4 h-4" />
           </span>
           Add money in
         </button>
@@ -339,7 +341,7 @@ export function OverviewView({
           className="py-3.5 inline-flex items-center justify-center gap-2 text-sm font-semibold rounded-2xl text-red-700 bg-red-50 border border-current/25 active:scale-[0.98] transition-transform"
         >
           <span className="w-7 h-7 rounded-full flex items-center justify-center" style={{ background: FILL.out, color: '#ffffff' }}>
-            <LiveIcon icon={ArrowUpRight} move="out" order={6} loop className="w-4 h-4" />
+            <LiveIcon icon={ArrowUpRight} move="out" order={6} once="add-out" className="w-4 h-4" />
           </span>
           Add money out
         </button>
