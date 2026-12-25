@@ -1,5 +1,5 @@
 /** How long the logo animation in index.html takes, counted from when the page opened. */
-const ANIMATION_MS = 1800;
+const ANIMATION_MS = 2700;
 const FADE_MS = 250;
 
 /** Seconds until the opening logo is done, or 0 when it is already gone. Other animations start then. */

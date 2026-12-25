@@ -48,21 +48,48 @@
         background: #ffffff; color: #000000; transition: opacity 0.25s;
       }
       html.dark #splash { background: #000000; color: #ffffff; }
-      html.dark #splash svg { box-shadow: 0 0 0 1px #ffffff; }
+      html.dark #splash .tile > svg { box-shadow: 0 0 0 1px #ffffff; }
       #splash.gone { opacity: 0; pointer-events: none; }
-      #splash svg { width: 104px; height: 104px; border-radius: 28px; background: #000000; color: #ffffff; animation: splash-pop 0.35s cubic-bezier(0.3, 1.5, 0.6, 1) both; }
+      #splash .tile { position: relative; width: 104px; height: 104px; }
+      #splash .tile > svg { display: block; width: 104px; height: 104px; border-radius: 28px; background: #000000; color: #ffffff; animation: splash-pop 0.35s cubic-bezier(0.3, 1.5, 0.6, 1) both; }
+      /* A gold rupee drops onto the tile and spins, then goes into it and fills it with colour. Hidden when nothing moves */
+      #splash .coin {
+        position: absolute; left: 20px; top: 20px; width: 64px; height: 64px; box-sizing: border-box; padding: 13px;
+        border-radius: 50%; border: 3px solid #fde68a; background: linear-gradient(135deg, #fbbf24, #d97706);
+        opacity: 0; animation: splash-coin 1.25s 0.1s linear both;
+      }
+      #splash .coin svg { display: block; width: 100%; height: 100%; color: #451a03; }
+      #splash .fill { transform-origin: 50% 30px; animation: splash-fill 0.5s 1.2s ease-out both; }
+      #splash i {
+        position: absolute; left: 47px; top: 47px; width: 10px; height: 10px; border-radius: 50%;
+        opacity: 0; animation: splash-spark 0.6s 1.2s ease-out both;
+      }
       /* The P draws itself, then the name and the two halves of the line under it follow */
-      #splash path { stroke-dasharray: 1; animation: splash-draw 0.45s 0.15s ease-out both; }
-      #splash path + path { animation-duration: 0.2s; animation-delay: 0.5s; }
-      #splash b { font: 700 34px/1 'Plus Jakarta Sans', system-ui, sans-serif; letter-spacing: -0.02em; animation: splash-rise 0.3s 0.55s ease-out both; }
+      #splash .tile > svg path { stroke-dasharray: 1; animation: splash-draw 0.45s 1.3s ease-out both; }
+      #splash .tile > svg path + path { animation-duration: 0.2s; animation-delay: 1.65s; }
+      #splash b { font: 700 34px/1 'Plus Jakarta Sans', system-ui, sans-serif; letter-spacing: -0.02em; animation: splash-rise 0.3s 1.6s ease-out both; }
       #splash p { margin: -4px 0 0; font: 500 16px/1.4 'DM Sans', system-ui, sans-serif; }
-      #splash p span { display: inline-block; animation: splash-rise 0.3s 0.75s ease-out both; }
-      #splash p span + span { animation-delay: 1s; }
+      #splash p span { display: inline-block; animation: splash-rise 0.3s 1.8s ease-out both; }
+      #splash p span + span { animation-delay: 2s; }
       @keyframes splash-pop { from { opacity: 0; transform: scale(0.6); } }
+      @keyframes splash-coin {
+        0% { opacity: 0; transform: translateY(-190px); animation-timing-function: ease-in; }
+        10% { opacity: 1; }
+        28% { transform: translateY(0); animation-timing-function: ease-out; }
+        42% { transform: translateY(-34px) rotateY(180deg); animation-timing-function: ease-in; }
+        56% { transform: translateY(0) rotateY(360deg); }
+        84% { opacity: 1; transform: translateY(0) rotateY(720deg); animation-timing-function: ease-in; }
+        100% { opacity: 0; transform: translateY(0) rotateY(720deg) scale(0.2); }
+      }
+      @keyframes splash-fill { from { transform: scaleY(0); } }
+      @keyframes splash-spark {
+        from { opacity: 1; transform: rotate(var(--turn)) translateY(-30px); }
+        to { opacity: 0; transform: rotate(var(--turn)) translateY(-100px) scale(0.4); }
+      }
       @keyframes splash-draw { from { stroke-dashoffset: 1; opacity: 0; } 1% { opacity: 1; } to { stroke-dashoffset: 0; } }
       @keyframes splash-rise { from { opacity: 0; transform: translateY(10px); } }
       /* The installed app already shows the tile on the phone's own screen, so only the drawing plays */
-      @media (display-mode: standalone) { #splash svg { animation: none; } }
+      @media (display-mode: standalone) { #splash .tile > svg { animation: none; } }
       @media (prefers-reduced-motion: reduce) { #splash * { animation: none !important; } }
     </style>
   </head>
@@ -77,10 +104,29 @@
       }
     </script>
     <div id="splash" role="status" aria-label="Opening Paisa">
-      <svg viewBox="-6 -6 36 36" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <path pathLength="1" stroke-width="2.4" d="M7 5H14.5C16.9853 5 19 7.01472 19 9.5C19 11.9853 16.9853 14 14.5 14H10.5V19.5" />
-        <path pathLength="1" stroke-width="2.2" d="M7 9.5H15.5" />
-      </svg>
+      <div class="tile" aria-hidden="true">
+        <i style="--turn: 0deg; background: #f59e0b"></i>
+        <i style="--turn: 60deg; background: #22c55e"></i>
+        <i style="--turn: 120deg; background: #3b82f6"></i>
+        <i style="--turn: 180deg; background: #a855f7"></i>
+        <i style="--turn: 240deg; background: #ec4899"></i>
+        <i style="--turn: 300deg; background: #ef4444"></i>
+        <svg viewBox="-6 -6 36 36" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+          <linearGradient id="splash-colours" x1="0" y1="1" x2="1" y2="0">
+            <stop stop-color="#0f766e" />
+            <stop offset="0.5" stop-color="#1d4ed8" />
+            <stop offset="1" stop-color="#db2777" />
+          </linearGradient>
+          <rect class="fill" x="-6" y="-6" width="36" height="36" fill="url(#splash-colours)" stroke="none" />
+          <path pathLength="1" stroke-width="2.4" d="M7 5H14.5C16.9853 5 19 7.01472 19 9.5C19 11.9853 16.9853 14 14.5 14H10.5V19.5" />
+          <path pathLength="1" stroke-width="2.2" d="M7 9.5H15.5" />
+        </svg>
+        <span class="coin">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M6 3h12M6 8h12M6 13l8.5 8M6 13h3M9 13c6.667 0 6.667-10 0-10" />
+          </svg>
+        </span>
+      </div>
       <b>paisa.</b>
       <p><span>Every rupee.</span> <span>Every flow.</span></p>
     </div>
