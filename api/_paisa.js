@@ -1,7 +1,7 @@
 import nodemailer from 'nodemailer';
 import { logo } from './_emailLayout.js';
 import { firebase, postJson, request, signInWithKey } from './_firebase.js';
-import { addMonths, cardBill, indiaDate } from './_format.js';
+import { addMonths, cardBill, indiaDate, money } from './_format.js';
 
 const DATABASE = `https://firestore.googleapis.com/v1/projects/${firebase.projectId}/databases/${firebase.firestoreDatabaseId}/documents`;
 
@@ -135,6 +135,27 @@ export async function openPaisa(refreshToken) {
           return { id, title, payeeName: title, direction: 'note', amount: 0, dueDate: remindOn, notes: text === title ? '' : text };
         })
         .filter((note) => note.dueDate);
+    },
+
+    /**
+     * Things to buy with a day to be reminded, shaped like a note. Saved by src/lib/toBuy.ts.
+     * The app itself says when there is enough money for one.
+     */
+    async readToBuyReminders() {
+      const contacts = await readAll('contacts', { category: 'To buy' });
+      return contacts
+        .filter(({ fields }) => fields.notes.stringValue.startsWith('{'))
+        .map(({ id, fields }) => ({ id, name: fields.name.stringValue, ...JSON.parse(fields.notes.stringValue) }))
+        .filter(({ remind, boughtOn }) => remind && remind !== 'money' && !boughtOn)
+        .map(({ id, name, price, remind }) => ({
+          id,
+          title: name,
+          payeeName: name,
+          direction: 'note',
+          amount: 0,
+          dueDate: remind,
+          notes: price ? `To buy, ${money(price)}` : 'To buy',
+        }));
     },
 
     /** Phones with notifications turned on. Saved by src/lib/phoneAlerts.ts. */

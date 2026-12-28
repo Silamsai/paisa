@@ -9,6 +9,8 @@ export interface ToBuy {
   price: number;
   /** A need, not just a want. */
   need: boolean;
+  /** The day to be reminded, YYYY-MM-DD, 'money' for when there is enough money, or '' for none. */
+  remind: string;
   /** The day it was bought, YYYY-MM-DD, or '' while it is still to buy. */
   boughtOn: string;
   /** The entry in History that was added when it was bought, or ''. */
@@ -17,7 +19,7 @@ export interface ToBuy {
   changed: number;
 }
 
-export type ToBuyInput = Pick<ToBuy, 'name' | 'price' | 'need'>;
+export type ToBuyInput = Pick<ToBuy, 'name' | 'price' | 'need' | 'remind'>;
 
 /** How it was bought. Without `entry`, nothing is added to History. */
 export interface Purchase {
@@ -27,27 +29,37 @@ export interface Purchase {
 
 const TO_BUY_CATEGORY = 'To buy';
 
-// Like an EMI, it is saved as a contact because of the database rules
-export function toBuyToContact({ name, price, need, boughtOn, entryId }: Omit<ToBuy, 'id' | 'changed'>): ContactInput {
+// Like an EMI, it is saved as a contact because of the database rules. api/_paisa.js reads the reminder.
+export function toBuyToContact({ name, price, need, remind, boughtOn, entryId }: Omit<ToBuy, 'id' | 'changed'>): ContactInput {
   return {
     name,
     upiId: '',
     type: 'bill',
     category: TO_BUY_CATEGORY,
-    notes: JSON.stringify({ price, need, boughtOn, entryId }),
+    notes: JSON.stringify({ price, need, remind, boughtOn, entryId }),
   };
 }
 
 export function contactToToBuy(contact: Contact): ToBuy | null {
   if (contact.category !== TO_BUY_CATEGORY || !contact.notes.startsWith('{')) return null;
   try {
-    const { price, need, boughtOn, entryId } = JSON.parse(contact.notes) as ToBuy;
+    // Older ones were saved without a reminder
+    const { price, need, remind = '', boughtOn, entryId } = JSON.parse(contact.notes) as ToBuy;
     // Without a time for a moment while it is being saved, so that one is the newest
     const changed = contact.updatedAt?.toMillis() ?? Infinity;
-    return { id: contact.id, name: contact.name, price, need, boughtOn, entryId, changed };
+    return { id: contact.id, name: contact.name, price, need, remind, boughtOn, entryId, changed };
   } catch {
     return null;
   }
+}
+
+/** What is missing for the price. 0 or less when it can be bought from the money that is free. */
+export const shortBy = ({ price }: ToBuy, free: number) => Math.round((price - free) * 100) / 100;
+
+/** Its day has come, or there is enough money now. */
+export function isReminderDue(item: ToBuy, free: number, today: string): boolean {
+  if (item.boughtOn || !item.remind) return false;
+  return item.remind === 'money' ? item.price > 0 && shortBy(item, free) <= 0 : item.remind <= today;
 }
 
 /** The newest first. */

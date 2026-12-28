@@ -84,7 +84,7 @@ import { ContactPhotosContext, personKey, useContactPhotos } from './lib/contact
 import { rememberPayment, takeStartedPayment, type PayApp, type StartedPayment } from './lib/payApps';
 import { checkAction } from './lib/aiActions';
 import { contactsToNotes, isNoteContact, type Note, type NoteInput } from './lib/notes';
-import { contactToToBuy, toBuyToContact, type Purchase, type ToBuy, type ToBuyInput } from './lib/toBuy';
+import { contactToToBuy, isReminderDue, toBuyToContact, type Purchase, type ToBuy, type ToBuyInput } from './lib/toBuy';
 import { buildAiData } from './lib/aiData';
 import { makeBackup, missingItems, readBackup } from './lib/backup';
 import { contactToLimit, limitToContact, limitUses, type CategoryLimit } from './lib/categoryLimits';
@@ -254,6 +254,7 @@ function PaisaApp() {
   const [cards, setCards] = useState<CreditCard[]>([]);
   const [notes, setNotes] = useState<Note[]>([]);
   const [toBuy, setToBuy] = useState<ToBuy[]>([]);
+  const [notepadTab, setNotepadTab] = useState<'notes' | 'buy'>('notes');
   const [repeating, setRepeating] = useState<Repeating[]>([]);
   const [quickAdds, setQuickAdds] = useState<QuickAdd[]>([]);
   const [categoryLimits, setCategoryLimits] = useState<CategoryLimit[]>([]);
@@ -488,6 +489,7 @@ function PaisaApp() {
   // The same things as the number on the bell. api/_push.js uses these ids as notification tags.
   const today = todayIso();
   const owed = useMemo(() => owedItems(emis, cards, transactions), [emis, cards, transactions]);
+  const plan = useMemo(() => monthPlan(transactions, owed, repeating, today.slice(0, 7)), [transactions, owed, repeating, today]);
   // Debts are reminders already
   const duePayments = owed.filter((item) => item.kind !== 'debt' && item.nextDate <= today);
 
@@ -511,6 +513,7 @@ function PaisaApp() {
     ...transactions.filter((t) => t.status === 'pending' && t.dueDate && t.dueDate <= today).map((t) => t.id),
     ...duePayments.map((item) => item.id),
     ...notes.filter((note) => note.remindOn && note.remindOn <= today).map((note) => note.id),
+    ...toBuy.filter((item) => isReminderDue(item, plan.free, today)).map((item) => item.id),
   ];
   const dueCount = dueTags.length;
   const dueKey = dueTags.join(' ');
@@ -832,6 +835,12 @@ function PaisaApp() {
     if (item) await updateContact(uid, item.id, contact);
     else await createContact(uid, contact);
     showToast(item ? 'Saved.' : 'Added to the list.');
+  };
+
+  const handleToBuyReminded = async (item: ToBuy) => {
+    if (!uid) return;
+    await updateContact(uid, item.id, toBuyToContact({ ...item, remind: '' }));
+    showToast('Done. It stays on the To buy list.');
   };
 
   const handleDeleteToBuy = async (item: ToBuy) => {
@@ -1203,7 +1212,17 @@ function PaisaApp() {
               duePayments={duePayments}
               onOpenPayment={(item) => handleNavigate(item.tab)}
               notes={notes}
-              onOpenNotes={() => handleNavigate('notes')}
+              onOpenNotes={() => {
+                setNotepadTab('notes');
+                handleNavigate('notes');
+              }}
+              toBuy={toBuy}
+              free={plan.free}
+              onOpenToBuy={() => {
+                setNotepadTab('buy');
+                handleNavigate('notes');
+              }}
+              onToBuyDone={handleToBuyReminded}
               onNoteDone={handleNoteDone}
               onOpenNew={(defaults) =>
                 setModalState({ open: true, mode: 'create', initial: defaults })
@@ -1220,8 +1239,11 @@ function PaisaApp() {
               onSave={handleSaveNote}
               onDelete={handleDeleteNote}
               onReminded={handleNoteDone}
+              tab={notepadTab}
+              onTab={setNotepadTab}
               toBuy={{
                 items: toBuy,
+                money: plan,
                 cards,
                 lastPaidWith: lastPaidWith(transactions),
                 onSave: handleSaveToBuy,
@@ -1408,7 +1430,7 @@ function PaisaApp() {
 
       {planning && (
         <PlanSheet
-          plan={monthPlan(transactions, owed, repeating, monthKey)}
+          plan={plan}
           onAsk={(question) => setChatRequest({ question })}
           onClose={() => setPlanning(false)}
         />

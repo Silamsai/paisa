@@ -7,6 +7,8 @@ import { NOTE_MAX, type Note, type NoteInput } from '../lib/notes';
 import { formatDisplayDate, offsetDaysIso, todayIso } from '../lib/upi';
 import { FIELD_LIMITS } from '../lib/validation';
 
+export type NotepadTab = 'notes' | 'buy';
+
 interface NotesViewProps {
   notes: Note[];
   onSave: (note: Note | null, input: NoteInput) => Promise<void>;
@@ -14,6 +16,8 @@ interface NotesViewProps {
   /** Takes the reminder off and keeps the note. */
   onReminded: (note: Note) => Promise<void>;
   toBuy: ToBuyListProps;
+  tab: NotepadTab;
+  onTab: (tab: NotepadTab) => void;
 }
 
 const INPUT =
@@ -21,8 +25,7 @@ const INPUT =
 const LABEL = 'block mb-1 text-xs font-medium text-neutral-700';
 
 /** The notepad, with the To buy list. A note with a day also shows in Reminders and on the bell. */
-export function NotesView({ toBuy, ...notes }: NotesViewProps) {
-  const [tab, setTab] = useState<'notes' | 'buy'>('notes');
+export function NotesView({ toBuy, tab, onTab, ...notes }: NotesViewProps) {
   return (
     <div className="max-w-3xl mx-auto space-y-4">
       <div role="group" aria-label="Show" className="grid grid-cols-2 gap-1 p-1 bg-neutral-100 rounded-xl">
@@ -36,7 +39,7 @@ export function NotesView({ toBuy, ...notes }: NotesViewProps) {
             key={value}
             type="button"
             aria-pressed={tab === value}
-            onClick={() => setTab(value)}
+            onClick={() => onTab(value)}
             className="py-2.5 text-sm font-semibold rounded-lg text-neutral-600"
             style={tab === value ? { background: 'var(--color-brand)', color: 'var(--color-on-brand)' } : undefined}
           >
@@ -49,7 +52,7 @@ export function NotesView({ toBuy, ...notes }: NotesViewProps) {
   );
 }
 
-function NoteList({ notes, onSave, onDelete, onReminded }: Omit<NotesViewProps, 'toBuy'>) {
+function NoteList({ notes, onSave, onDelete, onReminded }: Omit<NotesViewProps, 'toBuy' | 'tab' | 'onTab'>) {
   const [editing, setEditing] = useState<Note | 'new' | null>(null);
   const today = todayIso();
 

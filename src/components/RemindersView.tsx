@@ -5,6 +5,7 @@ import { FILL } from '../lib/moneyColors';
 import { formatDisplayDate, formatINR, todayIso } from '../lib/upi';
 import type { Note } from '../lib/notes';
 import type { Owed } from '../lib/owed';
+import { isReminderDue, shortBy, type ToBuy } from '../lib/toBuy';
 import type { Transaction } from '../types/finance';
 
 interface RemindersViewProps {
@@ -16,6 +17,12 @@ interface RemindersViewProps {
   notes: Note[];
   onOpenNotes: () => void;
   onNoteDone: (note: Note) => Promise<void>;
+  toBuy: ToBuy[];
+  /** The money that no EMI, bill or debt needs this month. */
+  free: number;
+  onOpenToBuy: () => void;
+  /** Takes the reminder off and keeps the thing on the list. */
+  onToBuyDone: (item: ToBuy) => Promise<void>;
   onOpenNew: (defaults?: Partial<Transaction>) => void;
   onEdit: (tx: Transaction) => void;
   onSettle: (tx: Transaction) => void;
@@ -30,6 +37,10 @@ export function RemindersView({
   notes,
   onOpenNotes,
   onNoteDone,
+  toBuy,
+  free,
+  onOpenToBuy,
+  onToBuyDone,
   onOpenNew,
   onEdit,
   onSettle,
@@ -37,6 +48,16 @@ export function RemindersView({
 }: RemindersViewProps) {
   const today = todayIso();
   const noteReminders = notes.filter((note) => note.remindOn).sort((a, b) => a.remindOn.localeCompare(b.remindOn));
+  const isDue = (item: ToBuy) => isReminderDue(item, free, today);
+  const buyReminders = toBuy
+    .filter((item) => item.remind && !item.boughtOn)
+    .sort((a, b) => Number(isDue(b)) - Number(isDue(a)) || a.remind.localeCompare(b.remind));
+  const buyText = (item: ToBuy) => {
+    if (item.remind !== 'money') {
+      return `${item.remind < today ? 'Late, was for ' : ''}${item.remind === today ? 'Today' : formatDisplayDate(item.remind)}`;
+    }
+    return isDue(item) ? 'You have the money for it now' : `When you have the money, ${formatINR(shortBy(item, free))} short`;
+  };
   const reminders = transactions
     .filter((t) => t.status === 'pending')
     .sort((a, b) => (a.dueDate || '9999').localeCompare(b.dueDate || '9999'));
@@ -130,7 +151,35 @@ export function RemindersView({
         </section>
       )}
 
-      {groups.length === 0 && duePayments.length === 0 && noteReminders.length === 0 && (
+      {buyReminders.length > 0 && (
+        <section>
+          <h2 className="mb-2 px-1 font-display text-sm font-semibold text-neutral-700">To buy</h2>
+          <ul className="bg-white border border-neutral-200 rounded-3xl divide-y divide-neutral-100 overflow-hidden">
+            {buyReminders.map((item) => (
+              <li key={item.id} className="p-4 flex items-center gap-3">
+                <button type="button" onClick={onOpenToBuy} className="flex-1 min-w-0 text-left">
+                  <span className="block text-sm font-semibold text-neutral-900 truncate">
+                    {item.name}
+                    {item.price > 0 && `, ${formatINR(item.price)}`}
+                  </span>
+                  <span className={`block text-xs ${isDue(item) ? 'text-red-700' : 'text-neutral-500'}`}>{buyText(item)}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onToBuyDone(item)}
+                  aria-label={`Stop reminding me about ${item.name}`}
+                  className="px-4 py-2 inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 bg-emerald-50 rounded-xl"
+                >
+                  <Check className="w-4 h-4" />
+                  Done
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {groups.length === 0 && duePayments.length === 0 && noteReminders.length === 0 && buyReminders.length === 0 && (
         <div className="bg-white border border-neutral-200 rounded-3xl p-8 text-center">
           <p className="text-sm font-semibold text-neutral-900">No reminders</p>
           <p className="mt-1 text-xs text-neutral-500">
