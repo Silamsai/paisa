@@ -16,7 +16,7 @@ interface SettingsViewProps {
   onChange: (change: Partial<AppSettings>) => void;
   alerts: PhoneAlerts;
   lock: AppLock;
-  onDeleteChat: () => void;
+  onDeleteChats: () => void;
   /** Lets the email jobs in api/ read this account's entries. */
   emailKey: string;
   onOpenAccount: () => void;
@@ -47,7 +47,7 @@ export function SettingsView({
   onChange,
   alerts,
   lock,
-  onDeleteChat,
+  onDeleteChats,
   emailKey,
   onOpenAccount,
   onSignOut,
@@ -146,13 +146,13 @@ export function SettingsView({
         </label>
         <button
           type="button"
-          onClick={onDeleteChat}
+          onClick={onDeleteChats}
           className="w-full px-4 py-3 flex items-center gap-3 text-left"
         >
           <IconTile icon={Trash2} fill={FILL.out} />
           <span className="flex-1 min-w-0">
-            <span className="block text-sm font-medium text-neutral-900">Delete chat history</span>
-            <span className="block mt-0.5 text-xs text-neutral-500">Your chat stays on this phone until you delete it</span>
+            <span className="block text-sm font-medium text-neutral-900">Delete all chats</span>
+            <span className="block mt-0.5 text-xs text-neutral-500">Your chats stay on this phone until you delete them</span>
           </span>
         </button>
       </Section>

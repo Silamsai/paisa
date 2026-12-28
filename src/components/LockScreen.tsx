@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Delete } from 'lucide-react';
 import { PaisaLogo } from './PaisaLogo';
-import { PIN_LENGTH } from '../lib/appLock';
 
 const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9'];
 const KEY_STYLE =
@@ -9,9 +8,12 @@ const KEY_STYLE =
 
 /** Covers the app until the right PIN is typed. */
 export function LockScreen({
+  pinLength,
   onUnlock,
   onSignOut,
 }: {
+  /** How many numbers the PIN has. It is checked after the last one. */
+  pinLength: number;
   /** Returns '' when the PIN is right, or what to tell the person. */
   onUnlock: (pin: string) => Promise<string>;
   onSignOut: () => Promise<void>;
@@ -25,7 +27,7 @@ export function LockScreen({
     const next = pin + digit;
     setPin(next);
     setProblem('');
-    if (next.length < PIN_LENGTH) return;
+    if (next.length < pinLength) return;
     setChecking(true);
     try {
       setProblem(await onUnlock(next));
@@ -69,8 +71,8 @@ export function LockScreen({
         <h1 id="lock-title" className="font-display text-xl font-semibold text-neutral-900">
           Enter your PIN
         </h1>
-        <div role="img" aria-label={`${pin.length} of ${PIN_LENGTH} numbers typed`} className="flex gap-4">
-          {Array.from({ length: PIN_LENGTH }, (_, index) => (
+        <div role="img" aria-label={`${pin.length} of ${pinLength} numbers typed`} className="flex gap-4">
+          {Array.from({ length: pinLength }, (_, index) => (
             <span
               key={index}
               className={`w-3.5 h-3.5 rounded-full border-2 border-brand ${index < pin.length ? 'bg-brand' : ''}`}

@@ -72,6 +72,16 @@ export function formatEntryDateTime({ date, createdAt }: Transaction): string {
   return `${day}, ${timeFormatter.format(saved)}`;
 }
 
+/** "Today, 5:30 pm" from a time in milliseconds. */
+export function formatWhen(time: number): string {
+  const dt = new Date(time);
+  const iso = toIsoDate(dt);
+  let day = formatDisplayDate(iso);
+  if (iso === todayIso()) day = 'Today';
+  else if (iso === offsetDaysIso(-1)) day = 'Yesterday';
+  return `${day}, ${timeFormatter.format(dt)}`;
+}
+
 /** "December 2026" from YYYY-MM. */
 export function formatMonth(monthKey: string): string {
   const [y, m] = monthKey.split('-').map(Number);

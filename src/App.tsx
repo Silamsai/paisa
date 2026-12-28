@@ -52,6 +52,7 @@ import {
 } from './lib/firebase';
 import {
   addRepeated,
+  buyItem,
   clearAllUserData,
   createContact,
   createTransaction,
@@ -63,6 +64,7 @@ import {
   payCard,
   payEmi,
   payPartOfDebt,
+  putBackItem,
   restoreItems,
   saveNote,
   seedSampleDataForUser,
@@ -82,6 +84,7 @@ import { ContactPhotosContext, personKey, useContactPhotos } from './lib/contact
 import { rememberPayment, takeStartedPayment, type PayApp, type StartedPayment } from './lib/payApps';
 import { checkAction } from './lib/aiActions';
 import { contactsToNotes, isNoteContact, type Note, type NoteInput } from './lib/notes';
+import { contactToToBuy, toBuyToContact, type Purchase, type ToBuy, type ToBuyInput } from './lib/toBuy';
 import { buildAiData } from './lib/aiData';
 import { makeBackup, missingItems, readBackup } from './lib/backup';
 import { contactToLimit, limitToContact, limitUses, type CategoryLimit } from './lib/categoryLimits';
@@ -104,7 +107,7 @@ import { DEBT_CATEGORY, type DebtInput } from './lib/debts';
 import { contactToEmi, emiToContact, type Emi, type EmiInput } from './lib/emi';
 import { shouldWarnOnce, spentInMonth } from './lib/monthlyLimit';
 import { useAppLock } from './lib/appLock';
-import { writeChat } from './lib/chatHistory';
+import { writeChats } from './lib/chatHistory';
 import { useSettings } from './lib/settings';
 import { afterCardPayment, cardTotals, cardToContact, contactToCard, type CardInput, type CreditCard } from './lib/cards';
 import { monthPlan, owedItems } from './lib/owed';
@@ -250,6 +253,7 @@ function PaisaApp() {
   const [emis, setEmis] = useState<Emi[]>([]);
   const [cards, setCards] = useState<CreditCard[]>([]);
   const [notes, setNotes] = useState<Note[]>([]);
+  const [toBuy, setToBuy] = useState<ToBuy[]>([]);
   const [repeating, setRepeating] = useState<Repeating[]>([]);
   const [quickAdds, setQuickAdds] = useState<QuickAdd[]>([]);
   const [categoryLimits, setCategoryLimits] = useState<CategoryLimit[]>([]);
@@ -275,7 +279,7 @@ function PaisaApp() {
   // Until the first right PIN nothing is drawn. Later the app stays under the lock, so a half-filled form isn't lost.
   const [opened, setOpened] = useState(!lock.locked);
   if (!opened && !lock.locked) setOpened(true);
-  // Goes up when the chat is deleted, so it starts empty
+  // Goes up when all chats are deleted, so it starts empty
   const [chatRound, setChatRound] = useState(0);
   const [payingWith, setPayingWith] = useState<string | null>(null);
   const [toast, setToast] = useState<{ message: string; undo?: () => void } | null>(null);
@@ -375,6 +379,7 @@ function PaisaApp() {
         setEmis([]);
         setCards([]);
         setNotes([]);
+        setToBuy([]);
         setRepeating([]);
         setQuickAdds([]);
         setCategoryLimits([]);
@@ -446,6 +451,8 @@ function PaisaApp() {
         const savedCards = items.map(contactToCard);
         setCards(savedCards.filter((card) => card !== null));
         setNotes(contactsToNotes(items));
+        const thingsToBuy = items.map(contactToToBuy);
+        setToBuy(thingsToBuy.filter((item) => item !== null));
         allContacts.current = items;
         const repeats = items.map(contactToRepeating);
         setRepeating(repeats.filter((item) => item !== null));
@@ -458,7 +465,7 @@ function PaisaApp() {
         setContacts(
           items.filter(
             (item, index) =>
-              ![savedEmis, savedCards, phones, repeats, quick, limits].some((found) => found[index]) && !isNoteContact(item),
+              ![savedEmis, savedCards, phones, repeats, quick, limits, thingsToBuy].some((found) => found[index]) && !isNoteContact(item),
           ),
         );
         // Waits for the saved contacts, so importing can tell who is new
@@ -819,6 +826,48 @@ function PaisaApp() {
     showToast('Note deleted.');
   };
 
+  const handleSaveToBuy = async (item: ToBuy | null, input: ToBuyInput) => {
+    if (!uid) return;
+    const contact = toBuyToContact({ boughtOn: '', entryId: '', ...item, ...input });
+    if (item) await updateContact(uid, item.id, contact);
+    else await createContact(uid, contact);
+    showToast(item ? 'Saved.' : 'Added to the list.');
+  };
+
+  const handleDeleteToBuy = async (item: ToBuy) => {
+    if (!uid) return;
+    const kept = item.entryId ? ' Its expense stays in History.' : '';
+    if (!window.confirm(`Delete "${item.name}" from the list?${kept}`)) return;
+    await deleteContact(uid, item.id);
+    showToast('Deleted from the list.');
+  };
+
+  const handleBuy = async (item: ToBuy, purchase: Purchase) => {
+    if (!uid) return;
+    const entryId = await buyItem(uid, item, purchase, cards.map((card) => card.id));
+    showToast(entryId ? `${item.name} bought. ${formatINR(purchase.price)} added to expenses.` : `${item.name} bought.`, () => {
+      setToast(null);
+      putBackItem(uid, item, entryId).catch((err) => {
+        console.error('Undo failed:', err);
+        showToast("Couldn't undo. Please try again from the Bought list.");
+      });
+    });
+  };
+
+  const handlePutBack = async (item: ToBuy) => {
+    if (!uid) return;
+    // The expense may be deleted from History by now
+    const entry = transactions.find((t) => t.id === item.entryId);
+    if (entry && !window.confirm(`Put "${item.name}" back? Its ${formatINR(entry.amount)} expense is deleted from History too.`)) return;
+    try {
+      await putBackItem(uid, item, entry?.id ?? '');
+      showToast('Back on the list.');
+    } catch (err) {
+      console.error('Putting it back failed:', err);
+      showToast("Couldn't put it back. Please try again.");
+    }
+  };
+
   const handleExportPdf = async (entries: Transaction[], filter: string) => {
     if (!user) return;
     try {
@@ -925,17 +974,17 @@ function PaisaApp() {
     showToast('Sample records added.');
   };
 
-  const deleteChat = () => {
+  const deleteChats = () => {
     if (!uid) return;
-    writeChat(uid, []);
+    writeChats(uid, []);
     setChatRequest(null);
     setChatRound((round) => round + 1);
   };
 
-  const handleDeleteChat = () => {
-    if (!window.confirm("Delete your chat history? This can't be undone. What you saved from it stays in Paisa.")) return;
-    deleteChat();
-    showToast('Chat history deleted.');
+  const handleDeleteChats = () => {
+    if (!window.confirm("Delete all your chats? This can't be undone. What you saved from them stays in Paisa.")) return;
+    deleteChats();
+    showToast('All chats deleted.');
   };
 
   const handleClearUserData = async (includeContacts: boolean) => {
@@ -943,7 +992,7 @@ function PaisaApp() {
     await clearAllUserData(uid, { includeContacts });
     if (includeContacts) {
       clearPhotos();
-      deleteChat();
+      deleteChats();
     }
     showToast(
       includeContacts
@@ -963,7 +1012,7 @@ function PaisaApp() {
     );
   }
 
-  const lockScreen = lock.locked && <LockScreen onUnlock={lock.unlock} onSignOut={handleSignOut} />;
+  const lockScreen = lock.locked && <LockScreen pinLength={lock.pinLength} onUnlock={lock.unlock} onSignOut={handleSignOut} />;
   if (!opened) return lockScreen;
 
   return (
@@ -1166,7 +1215,21 @@ function PaisaApp() {
           )}
 
           {activeTab === 'notes' && (
-            <NotesView notes={notes} onSave={handleSaveNote} onDelete={handleDeleteNote} onReminded={handleNoteDone} />
+            <NotesView
+              notes={notes}
+              onSave={handleSaveNote}
+              onDelete={handleDeleteNote}
+              onReminded={handleNoteDone}
+              toBuy={{
+                items: toBuy,
+                cards,
+                lastPaidWith: lastPaidWith(transactions),
+                onSave: handleSaveToBuy,
+                onDelete: handleDeleteToBuy,
+                onBuy: handleBuy,
+                onPutBack: handlePutBack,
+              }}
+            />
           )}
 
           {activeTab === 'contacts' && (
@@ -1277,7 +1340,7 @@ function PaisaApp() {
               onChange={updateSettings}
               alerts={alerts}
               lock={lock}
-              onDeleteChat={handleDeleteChat}
+              onDeleteChats={handleDeleteChats}
               emailKey={user.refreshToken}
               onOpenAccount={() => handleNavigate('account')}
               onSignOut={handleSignOut}

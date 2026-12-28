@@ -4,15 +4,18 @@ import { useCallback, useEffect, useState } from 'react';
 interface SavedLock {
   salt: string;
   hash: string;
+  /** How many numbers the PIN has. Missing in older locks, which all have 4. */
+  length?: number;
   /** Wrong PINs since the last right one. */
   wrong: number;
   /** No more tries before this time. */
   waitUntil: number;
 }
 
-export const PIN_LENGTH = 4;
+export const PIN_MIN = 4;
+export const PIN_MAX = 6;
 /** Coming back within this time doesn't ask for the PIN. */
-const OPEN_FOR_MS = 5 * 60_000;
+const OPEN_FOR_MS = 60_000;
 const TRIES = 5;
 const WAIT_MS = 30_000;
 
@@ -75,6 +78,8 @@ async function checkPin(pin: string): Promise<string> {
 export interface AppLock {
   on: boolean;
   locked: boolean;
+  /** How many numbers the PIN has. */
+  pinLength: number;
   turnOn: (pin: string) => Promise<void>;
   /** Like `unlock`, but also stops asking from now on. */
   turnOff: (pin: string) => Promise<string>;
@@ -102,7 +107,7 @@ export function useAppLock(): AppLock {
     // Phones can close an app without telling it, so the time is also saved while it is open
     const timer = window.setInterval(() => {
       if (document.visibilityState === 'visible') look();
-    }, 15_000);
+    }, 5_000);
     if (document.visibilityState === 'visible') look();
     document.addEventListener('visibilitychange', onChange);
     return () => {
@@ -113,7 +118,7 @@ export function useAppLock(): AppLock {
 
   const turnOn = async (pin: string) => {
     const salt = crypto.randomUUID();
-    writeLock({ salt, hash: await hashPin(pin, salt), wrong: 0, waitUntil: 0 });
+    writeLock({ salt, hash: await hashPin(pin, salt), length: pin.length, wrong: 0, waitUntil: 0 });
     markUsed();
     setOn(true);
   };
@@ -140,5 +145,7 @@ export function useAppLock(): AppLock {
     return problem;
   };
 
-  return { on, locked, turnOn, turnOff, unlock, remove };
+  const pinLength = readLock()?.length ?? PIN_MIN;
+
+  return { on, locked, pinLength, turnOn, turnOff, unlock, remove };
 }

@@ -12,31 +12,64 @@ export interface ChatMessage {
   actions?: ChatAction[];
 }
 
-// Keeps the phone's storage from filling up. The oldest messages go first.
+export interface Chat {
+  id: string;
+  /** When the last message came. */
+  updatedAt: number;
+  messages: ChatMessage[];
+}
+
+// Keeps the phone's storage from filling up. The oldest messages and chats go first.
 const MAX_MESSAGES = 300;
+const MAX_ALL_MESSAGES = 1500;
 
-const storageKey = (uid: string) => `paisa_chat_${uid}`;
+const storageKey = (uid: string) => `paisa_chats_${uid}`;
+/** Where the only chat was, before there could be more than one. */
+const oldStorageKey = (uid: string) => `paisa_chat_${uid}`;
 
-/** The chat with the AI, kept on this device only, until the person deletes it. */
-export function readChat(uid: string): ChatMessage[] {
+/** The first question, as the name of the chat. */
+export const chatTitle = (chat: Chat): string =>
+  chat.messages.find((message) => message.role === 'user')?.content ?? 'Chat';
+
+function readList<T>(key: string): T[] {
   try {
-    const saved: unknown = JSON.parse(window.localStorage.getItem(storageKey(uid)) || '[]');
-    if (!Array.isArray(saved)) return [];
-    // The app closed while saving, so the buttons have to work again
-    return (saved as ChatMessage[]).map((message) => ({
-      ...message,
-      actions: message.actions?.map((action) => (action.status === 'saving' ? { ...action, status: 'waiting' } : action)),
-    }));
+    const saved: unknown = JSON.parse(window.localStorage.getItem(key) || '[]');
+    return Array.isArray(saved) ? (saved as T[]) : [];
   } catch {
     return [];
   }
 }
 
-export function writeChat(uid: string, messages: ChatMessage[]) {
+/** The chats with the AI, the newest first. Kept on this device only, until the person deletes them. */
+export function readChats(uid: string): Chat[] {
+  const chats = readList<Chat>(storageKey(uid)).filter((chat) => chat?.id && Array.isArray(chat.messages));
+  const oldMessages = readList<ChatMessage>(oldStorageKey(uid));
+  if (oldMessages.length > 0) chats.push({ id: 'first', updatedAt: Date.now(), messages: oldMessages });
+  // The app closed while saving, so the buttons have to work again
+  return chats.map((chat) => ({
+    ...chat,
+    messages: chat.messages.map((message) => ({
+      ...message,
+      actions: message.actions?.map((action) => (action.status === 'saving' ? { ...action, status: 'waiting' } : action)),
+    })),
+  }));
+}
+
+export function writeChats(uid: string, chats: Chat[]) {
+  let room = MAX_ALL_MESSAGES;
+  const kept: Chat[] = [];
+  for (const chat of chats) {
+    const messages = chat.messages.slice(-MAX_MESSAGES);
+    room -= messages.length;
+    if (room < 0) break;
+    kept.push({ ...chat, messages });
+  }
   try {
-    if (messages.length === 0) window.localStorage.removeItem(storageKey(uid));
-    else window.localStorage.setItem(storageKey(uid), JSON.stringify(messages.slice(-MAX_MESSAGES)));
+    if (kept.length === 0) window.localStorage.removeItem(storageKey(uid));
+    else window.localStorage.setItem(storageKey(uid), JSON.stringify(kept));
+    // Its messages are in the list now
+    window.localStorage.removeItem(oldStorageKey(uid));
   } catch {
-    // Storage unavailable or full: the chat lasts until the app closes
+    // Storage unavailable or full: the chats last until the app closes
   }
 }

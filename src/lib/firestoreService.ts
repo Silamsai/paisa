@@ -17,6 +17,7 @@ import {
 import type { User } from 'firebase/auth';
 import { repeatedEntryId, repeatingToContact, toEntry, type Repeating } from './savedEntries';
 import { NOTE_CATEGORY, NOTE_MAX, NOTE_PART_CATEGORY, notePartId, splitNote, type Note, type NoteInput } from './notes';
+import { toBuyToContact, type Purchase, type ToBuy } from './toBuy';
 import { db, handleFirestoreError, OperationType } from './firebase';
 import { offsetDaysIso, todayIso } from './upi';
 import {
@@ -353,6 +354,50 @@ export async function addRepeated(uid: string, item: Repeating, dates: string[],
     await batch.commit();
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, `users/${uid}/contacts/${contactId}`);
+  }
+}
+
+/** Marks a thing from the To buy list as bought and adds its expense, both or neither. Returns the entry's id, or ''. */
+export async function buyItem(uid: string, item: ToBuy, { price, entry }: Purchase, cardIds: string[]): Promise<string> {
+  const date = todayIso();
+  const entryId = entry ? generateDocId('txn') : '';
+  const batch = writeBatch(db);
+  if (entry) {
+    const input = toEntry({ name: item.name, direction: 'sent', amount: price, ...entry }, date, cardIds);
+    const validation = validateTransactionInput(input);
+    if (!validation.valid) throw new Error(validation.error);
+    batch.set(doc(db, 'users', uid, 'transactions', entryId), {
+      ...input,
+      ownerId: uid,
+      amount: toStoredAmount(input.amount),
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+  }
+  batch.update(doc(db, 'users', uid, 'contacts', item.id), {
+    notes: toBuyToContact({ ...item, price, boughtOn: date, entryId }).notes,
+    updatedAt: serverTimestamp(),
+  });
+  try {
+    await batch.commit();
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, `users/${uid}/contacts/${item.id}`);
+  }
+  return entryId;
+}
+
+/** Puts a thing back on the To buy list. Also deletes its expense, when `entryId` is given. */
+export async function putBackItem(uid: string, item: ToBuy, entryId: string): Promise<void> {
+  const batch = writeBatch(db);
+  if (entryId) batch.delete(doc(db, 'users', uid, 'transactions', entryId));
+  batch.update(doc(db, 'users', uid, 'contacts', item.id), {
+    notes: toBuyToContact({ ...item, boughtOn: '', entryId: '' }).notes,
+    updatedAt: serverTimestamp(),
+  });
+  try {
+    await batch.commit();
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, `users/${uid}/contacts/${item.id}`);
   }
 }
 

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Bell, Check, NotebookPen, Pencil, Plus, Trash2 } from 'lucide-react';
 import { FormSheet } from './FormSheet';
+import { ToBuyList, type ToBuyListProps } from './ToBuyList';
 import { FILL } from '../lib/moneyColors';
 import { NOTE_MAX, type Note, type NoteInput } from '../lib/notes';
 import { formatDisplayDate, offsetDaysIso, todayIso } from '../lib/upi';
@@ -12,19 +13,48 @@ interface NotesViewProps {
   onDelete: (note: Note) => Promise<void>;
   /** Takes the reminder off and keeps the note. */
   onReminded: (note: Note) => Promise<void>;
+  toBuy: ToBuyListProps;
 }
 
 const INPUT =
   'w-full px-3 py-2 text-sm border border-neutral-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand';
 const LABEL = 'block mb-1 text-xs font-medium text-neutral-700';
 
-/** The notepad. A note with a day also shows in Reminders and on the bell. */
-export function NotesView({ notes, onSave, onDelete, onReminded }: NotesViewProps) {
+/** The notepad, with the To buy list. A note with a day also shows in Reminders and on the bell. */
+export function NotesView({ toBuy, ...notes }: NotesViewProps) {
+  const [tab, setTab] = useState<'notes' | 'buy'>('notes');
+  return (
+    <div className="max-w-3xl mx-auto space-y-4">
+      <div role="group" aria-label="Show" className="grid grid-cols-2 gap-1 p-1 bg-neutral-100 rounded-xl">
+        {(
+          [
+            ['notes', 'Notes'],
+            ['buy', 'To buy'],
+          ] as const
+        ).map(([value, label]) => (
+          <button
+            key={value}
+            type="button"
+            aria-pressed={tab === value}
+            onClick={() => setTab(value)}
+            className="py-2.5 text-sm font-semibold rounded-lg text-neutral-600"
+            style={tab === value ? { background: 'var(--color-brand)', color: 'var(--color-on-brand)' } : undefined}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      {tab === 'notes' ? <NoteList {...notes} /> : <ToBuyList {...toBuy} />}
+    </div>
+  );
+}
+
+function NoteList({ notes, onSave, onDelete, onReminded }: Omit<NotesViewProps, 'toBuy'>) {
   const [editing, setEditing] = useState<Note | 'new' | null>(null);
   const today = todayIso();
 
   return (
-    <div className="max-w-3xl mx-auto space-y-4">
+    <div className="space-y-4">
       <button
         type="button"
         onClick={() => setEditing('new')}
@@ -42,7 +72,7 @@ export function NotesView({ notes, onSave, onDelete, onReminded }: NotesViewProp
       {notes.length === 0 && (
         <div className="bg-white border border-neutral-200 rounded-3xl p-8 text-center">
           <p className="text-sm font-semibold text-neutral-900">No notes yet</p>
-          <p className="mt-1 text-xs text-neutral-500">Shopping lists, things to ask, bills to check. Anything you want to keep.</p>
+          <p className="mt-1 text-xs text-neutral-500">Things to ask, ideas, bills to check. Anything you want to keep.</p>
         </div>
       )}
 

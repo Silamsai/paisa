@@ -1,25 +1,27 @@
 import { useEffect, useRef, useState } from 'react';
 import {
+  ArrowLeft,
   Bell,
   CalendarClock,
   ChartPie,
   Check,
   CreditCard,
   FileText,
-  MessageCircle,
+  History,
   Mic,
   Send,
   Square,
+  SquarePen,
   Trash2,
   TrendingDown,
   X,
 } from 'lucide-react';
 import { ChatButton } from './ChatButton';
+import { ChatList } from './ChatList';
 import { IconTile } from './IconTile';
-import { SwitchRow } from './SwitchRow';
 import { useBackToClose } from '../lib/pages';
 import type { AiAction, CheckedAction } from '../lib/aiActions';
-import { readChat, writeChat, type ChatAction, type ChatMessage } from '../lib/chatHistory';
+import { chatTitle, readChats, writeChats, type Chat, type ChatAction, type ChatMessage } from '../lib/chatHistory';
 import { FILL } from '../lib/moneyColors';
 import { useVoice } from '../lib/voice';
 import type { NavTab } from '../types/finance';
@@ -119,12 +121,18 @@ function ActionBox({ action, onSave, onCancel }: { action: ChatAction; onSave: (
   );
 }
 
-/** The AI helper. The section and the button on Home share one conversation. */
+/** The AI helper. The section and the button on Home share the same chats. */
 export function AiChat({ uid, getData, getIdToken, request, asPage, onHome, chatButton, onChatButton, voiceLang, onOpenPage, checkAction, onSaved }: AiChatProps) {
   const [open, setOpen] = useState(false);
   useBackToClose(() => setOpen(false), open && !asPage);
-  const [messages, setMessages] = useState(() => readChat(uid));
-  useEffect(() => writeChat(uid, messages), [uid, messages]);
+  const [listOpen, setListOpen] = useState(false);
+  useBackToClose(() => setListOpen(false), listOpen);
+  /** The newest first. A new chat comes in with its first message. */
+  const [chats, setChats] = useState(() => readChats(uid));
+  useEffect(() => writeChats(uid, chats), [uid, chats]);
+  const [currentId, setCurrentId] = useState(() => chats[0]?.id ?? crypto.randomUUID());
+  const current = chats.find((chat) => chat.id === currentId);
+  const messages = current?.messages ?? [];
   const [draft, setDraft] = useState('');
   const [waiting, setWaiting] = useState(false);
   const [error, setError] = useState('');
@@ -134,28 +142,38 @@ export function AiChat({ uid, getData, getIdToken, request, asPage, onHome, chat
 
   // The braces matter: newer Chrome returns a promise here, which React would run as a clean-up
   useEffect(() => {
-    if (messages.length > 0) endRef.current?.scrollIntoView({ block: 'end' });
-  }, [messages, waiting, error, open, asPage]);
+    if (current) endRef.current?.scrollIntoView({ block: 'end' });
+  }, [current, waiting, error, open, asPage, listOpen]);
 
   const check = useRef(checkAction);
-  const latest = useRef(messages);
+  const latest = useRef(chats);
   useEffect(() => {
     check.current = checkAction;
   });
 
-  const show = (next: ChatMessage[]) => {
+  const show = (next: Chat[]) => {
     latest.current = next;
-    setMessages(next);
+    setChats(next);
   };
+  // The chat can't be changed while an answer is on its way, so answers land in the right one
+  const latestMessages = () => latest.current.find((chat) => chat.id === currentId)?.messages ?? [];
+  const add = (message: ChatMessage) =>
+    show([
+      { id: currentId, updatedAt: Date.now(), messages: [...latestMessages(), message] },
+      ...latest.current.filter((chat) => chat.id !== currentId),
+    ]);
   const setStatus = (id: string, status: ChatAction['status']) =>
     show(
-      latest.current.map((message) => ({
-        ...message,
-        actions: message.actions?.map((action) => (action.id === id ? { ...action, status } : action)),
+      latest.current.map((chat) => ({
+        ...chat,
+        messages: chat.messages.map((message) => ({
+          ...message,
+          actions: message.actions?.map((action) => (action.id === id ? { ...action, status } : action)),
+        })),
       })),
     );
   const waitingActions = () =>
-    latest.current.flatMap((message) => message.actions ?? []).filter((action) => action.status === 'waiting');
+    latestMessages().flatMap((message) => message.actions ?? []).filter((action) => action.status === 'waiting');
 
   const save = async (actions: ChatAction[]) => {
     setError('');
@@ -207,7 +225,7 @@ export function AiChat({ uid, getData, getIdToken, request, asPage, onHome, chat
 
   /** Shows an answer, and reads it out when the person is using their voice. */
   const answer = (message: ChatMessage, byVoice: boolean) => {
-    show([...latest.current, message]);
+    add(message);
     if (!byVoice) return;
     const cards = (message.actions ?? []).filter((action) => action.status === 'waiting');
     const details = cards.map(({ title, rows }) => [title, ...rows.map((row) => row.join(': '))].join('\n'));
@@ -219,7 +237,8 @@ export function AiChat({ uid, getData, getIdToken, request, asPage, onHome, chat
     if (!content || busy.current) return;
     busy.current = true;
     if (!byVoice) voice.stop();
-    show([...latest.current, { role: 'user', content }]);
+    add({ role: 'user', content });
+    setListOpen(false);
     setDraft('');
     setError('');
     setWaiting(true);
@@ -246,7 +265,7 @@ export function AiChat({ uid, getData, getIdToken, request, asPage, onHome, chat
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${await getIdToken()}` },
         body: JSON.stringify({
-          messages: latest.current.slice(-12).map((message) => ({
+          messages: latestMessages().slice(-12).map((message) => ({
             role: message.role,
             content: message.content,
             actions: message.actions?.map(({ name, args, status }) => ({
@@ -290,25 +309,52 @@ export function AiChat({ uid, getData, getIdToken, request, asPage, onHome, chat
     leave.current = stopVoice;
   });
   useEffect(() => {
-    if (!visible) leave.current();
+    if (visible) return;
+    leave.current();
+    setListOpen(false);
   }, [visible]);
 
-  const deleteChat = () => {
-    if (!window.confirm("Delete this chat? This can't be undone. What you saved from it stays in Paisa.")) return;
+  const openChat = (id: string) => {
     stopVoice();
     setError('');
-    show([]);
+    setCurrentId(id);
+    setListOpen(false);
   };
-  const deleteButton = messages.length > 0 && (
-    <button
-      type="button"
-      onClick={deleteChat}
-      disabled={waiting}
-      aria-label="Delete chat"
-      className="w-11 h-11 flex items-center justify-center shrink-0 disabled:opacity-50"
-    >
-      <Trash2 className="w-5 h-5" />
-    </button>
+  const newChat = () => openChat(crypto.randomUUID());
+  const deleteChat = (id: string) => {
+    if (!window.confirm("Delete this chat? This can't be undone. What you saved from it stays in Paisa.")) return;
+    show(latest.current.filter((chat) => chat.id !== id));
+    if (id !== currentId) return;
+    stopVoice();
+    setError('');
+    setCurrentId(crypto.randomUUID());
+  };
+  const buttonStyle = 'w-11 h-11 flex items-center justify-center shrink-0 disabled:opacity-50';
+  const chatButtons = (
+    <>
+      {current && !listOpen && (
+        <>
+          <button type="button" onClick={() => deleteChat(currentId)} disabled={waiting} aria-label="Delete chat" className={buttonStyle}>
+            <Trash2 className="w-5 h-5" />
+          </button>
+          <button type="button" onClick={newChat} disabled={waiting} aria-label="New chat" className={buttonStyle}>
+            <SquarePen className="w-5 h-5" />
+          </button>
+        </>
+      )}
+      <button
+        type="button"
+        onClick={() => {
+          stopVoice();
+          setListOpen(!listOpen);
+        }}
+        disabled={waiting}
+        aria-label={listOpen ? 'Back to the chat' : 'Older chats'}
+        className={buttonStyle}
+      >
+        {listOpen ? <ArrowLeft className="w-5 h-5" /> : <History className="w-5 h-5" />}
+      </button>
+    </>
   );
 
   const asked = useRef<AiChatProps['request']>(null);
@@ -319,7 +365,17 @@ export function AiChat({ uid, getData, getIdToken, request, asPage, onHome, chat
     void ask(request.question);
   });
 
-  const conversation = (
+  const conversation = listOpen ? (
+    <ChatList
+      chats={chats}
+      currentId={currentId}
+      chatButton={chatButton}
+      onChatButton={onChatButton}
+      onNew={newChat}
+      onOpen={openChat}
+      onDelete={deleteChat}
+    />
+  ) : (
     <>
       <div className="flex-1 overflow-y-auto p-4 space-y-3" aria-live="polite">
         {messages.length === 0 && (
@@ -443,16 +499,10 @@ export function AiChat({ uid, getData, getIdToken, request, asPage, onHome, chat
       >
         <div className="h-full max-w-3xl mx-auto flex flex-col">
           <div className="shrink-0 flex items-center border-b border-neutral-200">
-            <div className="flex-1 min-w-0">
-              <SwitchRow
-                label="Show the chat button on Home"
-                icon={MessageCircle}
-                fill={FILL.balance}
-                checked={chatButton}
-                onToggle={() => onChatButton(!chatButton)}
-              />
-            </div>
-            {deleteButton}
+            <h2 className="flex-1 min-w-0 px-4 py-3 text-sm font-semibold text-neutral-900 truncate">
+              {listOpen ? 'Your chats' : current ? chatTitle(current) : 'New chat'}
+            </h2>
+            {chatButtons}
           </div>
           {conversation}
         </div>
@@ -476,12 +526,12 @@ export function AiChat({ uid, getData, getIdToken, request, asPage, onHome, chat
         >
           <div>
             <h2 id="ai-title" className="font-display text-base font-semibold">
-              Chat with Paisa
+              {listOpen ? 'Your chats' : 'Chat with Paisa'}
             </h2>
             <p className="text-xs">AI can make mistakes. Check big decisions.</p>
           </div>
           <div className="flex items-center">
-            {deleteButton}
+            {chatButtons}
             <button type="button" onClick={() => setOpen(false)} aria-label="Close chat" className="p-2">
               <X className="w-5 h-5" />
             </button>

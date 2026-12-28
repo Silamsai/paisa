@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Lock } from 'lucide-react';
 import { FormSheet } from './FormSheet';
 import { SwitchRow } from './SwitchRow';
-import { PIN_LENGTH, type AppLock } from '../lib/appLock';
+import { PIN_MAX, PIN_MIN, type AppLock } from '../lib/appLock';
 import { FILL } from '../lib/moneyColors';
 
 function PinField({ label, value, onChange, autoFocus }: { label: string; value: string; onChange: (pin: string) => void; autoFocus?: boolean }) {
@@ -13,7 +13,7 @@ function PinField({ label, value, onChange, autoFocus }: { label: string; value:
         type="password"
         inputMode="numeric"
         autoComplete="off"
-        maxLength={PIN_LENGTH}
+        maxLength={PIN_MAX}
         autoFocus={autoFocus}
         value={value}
         onChange={(e) => onChange(e.target.value.replace(/\D/g, ''))}
@@ -36,7 +36,7 @@ export function AppLockSection({ lock }: { lock: AppLock }) {
   };
 
   let missing = '';
-  if (pin.length < PIN_LENGTH) missing = `Type ${PIN_LENGTH} numbers.`;
+  if (pin.length < PIN_MIN) missing = asking === 'on' ? `Type ${PIN_MIN} to ${PIN_MAX} numbers.` : 'Type your PIN.';
   else if (asking === 'on' && again !== pin) missing = "The two PINs aren't the same.";
 
   return (
@@ -45,7 +45,7 @@ export function AppLockSection({ lock }: { lock: AppLock }) {
         label="Lock Paisa with a PIN"
         icon={Lock}
         fill={FILL.balance}
-        hint="Asks for your PIN when you open Paisa. Not if you come back within 5 minutes"
+        hint="Asks for your PIN when you open Paisa. Not if you come back within 1 minute"
         checked={lock.on}
         onToggle={ask}
       />
@@ -57,7 +57,7 @@ export function AppLockSection({ lock }: { lock: AppLock }) {
           onSave={() => (asking === 'on' ? lock.turnOn(pin) : lock.turnOff(pin))}
           onClose={() => setAsking(null)}
         >
-          <PinField label={asking === 'on' ? `New PIN, ${PIN_LENGTH} numbers` : 'Your PIN'} value={pin} onChange={setPin} autoFocus />
+          <PinField label={asking === 'on' ? `New PIN, ${PIN_MIN} to ${PIN_MAX} numbers` : 'Your PIN'} value={pin} onChange={setPin} autoFocus />
           {asking === 'on' && (
             <>
               <PinField label="Confirm PIN" value={again} onChange={setAgain} />
